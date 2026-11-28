@@ -2415,7 +2415,7 @@
 
   const tabById = (id) => ARCHIVE.tabs.find((t) => t.id === canonicalTabId(id));
   const entriesIn = (tabId) => ARCHIVE.entries.filter((e) => canonicalTabId(e.tab) === canonicalTabId(tabId));
-  const entryById = (id) => ARCHIVE.entries.find((e) => e.id === id);
+  const entryById = (id) => ARCHIVE.entries.find((e) => e.id === id) || (typeof CODEX_INDEX !== 'undefined' ? CODEX_INDEX.get(id) : undefined);
   /* Persona conta fichas; as demais abas contam entries. */
   const tabCount = (id) => {
     const tabId = canonicalTabId(id);
@@ -3598,6 +3598,7 @@
   /* ── CATEGORY VIEW ────────────────────────────── */
   function viewCategory(tabId, query, selectedTag, spellFilters) {
     if (tabId === 'Eras') return viewChronoscope();
+    if (tabId === 'Itens') return viewItensCategory();
     const tab = tabById(tabId);
     if (!tab) return viewNotFound(tabId);
     const theme = themeOf(tabId);
@@ -4022,8 +4023,653 @@
     `;
   }
 
+  /* ══════════════════════════════════════════════
+     ITENS v2 — tipos com modelo, ficha que vira, carrossel de 3
+     e o códice de cada mesa (itens e magias da campanha).
+     ══════════════════════════════════════════════ */
+  const II = (d, size = 18) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ITEM_TYPES = {
+    arma_cc: { label: 'Arma corpo a corpo', short: 'Arma', icon: '<path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/>', equip: true, fields: ['dano', 'atributo', 'alcance', 'maos'] },
+    arma_dist: { label: 'Arma à distância', short: 'Distância', icon: '<path d="M4 20L20 4M20 4h-6M20 4v6"/><path d="M6 6c4 0 8 4 8 8"/>', equip: true, fields: ['dano', 'atributo', 'alcance', 'municao', 'recarga', 'maos'] },
+    armadura: { label: 'Armadura', short: 'Armadura', icon: '<path d="M8 3l4 2 4-2 3 3-2 4v10H7V10L5 6z"/>', equip: true, fields: ['df', 'dm', 'penalidade'] },
+    escudo: { label: 'Escudo', short: 'Escudo', icon: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', equip: true, fields: ['df', 'dm', 'maos'] },
+    acessorio: { label: 'Acessório', short: 'Acessório', icon: '<circle cx="12" cy="14" r="5"/><path d="M9 4h6l-1 5h-4z"/>', equip: true, fields: ['slot', 'df', 'dm', 'passivo'] },
+    consumivel: { label: 'Consumível', short: 'Consumível', icon: '<path d="M9 3h6M10 3v5l-5 9a3 3 0 002.6 4h8.8a3 3 0 002.6-4l-5-9V3"/>', fields: ['uso', 'efeitoDados', 'alcanceUso', 'usos'] },
+    material: { label: 'Material', short: 'Material', icon: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>', fields: ['origem'] },
+    tesouro: { label: 'Tesouro', short: 'Tesouro', icon: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5h4a1.5 1.5 0 010 3h-3a1.5 1.5 0 000 3h4"/>', fields: ['origem'] },
+    ferramenta: { label: 'Ferramenta', short: 'Ferramenta', icon: '<path d="M14 6a4 4 0 00-5 5L4 16l4 4 5-5a4 4 0 005-5l-3 1-2-2z"/>', fields: ['usos'] }
+  };
+  const ITEM_TYPE_KEYS = Object.keys(ITEM_TYPES);
+  const RARITY_LIST = ['Comum', 'Incomum', 'Raro', 'Épico', 'Lendário', 'Único'];
+  const RARITY_COLOR = { Comum: '#9ca3af', Incomum: '#34d399', Raro: '#60a5fa', 'Épico': '#c084fc', 'Lendário': '#fbbf24', 'Único': '#f472b6' };
+  /* Explicações curtas dos campos, mostradas no (?). */
+  const ITEM_HELP = {
+    tipo: 'Define o que o item faz no jogo e quais campos aparecem.',
+    raridade: 'Ajuda a mesa a entender o quanto o item é difícil de achar. Aparece como uma cor discreta na ficha.',
+    dano: 'Dados de dano ao acertar, ex.: 2d6. Físico é reduzido pela DF do alvo; mágico pela DM.',
+    atributo: 'Atributo cujos d6 o personagem rola para acertar (dados + 1d12 de Destino contra a DA).',
+    alcance: 'Distância em quadrados (1 quadrado = 1 metro). Corpo a corpo é 1.',
+    maos: 'Armas de duas mãos ocupam as duas; não dá para usar escudo junto.',
+    municao: 'O que a arma dispara (flechas, virotes, pedras). Só texto, para a mesa controlar.',
+    recarga: 'O que é preciso entre um disparo e outro (ex.: uma ação para recarregar).',
+    df: 'Nível de Defesa Física (0 a 6) que o item soma quando equipado. Cada nível reduz mais o dano físico.',
+    dm: 'Nível de Defesa Mágica (0 a 6) que o item soma quando equipado. Reduz o dano mágico.',
+    penalidade: 'Custo de vestir: ex.: −1q de movimento, desvantagem em furtividade.',
+    slot: 'Onde o item fica no corpo: anel, amuleto, cinto, capa…',
+    passivo: 'O que o acessório faz enquanto equipado, em uma frase.',
+    uso: 'O que acontece ao usar: curar, causar dano numa área ou aplicar um efeito.',
+    efeitoDados: 'Dados de cura ou de dano, ex.: 2d6.',
+    alcanceUso: 'Até onde o item alcança em quadrados. 0 = só em si mesmo.',
+    usos: 'Quantas vezes dá para usar antes de acabar.',
+    origem: 'De onde vem: criatura, região, ofício.',
+    valor: 'Preço ou valor de troca, ex.: 15 moedas.',
+    peso: 'Leve, Médio ou Pesado.',
+    efeito: 'A regra em uma ou duas frases. É o que aparece no verso da ficha.',
+    descricao: 'Aparência, história e curiosidades. Não é regra.'
+  };
+  const helpTip = (key) => (ITEM_HELP[key] ? `<button type="button" class="ihelp" data-tip="${escapeHtml(ITEM_HELP[key])}" aria-label="${escapeHtml(ITEM_HELP[key])}">?</button>` : '');
+
+  /* Tipo de um item, inclusive dos cadastros antigos. */
+  function itemTypeOf(entry) {
+    const st = entry && entry.subtype;
+    if (ITEM_TYPES[st]) return st;
+    const f = (entry && entry.fields) || {};
+    if (st === 'consumivel') return 'consumivel';
+    if (st === 'equipavel') {
+      const dano = itemFieldValue(f, 'Dano');
+      if (dano) { const r = combatParseRange(itemFieldValue(f, 'Alcance') || 'Corpo a corpo'); return r.alcance > 1 ? 'arma_dist' : 'arma_cc'; }
+      if (/escudo/i.test(entry.title)) return 'escudo';
+      if (parseInt(f.DF, 10) || parseInt(f.DM, 10)) return 'armadura';
+      return 'acessorio';
+    }
+    return 'material';
+  }
+  const isEquipType = (t) => !!(ITEM_TYPES[t] && ITEM_TYPES[t].equip);
+
+  /* ── Códice da mesa ── */
+  const MESA_CODEX = {};
+  const CODEX_INDEX = new Map();
+  function codexRowToEntry(row) {
+    return {
+      id: row.id, tab: row.kind === 'magia' ? 'Magias' : 'Itens', subtype: row.subtype || null,
+      title: row.title, summary: row.summary || '', image: row.image || '', imagePath: row.image_path || '',
+      fields: row.fields || {}, bodyHtml: row.body_html || '', tags: [], mesaId: row.mesa_id, sourceId: row.source_id || '',
+      isMesaCodex: true, fieldsLoaded: true, detailLoaded: true, createdAt: new Date(row.created_at).getTime()
+    };
+  }
+  async function loadMesaCodex(mesaId) {
+    if (!sb || !mesaId) return [];
+    const { data, error } = await sb.from('mesa_codex').select('*').eq('mesa_id', mesaId).order('created_at');
+    if (error) { console.error('Erro ao carregar itens e magias da mesa:', error); return MESA_CODEX[mesaId] || []; }
+    (MESA_CODEX[mesaId] || []).forEach((e) => CODEX_INDEX.delete(e.id));
+    MESA_CODEX[mesaId] = (data || []).map(codexRowToEntry);
+    MESA_CODEX[mesaId].forEach((e) => CODEX_INDEX.set(e.id, e));
+    return MESA_CODEX[mesaId];
+  }
+  const mesaCodex = (mesaId, kind) => (MESA_CODEX[mesaId] || []).filter((e) => (kind === 'magia' ? e.tab === 'Magias' : e.tab === 'Itens'));
+  async function saveMesaCodex(mesaId, kind, entry, editing) {
+    const payload = {
+      mesa_id: mesaId, kind, title: entry.title, summary: entry.summary || '', image: entry.image || '', image_path: entry.imagePath || '',
+      subtype: entry.subtype || null, fields: entry.fields || {}, body_html: entry.bodyHtml || '', source_id: entry.sourceId || null
+    };
+    const q = editing ? sb.from('mesa_codex').update(payload).eq('id', entry.id) : sb.from('mesa_codex').insert(payload);
+    const { data, error } = await q.select().single();
+    if (error) throw error;
+    const saved = codexRowToEntry(data);
+    const list = MESA_CODEX[mesaId] || (MESA_CODEX[mesaId] = []);
+    const i = list.findIndex((e) => e.id === saved.id);
+    if (i >= 0) list[i] = saved; else list.push(saved);
+    CODEX_INDEX.set(saved.id, saved);
+    return saved;
+  }
+  async function deleteMesaCodex(mesaId, id) {
+    const { error } = await sb.from('mesa_codex').delete().eq('id', id);
+    if (error) throw error;
+    MESA_CODEX[mesaId] = (MESA_CODEX[mesaId] || []).filter((e) => e.id !== id);
+    CODEX_INDEX.delete(id);
+  }
+
+  /* ── Ficha do item (frente: números; verso: regra e descrição) ── */
+  function itemNumbers(entry) {
+    const f = entry.fields || {};
+    const type = itemTypeOf(entry);
+    const cb = combatOfEntry(entry).combat;
+    const out = [];
+    const dmg = cb && cb.dano && cb.dano.length ? cb.dano : [];
+    if (type === 'arma_cc' || type === 'arma_dist') {
+      if (dmg[0]) out.push({ big: dmg.map((d) => d.dados + (d.bonus ? `+${d.bonus}` : '')).join(' + '), small: `dano ${COMBAT_DAMAGE_TYPES[dmg[0].tipo].toLowerCase()}${dmg[0].elemento ? ` · ${dmg[0].elemento}` : ''}` });
+      if (cb) out.push({ big: cb.alcance <= 1 ? '1q' : `${cb.alcance}q`, small: cb.alcance <= 1 ? 'corpo a corpo' : 'alcance' });
+      if (cb && cb.atributo) out.push({ big: cb.atributo.slice(0, 3).toUpperCase(), small: cb.atributo.toLowerCase() });
+    } else if (type === 'armadura' || type === 'escudo' || type === 'acessorio') {
+      const df = parseInt(f.DF, 10) || 0, dm = parseInt(f.DM, 10) || 0;
+      if (df) out.push({ big: `DF ${df}`, small: `−${defPct(df)}% dano físico` });
+      if (dm) out.push({ big: `DM ${dm}`, small: `−${defPct(dm)}% dano mágico` });
+      if (type === 'acessorio' && f.Slot) out.push({ big: f.Slot, small: 'onde vai' });
+    } else if (type === 'consumivel') {
+      if (dmg[0]) out.push({ big: dmg[0].dados, small: dmg[0].tipo === 'cura' ? 'cura' : `dano ${COMBAT_DAMAGE_TYPES[dmg[0].tipo].toLowerCase()}` });
+      if (cb && cb.efeitos && cb.efeitos[0]) out.push({ big: cb.efeitos[0].nome, small: 'efeito' });
+      if (cb && cb.forma === 'raio') out.push({ big: `${cb.tamanho}q`, small: 'raio' });
+      if (f.Usos) out.push({ big: String(f.Usos), small: Number(f.Usos) === 1 ? 'uso' : 'usos' });
+    }
+    if (!out.length && f.Valor) out.push({ big: f.Valor, small: 'valor' });
+    return out.slice(0, 3);
+  }
+  function itemCardHTML(entry, opts = {}) {
+    const f = entry.fields || {};
+    const type = itemTypeOf(entry);
+    const T = ITEM_TYPES[type];
+    const rarity = RARITY_LIST.includes(f.Raridade) ? f.Raridade : 'Comum';
+    const nums = itemNumbers(entry);
+    const effect = f.Efeito || f['Efeito passivo'] || entry.summary || '';
+    const desc = f.Descricao || (entry.bodyHtml ? entry.bodyHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '');
+    const extras = [
+      f.Maos ? ['Mãos', f.Maos] : null, f.Municao ? ['Munição', f.Municao] : null, f.Recarga ? ['Recarga', f.Recarga] : null,
+      f.Penalidade ? ['Penalidade', f.Penalidade] : null, f.Origem ? ['Origem', f.Origem] : null
+    ].filter(Boolean);
+    const foot = [f.Peso, f.Valor].filter(Boolean).join(' · ');
+    return `
+      <article class="icard" data-icard="${escapeHtml(entry.id)}" style="--rar:${RARITY_COLOR[rarity]}" tabindex="0" aria-label="${escapeHtml(entry.title)}">
+        <div class="icard__inner">
+          <div class="icard__face icard__front">
+            <div class="icard__media ${entry.image ? '' : 'is-icon'}">
+              ${entry.image ? `<img src="${escapeHtml(entry.image)}" alt="" loading="lazy" decoding="async">` : `<span class="icard__glyph">${II(T.icon, 44)}</span>`}
+              <span class="icard__type">${II(T.icon, 14)}${escapeHtml(T.short)}</span>
+              ${opts.badge ? `<span class="icard__badge">${escapeHtml(opts.badge)}</span>` : ''}
+            </div>
+            <div class="icard__body">
+              <h3 class="icard__name">${escapeHtml(entry.title)}</h3>
+              ${nums.length ? `<div class="icard__nums">${nums.map((n) => `<div><b>${escapeHtml(n.big)}</b><small>${escapeHtml(n.small)}</small></div>`).join('')}</div>` : ''}
+              ${extras.length ? `<dl class="icard__facts">${extras.slice(0, 3).map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>` : ''}
+              <footer class="icard__foot"><span class="icard__rar"><i></i>${escapeHtml(rarity)}</span><span>${escapeHtml(foot)}</span></footer>
+            </div>
+          </div>
+          <div class="icard__face icard__back">
+            <header class="icard__backhead"><span>${II(T.icon, 14)}${escapeHtml(T.label)}</span><strong>${escapeHtml(entry.title)}</strong></header>
+            ${effect ? `<section><h4>Efeito</h4><p>${escapeHtml(effect)}</p></section>` : ''}
+            ${desc ? `<section class="icard__lore"><h4>Descrição</h4><p>${escapeHtml(desc)}</p></section>` : (!effect ? '<p class="icard__empty">Sem texto escrito ainda.</p>' : '')}
+            <footer class="icard__backfoot">
+              ${opts.actions || ''}
+              <span class="icard__hint">Toque para virar</span>
+            </footer>
+          </div>
+        </div>
+      </article>`;
+  }
+
+  /* Prateleira: filtro por tipo, busca e carrossel de 3. */
+  const itemShelfState = { type: '', query: '' };
+  function itemShelfHTML(items, opts = {}) {
+    const q = normalize(itemShelfState.query);
+    const types = ITEM_TYPE_KEYS.filter((t) => items.some((e) => itemTypeOf(e) === t));
+    const list = items.filter((e) => (!itemShelfState.type || itemTypeOf(e) === itemShelfState.type)
+      && (!q || normalize([e.title, e.summary, (e.fields || {}).Efeito, (e.fields || {}).Descricao].join(' ')).includes(q)))
+      .sort((a, b) => ITEM_TYPE_KEYS.indexOf(itemTypeOf(a)) - ITEM_TYPE_KEYS.indexOf(itemTypeOf(b)) || String(a.title).localeCompare(String(b.title), 'pt-BR'));
+    return `
+      <div class="ishelf" data-ishelf>
+        <div class="ishelf__bar">
+          <div class="ishelf__types" role="tablist" aria-label="Tipo">
+            <button type="button" class="ichip ${!itemShelfState.type ? 'is-on' : ''}" data-ishelf-type="">Todos <small>${items.length}</small></button>
+            ${types.map((t) => `<button type="button" class="ichip ${itemShelfState.type === t ? 'is-on' : ''}" data-ishelf-type="${t}">${II(ITEM_TYPES[t].icon, 14)}${escapeHtml(ITEM_TYPES[t].short)}</button>`).join('')}
+          </div>
+          <label class="ishelf__search">${II('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>', 16)}<input type="search" placeholder="Buscar" value="${escapeHtml(itemShelfState.query)}" data-ishelf-search aria-label="Buscar item"></label>
+        </div>
+        ${list.length ? `
+          <div class="ishelf__stage">
+            <button type="button" class="ishelf__nav ishelf__nav--prev" data-ishelf-nav="-1" aria-label="Anteriores">${II('<path d="M15 18l-6-6 6-6"/>', 22)}</button>
+            <div class="ishelf__track" data-ishelf-track>
+              ${list.map((e) => itemCardHTML(e, { actions: opts.actionsFor ? opts.actionsFor(e) : '', badge: opts.badgeFor ? opts.badgeFor(e) : '' })).join('')}
+            </div>
+            <button type="button" class="ishelf__nav ishelf__nav--next" data-ishelf-nav="1" aria-label="Próximos">${II('<path d="M9 18l6-6-6-6"/>', 22)}</button>
+          </div>
+          <div class="ishelf__dots" data-ishelf-dots></div>`
+          : `<p class="ishelf__empty">${items.length ? 'Nada com esse filtro.' : (opts.empty || 'Nenhum item ainda.')}</p>`}
+      </div>`;
+  }
+
+  function viewItensCategory() {
+    const items = entriesIn('Itens');
+    const canCreate = auth.isPlatina;
+    return `
+      <section class="ipage">
+        <header class="ipage__head">
+          <div>
+            <h1 class="ipage__title">Itens</h1>
+            <p class="ipage__sub">${items.length} ${items.length === 1 ? 'item no livro' : 'itens no livro'}</p>
+          </div>
+          ${canCreate ? `<a class="cbtn cbtn--primary" href="#/Itens/criar">${II('<path d="M12 5v14M5 12h14"/>', 16)}Criar item</a>` : ''}
+        </header>
+        ${itemShelfHTML(items, {
+          empty: 'O livro ainda não tem itens.',
+          actionsFor: (e) => (canCreate ? `<a class="cbtn cbtn--sm" href="#/Itens/${encodeURIComponent(e.id)}/editar" data-stop>Editar</a>` : '')
+        })}
+      </section>`;
+  }
+  function viewItemEntry(entry) {
+    return `
+      <section class="ipage ipage--single">
+        <header class="ipage__head">
+          <a class="cbtn cbtn--sm" href="#/Itens">${II('<path d="M15 18l-6-6 6-6"/>', 16)}Itens</a>
+          ${auth.isPlatina ? `<a class="cbtn cbtn--sm" href="#/Itens/${encodeURIComponent(entry.id)}/editar">Editar</a>` : ''}
+        </header>
+        <div class="ipage__single">${itemCardHTML(entry, {})}</div>
+      </section>`;
+  }
+
+  /* ── Formulário de item (livro ou mesa) ── */
+  function itemFormHTML(ctx) {
+    const e = ctx.entry;
+    const f = (e && e.fields) || {};
+    const type = e ? itemTypeOf(e) : '';
+    const cb = e ? combatOfEntry(e).combat : null;
+    const d0 = cb && cb.dano && cb.dano[0];
+    const val = (v) => escapeHtml(v == null ? '' : String(v));
+    const rarity = RARITY_LIST.includes(f.Raridade) ? f.Raridade : '';
+    const consumoUso = cb ? (cb.dano.some((d) => d.tipo === 'cura') ? 'cura' : (cb.dano.length ? 'dano' : (cb.efeitos.length ? 'efeito' : ''))) : '';
+    const field = (key, label, input) => `<label class="ifield" data-ifield="${key}">${label}${helpTip(key)}${input}</label>`;
+    const fieldsByKey = {
+      dano: field('dano', 'Dano', `<span class="ifield__pair"><input type="text" maxlength="8" data-if="dano" value="${val(d0 && d0.dados)}" inputmode="text"><select data-if="danoTipo"><option value="fisico" ${d0 && d0.tipo === 'magico' ? '' : 'selected'}>Físico</option><option value="magico" ${d0 && d0.tipo === 'magico' ? 'selected' : ''}>Mágico</option></select></span><input type="text" maxlength="30" data-if="natureza" value="${val(d0 && d0.elemento)}" placeholder="corte, perfuração, fogo…" class="ifield__sub">`),
+      atributo: field('atributo', 'Atributo do ataque', `<select data-if="atributo"><option value=""></option>${COMBAT_ATTRS.map((a) => `<option ${cb && cb.atributo === a ? 'selected' : ''}>${a}</option>`).join('')}</select>`),
+      alcance: field('alcance', 'Alcance (q)', `<input type="number" min="1" max="200" inputmode="numeric" data-if="alcance" value="${val(cb && cb.alcance > 0 ? cb.alcance : '')}">`),
+      maos: field('maos', 'Mãos', `<select data-if="Maos"><option value=""></option><option ${f.Maos === 'Uma mão' ? 'selected' : ''}>Uma mão</option><option ${f.Maos === 'Duas mãos' ? 'selected' : ''}>Duas mãos</option></select>`),
+      municao: field('municao', 'Munição', `<input type="text" maxlength="40" data-if="Municao" value="${val(f.Municao)}">`),
+      recarga: field('recarga', 'Recarga', `<input type="text" maxlength="60" data-if="Recarga" value="${val(f.Recarga)}">`),
+      df: field('df', 'DF', `<input type="number" min="0" max="6" inputmode="numeric" data-if="DF" value="${val(f.DF)}">`),
+      dm: field('dm', 'DM', `<input type="number" min="0" max="6" inputmode="numeric" data-if="DM" value="${val(f.DM)}">`),
+      penalidade: field('penalidade', 'Penalidade', `<input type="text" maxlength="80" data-if="Penalidade" value="${val(f.Penalidade)}">`),
+      slot: field('slot', 'Onde vai', `<input type="text" maxlength="30" data-if="Slot" value="${val(f.Slot)}">`),
+      passivo: field('passivo', 'Enquanto equipado', `<input type="text" maxlength="160" data-if="Efeito passivo" value="${val(f['Efeito passivo'])}">`),
+      uso: field('uso', 'Ao usar', `<select data-if="uso"><option value=""></option><option value="cura" ${consumoUso === 'cura' ? 'selected' : ''}>Cura</option><option value="dano" ${consumoUso === 'dano' ? 'selected' : ''}>Causa dano</option><option value="efeito" ${consumoUso === 'efeito' ? 'selected' : ''}>Aplica um efeito</option></select>`),
+      efeitoDados: field('efeitoDados', 'Dados', `<span class="ifield__pair"><input type="text" maxlength="8" data-if="efeitoDados" value="${val(d0 && d0.dados)}"><select data-if="efeitoNome"><option value="">Efeito…</option>${COMBAT_EFFECTS.map((n) => `<option ${cb && cb.efeitos[0] && cb.efeitos[0].nome === n ? 'selected' : ''}>${n}</option>`).join('')}</select></span>`),
+      alcanceUso: field('alcanceUso', 'Alcance (q)', `<span class="ifield__pair"><input type="number" min="0" max="60" inputmode="numeric" data-if="alcanceUso" value="${val(cb ? cb.alcance : '')}"><input type="number" min="0" max="20" inputmode="numeric" data-if="raio" value="${val(cb && cb.forma === 'raio' ? cb.tamanho : '')}" placeholder="raio"></span>`),
+      usos: field('usos', 'Usos', `<input type="number" min="1" max="99" inputmode="numeric" data-if="Usos" value="${val(f.Usos)}">`),
+      origem: field('origem', 'Origem', `<input type="text" maxlength="80" data-if="Origem" value="${val(f.Origem)}">`)
+    };
+    return `
+      <form class="iform" id="itemForm" data-ctx="${escapeHtml(ctx.kind)}" ${ctx.mesaId ? `data-mesa="${escapeHtml(ctx.mesaId)}"` : ''} ${e ? `data-edit="${escapeHtml(e.id)}"` : ''} novalidate>
+        <header class="ipage__head">
+          <a class="cbtn cbtn--sm" href="${escapeHtml(ctx.back)}">${II('<path d="M15 18l-6-6 6-6"/>', 16)}Voltar</a>
+          <h1 class="ipage__title">${e ? 'Editar item' : 'Novo item'}</h1>
+        </header>
+        <div class="iform__grid">
+          <div class="iform__main">
+            <label class="ifield ifield--name">Nome<input type="text" maxlength="120" required data-if="title" value="${val(e && e.title)}"></label>
+            <div class="ifield">Tipo${helpTip('tipo')}
+              <div class="itypes" role="radiogroup">
+                ${ITEM_TYPE_KEYS.map((k) => `<button type="button" class="itype ${type === k ? 'is-on' : ''}" data-itype="${k}" role="radio" aria-checked="${type === k}">${II(ITEM_TYPES[k].icon, 22)}<span>${escapeHtml(ITEM_TYPES[k].label)}</span></button>`).join('')}
+              </div>
+            </div>
+            <section class="iform__model" data-imodel ${type ? '' : 'hidden'}>
+              ${Object.entries(fieldsByKey).map(([k, html]) => `<div class="iform__slot" data-islot="${k}" hidden>${html}</div>`).join('')}
+            </section>
+            <p class="iform__pick" data-ipick ${type ? 'hidden' : ''}>Escolha um tipo para ver os campos que ele usa.</p>
+            <div class="ifield">Raridade${helpTip('raridade')}
+              <div class="irar" role="radiogroup">
+                ${RARITY_LIST.map((r) => `<button type="button" class="irar__opt ${rarity === r ? 'is-on' : ''}" data-irar="${r}" style="--rar:${RARITY_COLOR[r]}" role="radio" aria-checked="${rarity === r}"><i></i>${r}</button>`).join('')}
+              </div>
+            </div>
+            <div class="iform__row">
+              ${field('valor', 'Valor', `<input type="text" maxlength="40" data-if="Valor" value="${val(f.Valor)}">`)}
+              ${field('peso', 'Peso', `<select data-if="Peso"><option value=""></option>${['Leve', 'Médio', 'Pesado'].map((p) => `<option ${f.Peso === p ? 'selected' : ''}>${p}</option>`).join('')}</select>`)}
+            </div>
+            ${field('efeito', 'Efeito', `<textarea rows="2" maxlength="400" data-if="Efeito">${val(f.Efeito || (e && !f.Efeito ? e.summary : ''))}</textarea>`)}
+            ${field('descricao', 'Descrição', `<textarea rows="4" maxlength="1600" data-if="Descricao">${val(f.Descricao)}</textarea>`)}
+          </div>
+          <aside class="iform__side">
+            <div class="ifield">Imagem
+              <div class="banner-drop banner-drop--item" id="bannerDrop" tabindex="0" role="button" aria-label="Escolher imagem">
+                <input type="file" accept="image/*" id="bannerInput" hidden>
+                <div class="banner-drop__preview" id="bannerPreview" ${e && e.image ? '' : 'hidden'} style="${e && e.image ? `background-image:url('${escapeHtml(e.image)}')` : ''}"></div>
+                <div class="banner-drop__placeholder" id="bannerPlaceholder" ${e && e.image ? 'hidden' : ''}>${II('<rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>', 28)}<span>Opcional</span></div>
+                <button type="button" class="banner-drop__clear" id="bannerClear" ${e && e.image ? '' : 'hidden'} aria-label="Remover imagem">×</button>
+              </div>
+            </div>
+            <p class="iform__previewlabel">Prévia</p>
+            <div class="iform__preview" data-ipreview></div>
+          </aside>
+        </div>
+        <footer class="iform__foot">
+          <p class="iform__error" data-ierror hidden></p>
+          ${e && ctx.kind === 'mesa' ? '<button type="button" class="cbtn cbtn--danger" data-idelete>Apagar</button>' : ''}
+          <button type="submit" class="cbtn cbtn--primary">${II('<path d="M20 6L9 17l-5-5"/>', 16)}${e ? 'Salvar' : 'Criar item'}</button>
+        </footer>
+      </form>`;
+  }
+
+  /* Monta o item a partir do formulário (campos + uso em combate). */
+  function readItemForm(form) {
+    const get = (k) => { const el = form.querySelector(`[data-if="${k}"]`); return el ? String(el.value || '').trim() : ''; };
+    const type = form.querySelector('.itype.is-on')?.dataset.itype || '';
+    const rarity = form.querySelector('.irar__opt.is-on')?.dataset.irar || '';
+    const slots = new Set(type ? ITEM_TYPES[type].fields : []);
+    const fields = {};
+    const put = (k, v) => { if (v !== '' && v != null) fields[k] = v; };
+    put('Raridade', rarity); put('Valor', get('Valor')); put('Peso', get('Peso'));
+    put('Efeito', get('Efeito')); put('Descricao', get('Descricao'));
+    if (slots.has('maos')) put('Maos', get('Maos'));
+    if (slots.has('municao')) put('Municao', get('Municao'));
+    if (slots.has('recarga')) put('Recarga', get('Recarga'));
+    if (slots.has('df')) put('DF', get('DF') || '');
+    if (slots.has('dm')) put('DM', get('DM') || '');
+    if (slots.has('penalidade')) put('Penalidade', get('Penalidade'));
+    if (slots.has('slot')) put('Slot', get('Slot'));
+    if (slots.has('passivo')) put('Efeito passivo', get('Efeito passivo'));
+    if (slots.has('usos')) put('Usos', get('Usos'));
+    if (slots.has('origem')) put('Origem', get('Origem'));
+    const errors = [];
+    if (type === 'arma_cc' || type === 'arma_dist') {
+      const dados = cbDice(get('dano'));
+      if (get('dano') && !dados) errors.push('Dano no formato 2d6.');
+      fields.Combate = normalizeCombat({
+        uso: 'ataque', atributo: get('atributo') || (type === 'arma_dist' ? 'Destreza' : 'Força'),
+        alcance: Math.max(1, parseInt(get('alcance'), 10) || 1), forma: 'alvo', alvos: 'inimigos',
+        dano: dados ? [{ dados, tipo: get('danoTipo') || 'fisico', elemento: get('natureza') }] : []
+      });
+    } else if (type === 'consumivel') {
+      const uso = get('uso');
+      const dados = cbDice(get('efeitoDados'));
+      if (get('efeitoDados') && !dados) errors.push('Dados no formato 2d6.');
+      const alc = Math.max(0, parseInt(get('alcanceUso'), 10) || 0);
+      const raio = Math.max(0, parseInt(get('raio'), 10) || 0);
+      if (uso) {
+        fields.Combate = normalizeCombat({
+          uso: uso === 'dano' ? 'ataque' : 'efeito', atributo: uso === 'dano' ? 'Destreza' : '',
+          alcance: alc, forma: raio ? 'raio' : 'alvo', tamanho: raio || 1,
+          alvos: uso === 'dano' ? 'inimigos' : (alc === 0 && !raio ? 'proprio' : 'todos'),
+          dano: dados && uso !== 'efeito' ? [{ dados, tipo: uso === 'cura' ? 'cura' : 'magico' }] : [],
+          efeitos: get('efeitoNome') ? [{ nome: get('efeitoNome'), nivel: '', turnos: 0 }] : []
+        });
+      }
+    } else {
+      fields.Combate = { uso: 'nenhum' };
+    }
+    const summary = (fields.Efeito || fields['Efeito passivo'] || fields.Descricao || '').slice(0, 200);
+    return { type, fields, summary, errors, title: get('title') };
+  }
+
+  function viewItemForm(ctx) {
+    return `<section class="ipage">${itemFormHTML(ctx)}</section>`;
+  }
+
+  function attachItemForm() {
+    const form = document.getElementById('itemForm');
+    if (!form || form.dataset.bound) return;
+    form.dataset.bound = '1';
+    const ctxKind = form.dataset.ctx;
+    const mesaId = form.dataset.mesa || '';
+    const editId = form.dataset.edit || '';
+    const existing = editId ? (ctxKind === 'mesa' ? CODEX_INDEX.get(editId) : entryById(editId)) : null;
+    const banner = bindBannerDrop({ initialUrl: existing?.image || '' });
+    const err = form.querySelector('[data-ierror]');
+    const back = ctxKind === 'mesa' ? `#/Mesas/${encodeURIComponent(mesaId)}/itens` : '#/Itens';
+
+    const showModel = () => {
+      const type = form.querySelector('.itype.is-on')?.dataset.itype || '';
+      const slots = new Set(type ? ITEM_TYPES[type].fields : []);
+      form.querySelector('[data-imodel]').hidden = !type;
+      form.querySelector('[data-ipick]').hidden = !!type;
+      form.querySelectorAll('[data-islot]').forEach((el) => { el.hidden = !slots.has(el.dataset.islot); });
+      const uso = form.querySelector('[data-if="uso"]')?.value;
+      const dadosSlot = form.querySelector('[data-islot="efeitoDados"]');
+      if (dadosSlot && type === 'consumivel') {
+        dadosSlot.querySelector('[data-if="efeitoDados"]').hidden = uso === 'efeito';
+        dadosSlot.querySelector('[data-if="efeitoNome"]').hidden = uso !== 'efeito';
+      }
+    };
+    const preview = () => {
+      const r = readItemForm(form);
+      const fake = { id: 'preview', title: r.title || 'Nome do item', subtype: r.type || 'material', fields: r.fields, summary: r.summary, image: banner.getDataUrl() || '', bodyHtml: '' };
+      const box = form.querySelector('[data-ipreview]');
+      if (box) box.innerHTML = itemCardHTML(fake, {});
+    };
+    showModel(); preview();
+    form.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-itype]');
+      if (t) { form.querySelectorAll('.itype').forEach((b) => { const on = b === t; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', String(on)); }); showModel(); preview(); return; }
+      const r = e.target.closest('[data-irar]');
+      if (r) { form.querySelectorAll('.irar__opt').forEach((b) => { const on = b === r && !b.classList.contains('is-on'); b.classList.toggle('is-on', on); b.setAttribute('aria-checked', String(on)); }); preview(); return; }
+      if (e.target.closest('.ihelp')) { const h = e.target.closest('.ihelp'); h.classList.add('tip-show'); setTimeout(() => h.classList.remove('tip-show'), 2600); return; }
+      const card = e.target.closest('[data-icard]');
+      if (card) card.classList.toggle('is-flipped');
+    });
+    form.addEventListener('input', () => { showModel(); preview(); });
+    form.addEventListener('change', () => { showModel(); setTimeout(preview, 50); });
+    form.querySelector('[data-idelete]')?.addEventListener('click', async () => {
+      if (!existing || !confirm(`Apagar "${existing.title}" desta mesa?`)) return;
+      try { await deleteMesaCodex(mesaId, existing.id); if (existing.imagePath && !existing.sourceId) await removeBanner(existing.imagePath); location.hash = back; } catch (er) { toast(er.message); }
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = readItemForm(form);
+      const problems = [...r.errors];
+      if (!r.title) problems.unshift('Dê um nome ao item.');
+      if (!r.type) problems.unshift('Escolha o tipo.');
+      if (problems.length) { err.textContent = problems.join(' '); err.hidden = false; return; }
+      err.hidden = true;
+      const btn = form.querySelector('[type="submit"]');
+      btn.disabled = true;
+      try {
+        let image = existing?.image || '', imagePath = existing?.imagePath || '';
+        const file = banner.getFile();
+        const oldPath = imagePath;
+        if (file) { const up = await uploadBanner(file, ctxKind === 'mesa' ? `mesas/${mesaId}/itens/item` : `itens/${slugify(r.title)}`); image = up.url; imagePath = up.path; }
+        else if (!banner.getDataUrl() && image) { image = ''; imagePath = ''; }
+        const entry = {
+          ...(existing || {}), tab: 'Itens', subtype: r.type, title: r.title, summary: r.summary, image, imagePath,
+          fields: { ...((existing && existing.fields) || {}), ...r.fields }, bodyHtml: r.fields.Descricao ? `<p>${escapeHtml(r.fields.Descricao)}</p>` : '', tags: []
+        };
+        // Campos antigos que o formulário novo não usa mais saem.
+        ['Campos', 'Defesa', 'Defesa Fisica', 'Defesa Física', 'Defesa Magica', 'Defesa Mágica'].forEach((k) => delete entry.fields[k]);
+        ITEM_TYPE_KEYS.forEach(() => {});
+        Object.keys(entry.fields).forEach((k) => { if (!(k in r.fields) && ['Maos', 'Municao', 'Recarga', 'DF', 'DM', 'Penalidade', 'Slot', 'Efeito passivo', 'Usos', 'Origem', 'Raridade', 'Valor', 'Peso', 'Efeito', 'Descricao'].includes(k)) delete entry.fields[k]; });
+        if (ctxKind === 'mesa') {
+          const saved = await saveMesaCodex(mesaId, 'item', entry, !!existing);
+          if (file && oldPath && oldPath !== saved.imagePath && !existing?.sourceId) await removeBanner(oldPath);
+          location.hash = back;
+        } else if (existing) {
+          await updateUserEntry(entry);
+          const i = ARCHIVE.entries.indexOf(existing);
+          if (i >= 0) ARCHIVE.entries[i] = { ...entry, fieldsLoaded: true };
+          if (file && oldPath) await removeBanner(oldPath);
+          location.hash = '#/Itens';
+        } else {
+          const id = uniqueId(slugify(r.title));
+          const newEntry = { ...entry, id, createdAt: Date.now(), isUserCreated: true, fieldsLoaded: true };
+          await persistUserEntry(newEntry);
+          ARCHIVE.entries.push(newEntry);
+          location.hash = '#/Itens';
+        }
+      } catch (er) {
+        err.textContent = 'Não foi possível salvar: ' + (er.message || er);
+        err.hidden = false;
+      } finally { btn.disabled = false; }
+    });
+  }
+
+  /* Carrossel: setas, pontos, roda com Shift, teclado e virar a ficha. */
+  function attachItemShelves() {
+    document.querySelectorAll('[data-ishelf]').forEach((shelf) => {
+      if (shelf.dataset.bound) return;
+      shelf.dataset.bound = '1';
+      const track = shelf.querySelector('[data-ishelf-track]');
+      const dots = shelf.querySelector('[data-ishelf-dots]');
+      const pages = () => (track ? Math.max(1, Math.round(track.scrollWidth / track.clientWidth)) : 1);
+      const page = () => (track ? Math.round(track.scrollLeft / track.clientWidth) : 0);
+      const syncDots = () => {
+        if (!dots || !track) return;
+        const n = pages(), p = page();
+        dots.innerHTML = n > 12 ? `<span class="ishelf__count">${p + 1} / ${n}</span>`
+          : (n > 1 ? Array.from({ length: n }, (_, i) => `<button type="button" class="${i === p ? 'is-on' : ''}" data-ishelf-page="${i}" aria-label="Página ${i + 1}"></button>`).join('') : '');
+        shelf.querySelector('[data-ishelf-nav="-1"]')?.toggleAttribute('disabled', p <= 0);
+        shelf.querySelector('[data-ishelf-nav="1"]')?.toggleAttribute('disabled', p >= n - 1);
+      };
+      if (track) {
+        track.addEventListener('scroll', () => { clearTimeout(track._t); track._t = setTimeout(syncDots, 60); }, { passive: true });
+        window.addEventListener('resize', syncDots);
+        setTimeout(syncDots, 30);
+      }
+      shelf.addEventListener('click', (e) => {
+        const nav = e.target.closest('[data-ishelf-nav]');
+        if (nav && track) { track.scrollBy({ left: Number(nav.dataset.ishelfNav) * track.clientWidth, behavior: 'smooth' }); return; }
+        const dot = e.target.closest('[data-ishelf-page]');
+        if (dot && track) { track.scrollTo({ left: Number(dot.dataset.ishelfPage) * track.clientWidth, behavior: 'smooth' }); return; }
+        const tp = e.target.closest('[data-ishelf-type]');
+        if (tp) { itemShelfState.type = tp.dataset.ishelfType; rerenderShelf(shelf); return; }
+        if (e.target.closest('a, button, [data-stop]')) return;
+        const card = e.target.closest('[data-icard]');
+        if (card) card.classList.toggle('is-flipped');
+      });
+      shelf.addEventListener('keydown', (e) => {
+        const card = e.target.closest('[data-icard]');
+        if (card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); card.classList.toggle('is-flipped'); }
+        if (track && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.target.closest('input')) { track.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * track.clientWidth, behavior: 'smooth' }); }
+      });
+      shelf.addEventListener('input', (e) => {
+        if (!e.target.matches('[data-ishelf-search]')) return;
+        itemShelfState.query = e.target.value;
+        clearTimeout(shelf._q);
+        shelf._q = setTimeout(() => rerenderShelf(shelf, true), 180);
+      });
+    });
+  }
+  function rerenderShelf(shelf, keepFocus) {
+    const host = shelf.parentElement;
+    const route = location.hash;
+    // Reconstroi a página atual para manter as ações certas.
+    const caret = keepFocus ? shelf.querySelector('[data-ishelf-search]')?.selectionStart : null;
+    render(true).then(() => {
+      if (keepFocus) { const input = document.querySelector('[data-ishelf-search]'); if (input) { input.focus(); try { input.setSelectionRange(caret, caret); } catch (_) {} } }
+    });
+    return host && route;
+  }
+
+  /* ── Abas Itens e Magias da mesa ── */
+  function mesaItensPanel(mesa) {
+    const master = mesa.role === 'mestre';
+    const items = mesaCodex(mesa.id, 'item');
+    const base = `#/Mesas/${encodeURIComponent(mesa.id)}/itens`;
+    return `
+      <section class="ipage ipage--mesa">
+        <header class="ipage__head">
+          <div><h1 class="ipage__title">Itens da mesa</h1><p class="ipage__sub">${items.length ? `${items.length} ${items.length === 1 ? 'item' : 'itens'} desta campanha` : 'Itens criados ou trazidos para esta campanha'}</p></div>
+          ${master ? `<div class="ipage__actions">
+            <button type="button" class="cbtn" data-codex-import="item">${II('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>', 16)}Importar do Arcano</button>
+            <a class="cbtn cbtn--primary" href="${base}/criar">${II('<path d="M12 5v14M5 12h14"/>', 16)}Criar item</a>
+          </div>` : ''}
+        </header>
+        ${itemShelfHTML(items, {
+          empty: master ? 'Crie um item ou importe do Arcano.' : 'O Mestre ainda não adicionou itens.',
+          badgeFor: (e) => (e.sourceId ? 'do Arcano' : ''),
+          actionsFor: (e) => (master ? `<a class="cbtn cbtn--sm" href="${base}/${encodeURIComponent(e.id)}/editar" data-stop>Editar</a>` : '')
+        })}
+      </section>`;
+  }
+  function spellMiniCardHTML(e, opts = {}) {
+    const f = e.fields || {};
+    const aff = affinityMeta(f['Afinidade']);
+    const cb = combatOfEntry(e).combat;
+    const parts = cb ? combatSummaryParts(cb, { useForm: f['Forma de Uso'] }).slice(1, 5) : [];
+    return `
+      <article class="icard icard--spell" data-icard="${escapeHtml(e.id)}" style="--rar:${aff.accent}" tabindex="0">
+        <div class="icard__inner">
+          <div class="icard__face icard__front">
+            <div class="icard__media ${e.image ? '' : 'is-icon'}">
+              ${e.image ? `<img src="${escapeHtml(e.image)}" alt="" loading="lazy">` : `<span class="icard__glyph icard__glyph--spell">${escapeHtml(aff.icon)}</span>`}
+              <span class="icard__type">${escapeHtml(aff.label)}</span>
+              ${opts.badge ? `<span class="icard__badge">${escapeHtml(opts.badge)}</span>` : ''}
+            </div>
+            <div class="icard__body">
+              <h3 class="icard__name">${escapeHtml(e.title)}</h3>
+              <div class="icard__nums">
+                <div><b>${escapeHtml(formatCusto(f))}</b><small>custo</small></div>
+                ${f['Alcance'] ? `<div><b>${escapeHtml(f['Alcance'])}q</b><small>alcance</small></div>` : ''}
+                ${f['Duração'] ? `<div><b>${escapeHtml(f['Duração'])}</b><small>duração</small></div>` : ''}
+              </div>
+              ${parts.length ? `<div class="icard__chips">${parts.map((x) => `<i>${escapeHtml(x)}</i>`).join('')}</div>` : ''}
+              <footer class="icard__foot"><span>${escapeHtml(f['Forma de Uso'] || '')}</span><span>${escapeHtml(f['Classificação Arcana'] || '')}</span></footer>
+            </div>
+          </div>
+          <div class="icard__face icard__back">
+            <header class="icard__backhead"><span>${escapeHtml(aff.label)}</span><strong>${escapeHtml(e.title)}</strong></header>
+            <section><h4>Efeito</h4><p>${escapeHtml(f['Descrição'] || f['Efeito Contínuo'] || e.summary || '—')}</p></section>
+            ${f['Efeito Adicional'] ? `<section class="icard__lore"><h4>Detalhes</h4><p>${escapeHtml(f['Efeito Adicional'])}</p></section>` : ''}
+            <footer class="icard__backfoot">${opts.actions || ''}<span class="icard__hint">Toque para virar</span></footer>
+          </div>
+        </div>
+      </article>`;
+  }
+  function mesaMagiasPanel(mesa) {
+    const master = mesa.role === 'mestre';
+    const spells = mesaCodex(mesa.id, 'magia');
+    const base = `#/Mesas/${encodeURIComponent(mesa.id)}/magias`;
+    return `
+      <section class="ipage ipage--mesa">
+        <header class="ipage__head">
+          <div><h1 class="ipage__title">Grimório da mesa</h1><p class="ipage__sub">${spells.length ? `${spells.length} ${spells.length === 1 ? 'magia' : 'magias'} desta campanha` : 'Magias criadas ou trazidas para esta campanha'}</p></div>
+          ${master ? `<div class="ipage__actions">
+            <button type="button" class="cbtn" data-codex-import="magia">${II('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>', 16)}Importar do Arcano</button>
+            <a class="cbtn cbtn--primary" href="${base}/criar">${II('<path d="M12 5v14M5 12h14"/>', 16)}Criar magia</a>
+          </div>` : ''}
+        </header>
+        ${spells.length ? `<div class="ishelf" data-ishelf><div class="ishelf__stage">
+            <button type="button" class="ishelf__nav ishelf__nav--prev" data-ishelf-nav="-1" aria-label="Anteriores">${II('<path d="M15 18l-6-6 6-6"/>', 22)}</button>
+            <div class="ishelf__track" data-ishelf-track>${spells.map((e) => spellMiniCardHTML(e, { badge: e.sourceId ? 'do Arcano' : '', actions: master ? `<a class="cbtn cbtn--sm" href="${base}/${encodeURIComponent(e.id)}/editar" data-stop>Editar</a><button type="button" class="cbtn cbtn--sm cbtn--danger" data-codex-del="${escapeHtml(e.id)}" data-stop>Apagar</button>` : '' })).join('')}</div>
+            <button type="button" class="ishelf__nav ishelf__nav--next" data-ishelf-nav="1" aria-label="Próximos">${II('<path d="M9 18l6-6-6-6"/>', 22)}</button>
+          </div><div class="ishelf__dots" data-ishelf-dots></div></div>`
+          : `<p class="ishelf__empty">${master ? 'Crie uma magia ou importe do Arcano.' : 'O Mestre ainda não adicionou magias.'}</p>`}
+      </section>`;
+  }
+
+  /* Janela de importar do livro para a mesa (cópia editável). */
+  function openCodexImport(mesa, kind) {
+    const old = document.getElementById('codexImport');
+    if (old) old.remove();
+    const pool = kind === 'magia' ? entriesIn('Magias') : entriesIn('Itens');
+    const have = new Set(mesaCodex(mesa.id, kind).map((e) => e.sourceId).filter(Boolean));
+    const overlay = document.createElement('div');
+    overlay.id = 'codexImport';
+    overlay.className = 'imodal';
+    const listHTML = (q) => pool.filter((e) => !q || normalize(e.title).includes(normalize(q))).map((e) => `
+      <li><span class="imodal__ico">${kind === 'magia' ? escapeHtml(affinityMeta((e.fields || {})['Afinidade']).icon) : II(ITEM_TYPES[itemTypeOf(e)].icon, 18)}</span>
+        <span class="imodal__name">${escapeHtml(e.title)}<small>${escapeHtml(kind === 'magia' ? ((e.fields || {})['Afinidade'] || '') : ITEM_TYPES[itemTypeOf(e)].label)}</small></span>
+        ${have.has(e.id) ? '<em>na mesa</em>' : `<button type="button" class="cbtn cbtn--sm" data-import-one="${escapeHtml(e.id)}">Importar</button>`}</li>`).join('') || '<li class="imodal__none">Nada encontrado.</li>';
+    overlay.innerHTML = `
+      <div class="imodal__backdrop" data-import-close></div>
+      <div class="imodal__panel" role="dialog" aria-modal="true" aria-label="Importar do Arcano">
+        <header><strong>Importar ${kind === 'magia' ? 'magias' : 'itens'} do Arcano</strong><button type="button" class="ctool" data-import-close aria-label="Fechar">${II('<path d="M18 6L6 18M6 6l12 12"/>', 18)}</button></header>
+        <input type="search" placeholder="Buscar" data-import-search aria-label="Buscar">
+        <ul data-import-list>${listHTML('')}</ul>
+        <p class="imodal__note">A mesa recebe uma cópia: você pode editar sem mudar o livro.</p>
+      </div>`;
+    document.body.appendChild(overlay);
+    overlay.querySelector('[data-import-search]').focus();
+    overlay.addEventListener('input', (e) => { if (e.target.matches('[data-import-search]')) overlay.querySelector('[data-import-list]').innerHTML = listHTML(e.target.value); });
+    overlay.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-import-close]')) { overlay.remove(); render(true); return; }
+      const btn = e.target.closest('[data-import-one]');
+      if (!btn) return;
+      const src = entryById(btn.dataset.importOne);
+      if (!src) return;
+      btn.disabled = true;
+      try {
+        if (!src.fieldsLoaded) await loadTabFields(src.tab);
+        await saveMesaCodex(mesa.id, kind, {
+          title: src.title, summary: src.summary, image: src.image, imagePath: src.imagePath, subtype: src.subtype,
+          fields: JSON.parse(JSON.stringify(src.fields || {})), bodyHtml: src.bodyHtml || '', sourceId: src.id
+        }, false);
+        have.add(src.id);
+        btn.replaceWith(Object.assign(document.createElement('em'), { textContent: 'na mesa' }));
+      } catch (er) { toast('Não foi possível importar: ' + er.message); btn.disabled = false; }
+    });
+  }
+
   /* ── CREATE / EDIT VIEW ───────────────────────── */
   function viewCreate(tabId, entryId, npcCtx) {
+    if (tabId === 'Itens' && !npcCtx) {
+      if (!auth.isPlatina) return viewForbidden();
+      const existing = entryId ? entryById(entryId) : null;
+      if (entryId && !existing) return viewNotFound(entryId);
+      return viewItemForm({ kind: 'book', entry: existing, back: '#/Itens' });
+    }
     if (!auth.isAdmin && !npcCtx) return viewForbidden();
     const tab = tabById(tabId);
     if (!tab || !isCreatable(tabId)) return viewNotFound(tabId);
@@ -4517,7 +5163,8 @@
     const tabId = form.dataset.tab;
     const editId = form.dataset.editId || '';
     const editing = !!editId;
-    const existing = editing ? entryById(editId) : null;
+    const codexMesa = form.dataset.codexMesa || '';
+    const existing = editing ? (codexMesa ? CODEX_INDEX.get(editId) : entryById(editId)) : null;
 
     const $f = (id) => document.getElementById(id);
     const errorBox = $f('spellError');
@@ -4775,6 +5422,17 @@
       submitBtn.innerHTML = '<span>Salvando…</span>';
 
       try {
+        if (codexMesa) {
+          let image = existing?.image || '', imagePath = existing?.imagePath || '';
+          const file = banner.getFile();
+          if (file) { const up = await uploadBanner(file, `mesas/${codexMesa}/magias/magia`); image = up.url; imagePath = up.path; }
+          else if (!banner.getDataUrl() && image) { image = ''; imagePath = ''; }
+          await saveMesaCodex(codexMesa, 'magia', {
+            ...(existing || {}), title: name, summary: (summary || '').slice(0, 200), subtype: type, image, imagePath, fields, bodyHtml: ''
+          }, editing);
+          location.hash = `#/Mesas/${encodeURIComponent(codexMesa)}/magias`;
+          return;
+        }
         if (editing) {
           const file = banner.getFile();
           const currentDataUrl = banner.getDataUrl();
@@ -5300,6 +5958,7 @@
   function viewEntry(tabId, entryId, npcCtx) {
     const e = npcCtx ? npcCtx.entry : entryById(entryId);
     if (!e || e.tab !== tabId) return viewNotFound(entryId);
+    if (tabId === 'Itens' && !npcCtx) return viewItemEntry(e);
     if (isMagiasTab(tabId)) return spellEntryView(tabId, e);
     if (tabId === 'Historias') return storyReaderView(e);
     const theme = themeOf(tabId);
@@ -6046,6 +6705,8 @@
     { id: 'chat', label: 'Chat' },
     { id: 'fichas', label: 'Fichas' },
     { id: 'npcs', label: 'NPCs' },
+    { id: 'itens', label: 'Itens' },
+    { id: 'magias', label: 'Magias' },
     { id: 'membros', label: 'Membros' }
   ];
   const MESA_TABLE_HINT = 'As mesas ainda não existem no banco. Rode o arquivo supabase-mesas.sql no SQL Editor do Supabase.';
@@ -6278,6 +6939,10 @@
       if (action === 'criar' && !itemId) return { view: 'npc-form', mesaId };
       if (itemId) return { view: action === 'editar' ? 'npc-form' : 'npc', mesaId, itemId };
     }
+    if (tab === 'itens' || tab === 'magias') {
+      if (action === 'criar' && !itemId) return { view: `codex-${tab}`, mesaId };
+      if (itemId && action === 'editar') return { view: `codex-${tab}`, mesaId, itemId };
+    }
     return { view: 'mesa', mesaId, tab: MESA_TABS.some((t) => t.id === tab) ? tab : 'chat' };
   }
 
@@ -6302,6 +6967,7 @@
       await loadMesaDetail(route.mesaId);
       if (route.view === 'npc-form' || route.view === 'npc' || route.tab === 'npcs') await Promise.all([loadTabFields('Bestiario'), loadTabFields('Racas')]);
       if (route.view === 'character-form' || (route.view === 'mesa' && route.tab === 'chat')) await loadTabFields('Racas');
+      await Promise.all([loadMesaCodex(route.mesaId), loadTabFields('Itens'), loadTabFields('Magias')]);
     }
     return true;
   }
@@ -6336,6 +7002,16 @@
       return viewCreate('Bestiario', npc ? npc.id : null, npcFormCtx)
         .replace('id="createForm"', `id="createForm" data-npc-mesa="${escapeHtml(mesa.id)}"`)
         .replaceAll('href="#/Bestiario', `href="${base}`);
+    }
+    if (route.view === 'codex-itens' || route.view === 'codex-magias') {
+      if (mesa.role !== 'mestre') return viewForbidden();
+      const entry = route.itemId ? CODEX_INDEX.get(route.itemId) : null;
+      if (route.itemId && !entry) return viewNotFound(route.itemId);
+      const base = `#/Mesas/${encodeURIComponent(mesa.id)}/${route.view === 'codex-itens' ? 'itens' : 'magias'}`;
+      if (route.view === 'codex-itens') return viewItemForm({ kind: 'mesa', mesaId: mesa.id, entry, back: base });
+      return spellCreateView('Magias', entry ? entry.id : null, !!entry, entry)
+        .replace('id="spellCreateForm"', `id="spellCreateForm" data-codex-mesa="${escapeHtml(mesa.id)}"`)
+        .replaceAll('href="#/Magias', `href="${base}`);
     }
     if (route.view === 'npc') {
       const npcChar = characterById(route.itemId);
@@ -6566,9 +7242,11 @@
     const characters = CHARACTERS.filter((c) => c.mesaId === mesa.id && !c.isNpc);
     const npcs = MESA_NPCS[mesa.id] || [];
     const members = MESA_MEMBERS[mesa.id] || [];
-    const isChat = !['fichas', 'npcs', 'membros'].includes(tabId);
+    const isChat = !['fichas', 'npcs', 'membros', 'itens', 'magias'].includes(tabId);
     const panel = tabId === 'fichas' ? mesaFichasPanel(mesa, characters)
       : tabId === 'npcs' ? mesaNpcsPanel(mesa, npcs)
+      : tabId === 'itens' ? mesaItensPanel(mesa)
+      : tabId === 'magias' ? mesaMagiasPanel(mesa)
       : tabId === 'membros' ? mesaMembersPanel(mesa, members)
       : mesaChatPanel(mesa);
     const page = MESA_TABS.find((t) => t.id === tabId);
@@ -7326,6 +8004,8 @@
         <a class="chat-button" href="#/Mesas">Minhas mesas</a>
         <a class="chat-button" href="${base}/fichas">Página de fichas</a>
         ${mesa.role === 'mestre' ? `<a class="chat-button" href="${base}/npcs">Página de NPCs</a>` : ''}
+        <a class="chat-button" href="${base}/itens">Itens da mesa</a>
+        <a class="chat-button" href="${base}/magias">Grimório da mesa</a>
       </div>
       <p class="chat-tool__sub">Membros</p>
       <ul class="tool-members">
@@ -12404,6 +13084,13 @@
     `;
   }
 
+  /* Itens e magias da mesa da ficha, primeiro na lista. */
+  function codexOptionsHTML(c, kind) {
+    const list = c && c.mesaId ? mesaCodex(c.mesaId, kind) : [];
+    if (!list.length) return '';
+    return `<optgroup label="${kind === 'magia' ? 'Grimório da mesa' : 'Itens da mesa'}">${list.map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.title)}</option>`).join('')}</optgroup>`;
+  }
+
   function charCodexListInner(c, canEdit, kind) {
     const list = Array.isArray(c.spells) ? c.spells : [];
     const codex = entriesIn('Magias');
@@ -12442,8 +13129,9 @@
     const adder = canEdit ? `
       <div class="char-add char-add--codex" data-spell-adder>
         <select class="create-form__input char-select" data-spell-select>
-          <option value="">— escolher magia do codex —</option>
-          ${codex.map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.title)}</option>`).join('')}
+          <option value="">— escolher magia —</option>
+          ${codexOptionsHTML(c, 'magia')}
+          <optgroup label="Grimório do Arcano">${codex.map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.title)}</option>`).join('')}</optgroup>
         </select>
         <input type="text" class="create-form__input" data-spell-custom placeholder="ou magia avulsa…" maxlength="80">
         <button type="button" class="btn btn-ghost" data-spell-add>Adicionar</button>
@@ -12543,8 +13231,9 @@
     const adder = canEdit ? `
       <div class="char-add char-add--codex" data-inv-adder>
         <select class="create-form__input char-select" data-inv-select>
-          <option value="">— escolher item do codex —</option>
-          ${itens.map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.title)}</option>`).join('')}
+          <option value="">— escolher item —</option>
+          ${codexOptionsHTML(c, 'item')}
+          <optgroup label="Itens do Arcano">${itens.map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.title)}</option>`).join('')}</optgroup>
         </select>
         <input type="text" class="create-form__input" data-inv-custom placeholder="ou item avulso…" maxlength="80">
         <input type="number" class="create-form__input char-add__qty" data-inv-qty-input min="1" value="1" aria-label="Quantidade">
@@ -13278,7 +13967,11 @@
         if (!(await prepareMesaRoute(mesaRoute))) return;
       }
       else if (tab === 'Painel') await loadPanelUsers();
-      else if (tab === 'Persona') await loadCharacters();
+      else if (tab === 'Persona') {
+        await Promise.all([loadCharacters(), loadTabFields('Itens'), loadTabFields('Magias')]);
+        const owner = entry ? characterById(entry) : null;
+        if (owner && owner.mesaId) await loadMesaCodex(owner.mesaId);
+      }
       else if (action && (tab === 'Historias' || tab === 'Eras')) {
         await Promise.all([
           entry ? loadEntryDetails(entryById(entry)) : Promise.resolve(),
@@ -13333,6 +14026,8 @@
         attachStoryReader();
         attachCreateForm();
         attachSpellForm();
+        attachItemForm();
+        attachItemShelves();
         attachCharacterForm();
         attachEditIndexForm();
         attachIndexEditButton();
@@ -17613,8 +18308,24 @@
   window.addEventListener('unhandledrejection', (event) => reportUnexpected(event.reason));
 
   /* ── INIT ─────────────────────────────────────── */
+  function bindCodexEvents() {
+    document.addEventListener('click', async (e) => {
+      const imp = e.target.closest('[data-codex-import]');
+      const del = e.target.closest('[data-codex-del]');
+      if (!imp && !del) return;
+      const panel = e.target.closest('[data-mesa-id]');
+      const mesa = panel && mesaById(panel.dataset.mesaId);
+      if (!mesa || mesa.role !== 'mestre') return;
+      if (imp) { openCodexImport(mesa, imp.dataset.codexImport); return; }
+      const entry = CODEX_INDEX.get(del.dataset.codexDel);
+      if (!entry || !confirm(`Apagar "${entry.title}" desta mesa?`)) return;
+      try { await deleteMesaCodex(mesa.id, entry.id); render(true); } catch (er) { toast(er.message); }
+    });
+  }
+
   async function init() {
     bindEvents();
+    bindCodexEvents();
     bindCombatForms();
 
     const topbar = document.querySelector('.topbar');
