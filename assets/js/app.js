@@ -7614,8 +7614,10 @@
     }));
     (MESA_NPCS[mesa.id] || []).forEach((n) => out.push({ key: `n:${n.id}`, group: 'NPCs da mesa', name: n.title }));
     entriesIn('Bestiario').forEach((e) => out.push({ key: `b:${e.id}`, group: 'Bestiário', name: e.title }));
+    chatAvulsos(mesa.id).forEach((a) => out.push({ key: `a:${a.name}`, group: 'Avulsos', name: a.name }));
     return out;
   }
+  const pieceTrayKey = (p) => `${({ char: 'c', npc: 'n', beast: 'b', avulso: 'a' })[p.kind] || 'b'}:${p.ref}`;
   function makeCombatPiece(mesa, key) {
     const [kind, ref] = key.split(':');
     const id = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -7655,6 +7657,15 @@
       const e = entryById(ref);
       if (!e) return null;
       return beastLike(e.title, e.image, e.id, e.fields || {}, { kind: 'beast', hidden: true });
+    }
+    if (kind === 'a') {
+      // NPC avulso: só nome; o Mestre ajusta HP, DA e movimento no balão.
+      const attrs = {};
+      CHAR_ATTRIBUTES.forEach((a) => { attrs[a] = 1; });
+      return {
+        ...base, kind: 'avulso', name: ref, image: '', color: chatColorFor(`a:${ref}`), owner: null,
+        move: 1, attrs, daAttr: 'Destreza', hp: { Corpo: { cur: 10, max: 10 } }, mp: null, df: 0, dm: 0
+      };
     }
     return null;
   }
@@ -8298,7 +8309,7 @@
   function combatTrayHTML(mesa) {
     const tab = combatUi.trayTab || 'jogadores';
     const q = normalize(combatUi.trayQuery || '');
-    const sources = combatPieceSources(mesa).filter((s) => (tab === 'jogadores' ? s.group === 'Fichas dos jogadores' : (tab === 'npcs' ? s.group === 'NPCs da mesa' : s.group === 'Bestiário')));
+    const sources = combatPieceSources(mesa).filter((s) => (tab === 'jogadores' ? s.group === 'Fichas dos jogadores' : (tab === 'npcs' ? (s.group === 'NPCs da mesa' || s.group === 'Avulsos') : s.group === 'Bestiário')));
     const list = sources.filter((s) => !q || normalize(s.name).includes(q));
     const multi = tab !== 'jogadores';
     return `
@@ -8316,16 +8327,20 @@
         <button type="button" class="ctool ctool--sm combat-tray__toggle" data-tray-toggle aria-label="${combatUi.trayOpen ? 'Recolher' : 'Abrir'} bandeja">${CI(combatUi.trayOpen ? '<path d="M6 9l6 6 6-6"/>' : '<path d="M6 15l6-6 6 6"/>', 16)}</button>
       </div>
       ${combatUi.trayOpen ? `<div class="combat-tray__list">
+        ${tab === 'npcs' ? `<form class="combat-avulso" data-tray-avulso>
+          <input type="text" maxlength="60" placeholder="Novo NPC avulso" aria-label="Nome do NPC avulso" data-tray-avulso-name>
+          <button type="submit" class="ctool ctool--sm" data-tip="Criar avulso" aria-label="Criar NPC avulso">${COMBAT_ICONS.plus}</button>
+        </form>` : ''}
         ${list.length ? list.map((s) => {
           const [kind, ref] = s.key.split(':');
           const image = kind === 'c' ? (CHARACTERS.find((c) => c.id === ref) || {}).image : (kind === 'n' ? ((MESA_NPCS[mesa.id] || []).find((n) => n.id === ref) || {}).image : (entryById(ref) || {}).image);
-          const onMap = (combatOf(mesa.id)?.pieces || []).filter((p) => `${p.kind === 'char' ? 'c' : (p.kind === 'npc' ? 'n' : 'b')}:${p.ref}` === s.key).length;
+          const onMap = (combatOf(mesa.id)?.pieces || []).filter((p) => pieceTrayKey(p) === s.key).length;
           return `<button type="button" class="combat-card ${combatUi.placingKey === s.key ? 'is-on' : ''}" data-tray-card="${escapeHtml(s.key)}" title="Arraste para o mapa">
             ${chatAvatarHTML({ name: s.name, image })}
             <span>${escapeHtml(s.name)}</span>
             ${onMap ? `<em>${onMap} no mapa</em>` : ''}
           </button>`;
-        }).join('') : `<p class="combat-tray__empty">${tab === 'jogadores' ? 'Nenhuma ficha de jogador nesta mesa.' : (tab === 'npcs' ? 'Nenhum NPC nesta mesa.' : 'Nada encontrado.')}</p>`}
+        }).join('') : `<p class="combat-tray__empty">${tab === 'jogadores' ? 'Nenhuma ficha de jogador nesta mesa.' : (tab === 'npcs' ? 'Nenhum NPC ainda. Crie um avulso ao lado.' : 'Nada encontrado.')}</p>`}
       </div>` : ''}`;
   }
 
@@ -8849,7 +8864,8 @@
       const tools = stage.querySelector('[data-combat-tools]');
       if (tools) tools.innerHTML = combatToolbarHTML(mesa);
       const tray = stage.querySelector('[data-combat-tray]');
-      if (tray && !tray.contains(document.activeElement)) { tray.innerHTML = combatTrayHTML(mesa); tray.classList.toggle('is-closed', !combatUi.trayOpen); }
+      const typing = tray && tray.contains(document.activeElement) && document.activeElement.matches('input[type="search"], input[type="text"]');
+      if (tray && !typing) { tray.innerHTML = combatTrayHTML(mesa); tray.classList.toggle('is-closed', !combatUi.trayOpen); }
       const hint = stage.querySelector('[data-combat-hint]');
       if (hint) hint.textContent = combatHintText(mesa, cb);
     } else if (mode === 'start') {
@@ -9218,7 +9234,7 @@
         }
       }
       const fields = kind === 'n' ? (((MESA_NPCS[mesaId] || []).find((n) => n.id === ref) || {}).fields || {}) : (kind === 'b' ? ((entryById(ref) || {}).fields || {}) : {});
-      const same = cb.pieces.filter((p) => `${p.kind === 'char' ? 'c' : (p.kind === 'npc' ? 'n' : 'b')}:${p.ref}` === key).length;
+      const same = cb.pieces.filter((p) => pieceTrayKey(p) === key).length;
       const made = [];
       for (let i = 0; i < qty; i++) {
         const p = makeCombatPiece(mesa, key);
@@ -9585,6 +9601,23 @@
     root.addEventListener('pointerup', (e) => endCard(e, false));
     root.addEventListener('pointercancel', (e) => endCard(e, true));
 
+    root.addEventListener('submit', (e) => {
+      const form = e.target.closest('[data-tray-avulso]');
+      if (!form) return;
+      e.preventDefault();
+      const input = form.querySelector('[data-tray-avulso-name]');
+      const name = (input.value || '').trim().slice(0, 60);
+      if (!name) { input.focus(); return; }
+      const list = chatAvulsos(mesaId).filter((a) => normalize(a.name) !== normalize(name));
+      list.unshift({ name });
+      storageSet(avulsosKey(mesaId), list.slice(0, 12));
+      combatUi.placing = `a:${name}`; combatUi.placingKey = `a:${name}`;
+      combatUi.tool = 'select';
+      input.value = '';
+      input.blur();
+      renderCombatAll(mesaId);
+      toast(`${name} criado. Arraste o cartão ou toque no mapa para pôr.`);
+    });
     root.addEventListener('input', (e) => {
       const t = e.target;
       if (t.matches('[data-tray-search]')) {

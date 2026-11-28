@@ -14076,3 +14076,11 @@ body.is-mesa-chat .main { padding: 14px 18px 0; }
   .combat-vary input { width: 20px; height: 20px; }
   .combat-pop__card { min-width: 0; width: min(300px, calc(100vw - 32px)); }
 }
+.combat-avulso {
+  flex: none; display: inline-flex; align-items: center; gap: 2px;
+  padding: 3px 3px 3px 10px; min-height: 40px;
+  border: 1px dashed var(--cx-line-2); border-radius: 999px;
+}
+.combat-avulso input { width: 140px; min-width: 0; border: 0; background: transparent; color: var(--cx-ink); font: inherit; font-size: .78rem; outline: none; }
+.combat-avulso:focus-within { border-color: var(--cx-accent); border-style: solid; }
+@media (pointer: coarse) { .combat-avulso input { font-size: 16px; } }
