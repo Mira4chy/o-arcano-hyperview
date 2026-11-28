@@ -7604,6 +7604,12 @@
     CHAR_ATTRIBUTES.forEach((a) => { out[a] = attrDiceForScore(Number(attrs[a]) || CHAR_ATTR_BASE, 0); });
     return out;
   }
+  function beastAttrScores(fields) {
+    const attrs = (fields && fields.Atributos) || {};
+    const out = {};
+    CHAR_ATTRIBUTES.forEach((a) => { out[a] = Number(attrs[a]) || CHAR_ATTR_BASE; });
+    return out;
+  }
   function pieceMoveFromBeast(fields) {
     return computedMovementFor('', beastAttrDice(fields).Destreza);
   }
@@ -7629,14 +7635,15 @@
       const awk = normalizeAwakening(c.magic);
       const A = attrModsView(c, raceDataFor(c.raceId).mod, awkIsNonMage(awk) ? awk.bonusAttr : '');
       const attrs = {};
-      CHAR_ATTRIBUTES.forEach((a) => { attrs[a] = A[a] ? A[a].dice : 1; });
+      const scores = {};
+      CHAR_ATTRIBUTES.forEach((a) => { attrs[a] = A[a] ? A[a].dice : 1; scores[a] = A[a] ? A[a].score : CHAR_ATTR_BASE; });
       const hp = {};
       Object.entries(v.hp || {}).forEach(([part, slot]) => { if (Number(slot.max) > 0) hp[part] = { cur: Number(slot.cur) || 0, max: Number(slot.max) }; });
       const da = daStateOf(c);
       return {
         ...base, kind: 'char', name: c.name || 'Sem nome', image: c.image || '', color: safeChatColor(c.identity?.chatColor, c.id),
         owner: c.isNpc ? null : (c.userId || null), move: Math.max(1, parseInt(movementLabelOf(c, A), 10) || 1),
-        hpVisible: !c.isNpc, attrs, daAttr: daAttrOf(c), sheetDa: Number(da.value) || 0,
+        hpVisible: !c.isNpc, attrs, scores, daAttr: daAttrOf(c), sheetDa: Number(da.value) || 0,
         hp: Object.keys(hp).length ? hp : { Corpo: { cur: 10, max: 10 } },
         mp: v.mana && Number(v.mana.max) > 0 ? { cur: Number(v.mana.cur) || 0, max: Number(v.mana.max) } : null,
         df: totalDf(c), dm: totalDm(c)
@@ -7644,7 +7651,7 @@
     }
     const beastLike = (title, image, colorSeed, fields, extra) => ({
       ...base, name: title, image: image || '', color: chatColorFor(colorSeed), owner: null,
-      move: pieceMoveFromBeast(fields), attrs: beastAttrDice(fields), daAttr: beastDaAttribute(fields) || 'Destreza',
+      move: pieceMoveFromBeast(fields), attrs: beastAttrDice(fields), scores: beastAttrScores(fields), daAttr: beastDaAttribute(fields) || 'Destreza',
       hp: hpFromBeastFields(fields), mp: parsePool(fields && fields.Mana),
       df: beastDefenseLevel(fields, 'DF'), dm: beastDefenseLevel(fields, 'DM'), ...extra
     });
@@ -7661,10 +7668,12 @@
     if (kind === 'a') {
       // NPC avulso: só nome; o Mestre ajusta HP, DA e movimento no balão.
       const attrs = {};
-      CHAR_ATTRIBUTES.forEach((a) => { attrs[a] = 1; });
+      const scores = {};
+      CHAR_ATTRIBUTES.forEach((a) => { attrs[a] = 1; scores[a] = CHAR_ATTR_BASE; });
       return {
         ...base, kind: 'avulso', name: ref, image: '', color: chatColorFor(`a:${ref}`), owner: null,
-        move: 1, attrs, daAttr: 'Destreza', hp: { Corpo: { cur: 10, max: 10 } }, mp: null, df: 0, dm: 0
+        move: 1, attrs, scores, daAttr: 'Destreza', hp: { Corpo: { cur: 10, max: 10 } }, mp: null, df: 0, dm: 0,
+        attack: { dados: '1d6', tipo: 'fisico', alcance: 1, dice: 1 }
       };
     }
     return null;
@@ -7683,7 +7692,7 @@
   const modSum = (p, stat) => (Array.isArray(p.mods) ? p.mods : []).filter((m) => m.stat === stat).reduce((s, m) => s + (Number(m.valor) || 0), 0);
   const pieceMove = (p) => Math.max(0, (Number(p.move) || 1) + modSum(p, 'Movimento') + modSum(p, 'Destreza'));
   const pieceDa = (p) => (Number(p.da) || 0) + modSum(p, 'DA');
-  const attrDiceOf = (p, attr) => Math.max(1, (Number(p.attrs && p.attrs[attr]) || 1) + modSum(p, attr));
+  const attrDiceOf = (p, attr) => Math.max(1, (p.kind === 'avulso' && p.attack ? Number(p.attack.dice) || 1 : (Number(p.attrs && p.attrs[attr]) || 1)) + modSum(p, attr));
   function turnFor(p) {
     return {
       moveLeft: pieceMove(p), actions: Math.max(0, 1 + modSum(p, 'Ações extras')),
@@ -7716,12 +7725,27 @@
     };
     if (p.kind === 'char') {
       const c = CHARACTERS.find((x) => x.id === p.ref);
+      push({ id: 'desarmado', group: 'Armas e itens', name: 'Ataque desarmado', combat: unarmedCombat(p), cost: null });
       if (c) {
-        (Array.isArray(c.inventory) ? c.inventory : []).filter((it) => it.equipped && it.refId).forEach((it, i) => {
+        (Array.isArray(c.inventory) ? c.inventory : []).forEach((it, i) => {
+          if (!it.refId) return;
           const entry = entryById(it.refId);
           if (!entry) return;
           const info = combatOfEntry(entry);
+          if (entry.subtype === 'consumivel') {
+            const qty = Math.max(0, Number(it.qty ?? 1));
+            if (qty > 0) push({ id: `i${i}:${it.refId}`, group: 'Itens', name: `${it.name || entry.title}${qty > 1 ? ` ×${qty}` : ''}`, combat: info.combat, cost: null, consume: { inv: i, refId: it.refId } });
+            return;
+          }
+          if (!it.equipped) return;
           push({ id: `w${i}:${it.refId}`, group: 'Armas e itens', name: it.name || entry.title, combat: info.combat, cost: info.combat && info.combat.custo, weapon: true });
+        });
+        // Armas naturais e aptidões ativas da raça.
+        const race = raceDataFor(c.raceId).race;
+        normalizeRaceAbilities((race && race.fields) || {}).forEach((a, i) => {
+          if (a.kind === 'Passiva' || a.kind === 'Limitação') return;
+          const info = combatOfAbility(a);
+          push({ id: `r${i}`, group: 'Habilidades', name: a.name, combat: info.combat, cost: info.combat && info.combat.custo, useForm: info.useForm || '' });
         });
         (Array.isArray(c.spells) ? c.spells : []).filter((sp) => sp.refId).forEach((sp, i) => {
           const entry = entryById(sp.refId);
@@ -7730,6 +7754,12 @@
           push({ id: `s${i}:${sp.refId}`, group: 'Magias', name: sp.name || entry.title, combat: info.combat, cost: entryCost(entry, info.combat), useForm: (entry.fields || {})['Forma de Uso'] || '' });
         });
       }
+    } else if (p.kind === 'avulso') {
+      const atk = p.attack || { dados: '1d6', tipo: 'fisico', alcance: 1 };
+      push({
+        id: 'generico', group: 'Armas e itens', name: 'Ataque', cost: null,
+        combat: normalizeCombat({ uso: 'ataque', atributo: 'Força', alcance: Math.max(1, Number(atk.alcance) || 1), forma: 'alvo', alvos: 'inimigos', dano: [{ dados: atk.dados, tipo: atk.tipo || 'fisico' }] })
+      });
     } else {
       const fields = p.kind === 'npc'
         ? (((MESA_NPCS[mesa.id] || []).find((x) => x.id === p.ref) || {}).fields || {})
@@ -7741,6 +7771,17 @@
       });
     }
     return out;
+  }
+  /* Ataque desarmado (Sistemas › Combate em Grid): 1d4 com Força 10, +1d4 a cada
+     2 pontos (até 5d4), somado aos dados de Força em d6. */
+  function unarmedCombat(p) {
+    const score = Number(p.scores && p.scores.Força) || beastScoreForDice(Number(p.attrs && p.attrs.Força) || 1);
+    const d4 = Math.max(1, Math.min(5, 1 + Math.floor((score - CHAR_ATTR_BASE) / 2)));
+    const d6 = attrDiceOf(p, 'Força');
+    return normalizeCombat({
+      uso: 'ataque', atributo: 'Força', alcance: 1, forma: 'alvo', alvos: 'inimigos',
+      dano: [{ dados: `${d4}d4`, tipo: 'fisico', elemento: 'impacto' }, { dados: `${d6}d6`, tipo: 'fisico', elemento: 'impacto' }]
+    });
   }
   function optionAttr(opt) {
     const c = opt.combat;
@@ -8513,8 +8554,8 @@
     const groups = myTurn ? [...new Set(combatActionOptions(mesa, p).map((o) => o.group))] : [];
     const actions = Number(cb.turn.actions ?? (cb.turn.actionUsed ? 0 : 1));
     const attacks = Number(cb.turn.attacks || 0);
-    const gIcon = { 'Armas e itens': COMBAT_ICONS.sword, Magias: CI('<path d="M12 3l2.4 6.5L21 12l-6.6 2.5L12 21l-2.4-6.5L3 12l6.6-2.5z"/>'), Habilidades: CI('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>') };
-    const gLabel = { 'Armas e itens': 'Atacar', Magias: 'Magia', Habilidades: 'Habilidade' };
+    const gIcon = { 'Armas e itens': COMBAT_ICONS.sword, Magias: CI('<path d="M12 3l2.4 6.5L21 12l-6.6 2.5L12 21l-2.4-6.5L3 12l6.6-2.5z"/>'), Habilidades: CI('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'), Itens: CI('<path d="M9 3h6M10 3v5l-5 9a3 3 0 002.6 4h8.8a3 3 0 002.6-4l-5-9V3"/>') };
+    const gLabel = { 'Armas e itens': 'Atacar', Magias: 'Magia', Habilidades: 'Habilidade', Itens: 'Item' };
     const b = (data, label, ic, extra = '') => `<button type="button" class="ctool ctool--sm ${extra}" ${data} data-tip="${label}" aria-label="${label}">${CI(ic, 16)}</button>`;
     return `
       <div class="combat-pop__card" style="--who:${escapeHtml(p.color || '#8b5cf6')}">
@@ -8561,6 +8602,14 @@
           <label>DF<input type="number" inputmode="numeric" min="0" max="6" value="${Number(p.df) || 0}" data-cp="df"></label>
           <label>DM<input type="number" inputmode="numeric" min="0" max="6" value="${Number(p.dm) || 0}" data-cp="dm"></label>
         </div>
+        ${p.kind === 'avulso' ? `
+          <p class="combat-sec__label">Ataque</p>
+          <div class="combat-piece__grid">
+            <label>Dano<input type="text" maxlength="8" value="${escapeHtml((p.attack && p.attack.dados) || '1d6')}" placeholder="1d6" data-cp-atk="dados"></label>
+            <label>Tipo<select data-cp-atk="tipo">${Object.entries(COMBAT_DAMAGE_TYPES).filter(([k]) => k !== 'cura').map(([k, v]) => `<option value="${k}" ${(p.attack && p.attack.tipo) === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+            <label>Alcance (q)<input type="number" inputmode="numeric" min="1" max="60" value="${Number(p.attack && p.attack.alcance) || 1}" data-cp-atk="alcance"></label>
+            <label>Dados d6<input type="number" inputmode="numeric" min="1" max="12" value="${Number(p.attack && p.attack.dice) || 1}" data-cp-atk="dice"></label>
+          </div>` : ''}
         ${(p.effects || []).length || (p.mods || []).length ? `
           <div class="combat-chips combat-chips--x">
             ${(p.effects || []).map((e, i) => `<span>${escapeHtml(`${e.nome}${e.nivel ? ` ${e.nivel}` : ''}`)}<button type="button" data-cp-rmfx="${i}" aria-label="Tirar">×</button></span>`).join('')}
@@ -8623,7 +8672,7 @@
         .filter((o) => !act.group || o.group === act.group);
       const groups = [...new Set(opts.map((o) => o.group))];
       return `
-        <header class="combat-sheet__head"><div><strong>${act.mode === 'oportunidade' ? 'Ataque de oportunidade' : ({ 'Armas e itens': 'Atacar', Magias: 'Magia', Habilidades: 'Habilidade' }[act.group] || 'Agir')}</strong><small>${escapeHtml(actor.name)}</small></div>${close}</header>
+        <header class="combat-sheet__head"><div><strong>${act.mode === 'oportunidade' ? 'Ataque de oportunidade' : ({ 'Armas e itens': 'Atacar', Magias: 'Magia', Habilidades: 'Habilidade', Itens: 'Item' }[act.group] || 'Agir')}</strong><small>${escapeHtml(actor.name)}</small></div>${close}</header>
         <div class="combat-sheet__body">
           ${opts.length ? groups.map((g) => `
             <p class="combat-sheet__group">${escapeHtml(g)}</p>
@@ -8800,6 +8849,15 @@
     const mode = act.mode;
     const ok = await combatRpc(mesa.id, 'combate_acao', { p_id: cb.id, p_actor: actor.id, p_mode: mode, p_updates: [...updates.values()] });
     if (!ok) return;
+    if (act.opt.consume && actor.kind === 'char') {
+      const c = CHARACTERS.find((x) => x.id === actor.ref);
+      const it = c && Array.isArray(c.inventory) ? c.inventory[act.opt.consume.inv] : null;
+      if (it && it.refId === act.opt.consume.refId) {
+        const qty = Math.max(0, Number(it.qty ?? 1) - 1);
+        if (qty > 0) it.qty = qty; else c.inventory.splice(act.opt.consume.inv, 1);
+        try { await persistCharacterState(c); } catch (err) { toast('O item foi usado, mas a ficha não atualizou: ' + err.message); }
+      }
+    }
     act.step = 'done';
     act.summary = summary;
     combatChat(mesa, actor, {
@@ -9112,9 +9170,11 @@
     Object.keys(p.hp || {}).forEach((part) => { const max = Math.max(1, Math.round(p.hp[part].max * f)); p.hp[part] = { cur: max, max }; });
     if (p.mp) { const max = Math.max(1, Math.round(p.mp.max * factor())); p.mp = { cur: max, max }; }
     const scores = (fields && fields.Atributos) || {};
+    p.scores = p.scores || {};
     CHAR_ATTRIBUTES.forEach((a) => {
       const score = (Number(scores[a]) || CHAR_ATTR_BASE) + (randomInt(5) - 3);
       p.attrs[a] = attrDiceForScore(score, 0);
+      p.scores[a] = score;
     });
     p.move = computedMovementFor('', p.attrs.Destreza);
     p.varied = true;
@@ -9723,6 +9783,14 @@
           const tot = hpTotals(p);
           if (tot && tot.cur <= 0) p.down = true;
         });
+        return;
+      }
+      if (t.matches('[data-cp-atk]')) {
+        const k = t.dataset.cpAtk;
+        let v = t.value.trim();
+        if (k === 'dados') { v = cbDice(v); if (!v) { t.classList.add('is-invalid'); toast('Escreva o dano como 1d6, 2d8…'); return; } t.classList.remove('is-invalid'); }
+        if (k === 'alcance' || k === 'dice') v = Math.max(1, parseInt(v, 10) || 1);
+        combatSetPieces(mesaId, (list) => { const p = list.find((x) => x.id === id); if (p) p.attack = { ...(p.attack || {}), [k]: v }; });
         return;
       }
       const field = t.dataset.cp;

@@ -14084,3 +14084,5 @@ body.is-mesa-chat .main { padding: 14px 18px 0; }
 .combat-avulso input { width: 140px; min-width: 0; border: 0; background: transparent; color: var(--cx-ink); font: inherit; font-size: .78rem; outline: none; }
 .combat-avulso:focus-within { border-color: var(--cx-accent); border-style: solid; }
 @media (pointer: coarse) { .combat-avulso input { font-size: 16px; } }
+.combat-pop__edit select { width: 100%; min-width: 0; min-height: 32px; padding: 4px 6px; border: 1px solid var(--cx-line-2); border-radius: 6px; background: rgba(0, 0, 0, .35); color: var(--cx-ink); font: inherit; font-size: .8rem; }
+.combat-pop__edit .is-invalid { border-color: #fb7185; }
