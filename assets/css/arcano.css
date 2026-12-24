@@ -1,0 +1,213 @@
+/* ════════════════════════════════════════════════════
+   O ARCANO — SISTEMA VISUAL
+   Carrega depois de styles.css e manda nele.
+   Regras: docs/visual.md. Não use cor, tamanho de letra ou canto fora destas listas.
+   ════════════════════════════════════════════════════ */
+:root {
+  color-scheme: dark;
+
+  /* Base: tinta violeta. Cinco degraus, do fundo para o que está na frente. */
+  --n0: #0f091d;
+  --n1: #170f2b;
+  --n2: #20163a;
+  --n3: #2d2050;
+  --n4: #41316c;
+  --fio: rgba(243, 234, 215, .13);
+  --fio-2: rgba(243, 234, 215, .27);
+
+  /* Osso: texto e áreas claras. */
+  --osso: #f3ead7;
+  --osso-2: #d0c6de;
+  --osso-3: #a79bbd;
+  --tinta: #1a1030;
+
+  /* Lacre: vermelho de cera. Só para o que se clica e pede ação. */
+  --lacre: #f4583f;
+  --lacre-2: #ff755c;
+  --lacre-tinta: #2a0605;
+
+  /* Sinais */
+  --arcana: #c6b0ff;   /* escolhido, sua vez */
+  --seiva: #8fd38c;   /* vida, acerto */
+  --mana: #7db8f7;
+  --corte: #ff4f70;   /* perigo, dano */
+
+  /* Letras */
+  --f-titulo: 'Grenze Gotisch', 'Palatino Linotype', Georgia, serif;
+  --f-sub: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+  --f-texto: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+  --t1: .8rem;  --t2: .9rem;  --t3: 1rem;  --t4: 1.15rem; --t5: 1.35rem;
+  --t6: 1.65rem; --t7: 2rem;  --t8: 2.6rem; --t9: 3.4rem;
+
+  /* Cantos */
+  --r1: 6px; --r2: 10px; --r3: 16px; --r9: 999px;
+
+  /* Movimento */
+  --sai: cubic-bezier(.22, 1, .36, 1);
+  --mola: cubic-bezier(.34, 1.56, .64, 1);
+  --rapido: 140ms;
+  --medio: 320ms;
+  --lento: 700ms;
+
+  /* Os nomes antigos apontam para os novos. */
+  --bg: var(--n1); --bg-deep: var(--n0);
+  --surface-1: var(--n2); --surface-2: #271b46; --surface-3: var(--n3);
+  --line: var(--fio); --line-strong: var(--fio-2);
+  --primary: var(--arcana); --primary-2: #d6c7ff; --primary-3: #e6dcff; --primary-deep: #7a5bd0; --primary-glow: transparent;
+  --gold: var(--lacre); --crimson: var(--corte); --cyan: var(--mana); --emerald: var(--seiva); --rose: var(--corte);
+  --text: var(--osso); --text-2: var(--osso-2); --muted: var(--osso-3); --dim: var(--osso-3); --invert: var(--tinta);
+  --radius-sm: var(--r1); --radius: var(--r2); --radius-lg: var(--r3); --radius-xl: var(--r3);
+  --shadow-glow: none; --top-shine: none;
+  --topbar-h: 64px;
+  --ease: var(--sai); --ease-back: var(--mola);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --mola: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.163, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .997 69.8%, 1.003 76.9%, 1); }
+}
+
+html { font-size: 17px; scroll-padding-top: calc(var(--topbar-h) + 16px); }
+body { background: var(--n1); color: var(--osso); font-family: var(--f-texto); font-size: 1rem; line-height: 1.5; font-variant-numeric: lining-nums tabular-nums; }
+h1, h2, h3 { text-wrap: balance; }
+:where(p) { text-wrap: pretty; }
+::selection { background: var(--lacre); color: var(--lacre-tinta); }
+::-webkit-scrollbar-thumb { background: var(--n4); }
+:focus-visible { outline: 3px solid var(--arcana); outline-offset: 2px; }
+.vignette, .grain, .intro { display: none !important; }
+
+/* Céu: fica atrás de tudo. Dentro da mesa ele some, para o mapa e o chat ficarem limpos. */
+html { background: var(--n1); }
+body { background: none; }
+#cosmos { width: 100%; height: 100%; z-index: -1; opacity: .8; }
+body.is-mesa-chat { background: var(--n1); }
+body.is-mesa-chat #cosmos { display: none; }
+
+/* ── Botões: uma família só ──────────────────────── */
+.bt, .btn, .cbtn, .chat-button, .btn-line {
+  --b-fundo: var(--n3); --b-letra: var(--osso); --b-fio: var(--fio-2); --b-sobe: var(--n4);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 9px 18px;
+  border: 1px solid var(--b-fio); border-radius: var(--r2);
+  background: var(--b-fundo); color: var(--b-letra);
+  font: 700 var(--t3)/1.1 var(--f-texto); letter-spacing: 0; text-decoration: none; text-transform: none; text-shadow: none;
+  box-shadow: none; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
+  transition: background var(--rapido), border-color var(--rapido), color var(--rapido), transform var(--rapido);
+}
+.bt svg, .btn svg, .cbtn svg { flex: none; }
+.bt:active, .btn:active, .cbtn:active, .chat-button:active, .btn-line:active { transform: scale(.97); box-shadow: none; }
+.bt:disabled, .btn:disabled, .cbtn:disabled, .chat-button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.bt--lacre, .btn-primary, .cbtn--primary, .chat-button--primary { --b-fundo: var(--lacre); --b-letra: var(--lacre-tinta); --b-fio: var(--lacre); --b-sobe: var(--lacre-2); }
+.bt--vazio, .btn-ghost, .cbtn--ghost { --b-fundo: transparent; }
+.bt--claro { --b-fundo: var(--osso); --b-letra: var(--tinta); --b-fio: var(--osso); --b-sobe: #fff; }
+.bt--tinta { --b-fundo: var(--tinta); --b-letra: var(--osso); --b-fio: var(--tinta); --b-sobe: var(--n3); }
+.cbtn--danger, .btn-danger { --b-fundo: transparent; --b-letra: #ff9aa9; --b-fio: rgba(255, 79, 112, .55); --b-sobe: rgba(255, 79, 112, .18); }
+.cbtn--toggle.is-on { --b-fundo: var(--n4); --b-letra: var(--arcana); --b-fio: var(--arcana); box-shadow: none; }
+.bt--g { min-height: 54px; padding: 13px 26px; font-size: var(--t4); }
+.bt--p, .cbtn--sm { min-height: 36px; padding: 6px 12px; font-size: var(--t2); }
+.cbtn--icon { min-width: 42px; padding: 8px; }
+@media (hover: hover) {
+  .bt:hover, .btn:hover, .cbtn:hover, .chat-button:hover, .btn-line:hover { background: var(--b-sobe); border-color: var(--b-fio); color: var(--b-letra); box-shadow: none; }
+  .btn-primary:hover, .chat-button--primary:hover { transform: none; }
+}
+.btn::before, .btn::after, .arc-trace { display: none !important; }
+@media (pointer: coarse) { .bt, .btn, .cbtn, .chat-button { min-height: 46px; } .bt--p, .cbtn--sm { min-height: 42px; } }
+
+/* ── Carta de arcano: a moldura de toda capa ─────── */
+.carta { display: block; width: 100%; padding: 4.2%; border-radius: var(--r3); background: var(--osso); color: var(--tinta); box-shadow: 0 18px 40px rgba(8, 4, 18, .45); }
+.carta__folha { display: grid; grid-template-rows: auto auto auto; border: 1.5px solid currentColor; border-radius: 9px; overflow: hidden; }
+.carta__num, .carta__nome { display: grid; place-items: center; font-family: var(--f-titulo); font-weight: 600; line-height: 1; text-align: center; }
+.carta__num { position: relative; height: 34px; font: 800 var(--t3)/1 var(--f-texto); border-bottom: 1.5px solid currentColor; }
+.carta__num::before, .carta__num::after { content: ''; position: absolute; top: 50%; width: 7px; height: 7px; border: 1.5px solid currentColor; rotate: 45deg; translate: 0 -50%; }
+.carta__num::before { left: 14px; } .carta__num::after { right: 14px; }
+.carta__arte { position: relative; display: block; aspect-ratio: 3 / 4.15; background: var(--n0); }
+.carta__arte img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.carta__nome { min-height: 50px; padding: 7px 10px 8px; border-top: 1.5px solid currentColor; font-size: var(--t5); text-wrap: balance; }
+.carta--tinta { background: var(--tinta); color: var(--osso); box-shadow: none; }
+
+/* ── Sigilos ─────────────────────────────────────── */
+.sigilo { display: block; width: 100%; height: auto; overflow: visible; }
+.sigilo-vivo { position: relative; }
+.sigilo-vivo .sigilo { position: absolute; inset: 0; }
+@keyframes sig-gira { to { transform: rotate(360deg); } }
+
+/* ── Campos ──────────────────────────────────────── */
+.campo { display: grid; gap: 6px; }
+.campo > span { font-weight: 700; font-size: var(--t2); }
+.campo input, .campo select, .campo textarea, .mesa-form__field input, .mesa-form__field textarea, .mesa-lock input {
+  width: 100%; min-height: 48px; padding: 11px 14px; border: 1px solid var(--fio-2); border-radius: var(--r2);
+  background: var(--n0); color: var(--osso); font: 500 var(--t3)/1.3 var(--f-texto);
+}
+.campo input::placeholder { color: var(--osso-3); }
+.campo :is(input, select, textarea):focus { outline: 3px solid var(--arcana); outline-offset: 0; border-color: transparent; }
+
+/* ── Entrar e criar conta ────────────────────────── */
+body.is-locked { overflow: auto; }
+body:is(.is-locked, .is-mesa-chat) .mobile-search { display: none; }
+/* Fechada, a busca não pode receber toques nem foco. */
+.mobile-search:not(.is-open) { visibility: hidden; pointer-events: none; }
+.porta { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: rgba(9, 5, 18, .84); }
+.porta[hidden] { display: none; }
+.porta__folha { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); width: min(860px, 100%); border-radius: var(--r3); overflow: hidden; background: var(--n2); box-shadow: 0 30px 80px rgba(0, 0, 0, .5); }
+.porta__arte { position: relative; min-height: 100%; background: #130c24; }
+.porta__arte img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.porta__lado { display: grid; align-content: center; gap: 18px; padding: clamp(22px, 4vw, 40px); }
+.porta__lado h2, .porta__lado h1 { margin: 0; font: 600 var(--t8)/1 var(--f-titulo); }
+.porta__lado p { margin: 0; color: var(--osso-2); }
+.porta form { display: grid; gap: 14px; }
+.porta form[hidden] { display: none; }
+.porta form .bt { width: 100%; }
+.porta__aviso { min-height: 0; font-size: var(--t2); }
+.porta__aviso:empty { display: none; }
+.porta__aviso--erro { color: #ffb0bb !important; }
+.porta__troca { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--osso-2); }
+.porta__troca button { min-height: 40px; color: var(--osso); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.porta__troca button[hidden] { display: none; }
+.porta__x { position: absolute; top: 10px; right: 10px; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r9); color: var(--osso-2); }
+.porta__x:hover { background: var(--n3); color: var(--osso); }
+@media (max-width: 700px) {
+  .porta { padding: 0; place-items: end stretch; }
+  .porta__folha { grid-template-columns: minmax(0, 1fr); width: 100%; border-radius: var(--r3) var(--r3) 0 0; }
+  .porta__arte { display: none; }
+  .porta__lado { padding: 26px 20px calc(26px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 701px) {
+  .porta:not([hidden]) .porta__folha { animation: porta-abre var(--medio) var(--sai); }
+  @keyframes porta-abre { from { opacity: 0; transform: translateY(18px); } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+/* No celular só fica o retorno do toque: sem entrada animada de tela. */
+@media (max-width: 760px) { .view.is-entering, .view.is-leaving { transition: none; transform: none; } }
+
+/* ── Cartas que viram ────────────────────────────── */
+.mesa-carta, .vt-anuncio__arte { --verso: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-100 -100 200 200' fill='none' stroke='%23f3ead7' stroke-width='2'%3E%3Ccircle r='92'/%3E%3Ccircle r='84' stroke-width='1'/%3E%3Cpath d='M0-84L49 68L-80-26H80L-49 68Z'/%3E%3Ccircle r='22' stroke-width='6'/%3E%3C/svg%3E"); }
+@media (min-width: 861px) and (prefers-reduced-motion: no-preference) {
+  .is-costas, .is-virando, [data-chega] .mesa-carta { transform-style: preserve-3d; }
+  :is(.is-costas, .is-virando)::before, [data-chega] .mesa-carta::before { content: ''; position: absolute; inset: 0; border: 9px solid var(--osso); border-radius: var(--r3); background: var(--n4) var(--verso) center / 66% no-repeat; transform: rotateY(180deg); backface-visibility: hidden; }
+  :is(.is-costas, .is-virando) > *, [data-chega] .mesa-carta > * { backface-visibility: hidden; }
+  .is-costas { transform: perspective(1200px) rotateY(180deg); }
+  .is-virando { animation: vira 900ms calc(var(--i, 0) * 130ms) var(--sai) backwards; }
+  [data-chega] .mesa-carta { animation: vira 950ms calc(var(--i, 0) * 110ms + 260ms + var(--passou, 0ms)) var(--sai) backwards; }
+  [data-chega] .mesa-carta > .lacre { animation: lacre-bate 420ms calc(var(--i, 0) * 110ms + 1040ms + var(--passou, 0ms)) var(--mola) backwards; }
+  @keyframes vira { from { transform: perspective(1200px) translateY(26px) rotateY(180deg); } }
+
+  /* Folha metálica: um reflexo passa pela carta que está em destaque. */
+  .carta__arte::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 38%, rgba(255, 248, 230, .3) 50%, transparent 62%); transform: translateX(-110%); pointer-events: none; }
+  .vt-leque button[aria-pressed="true"] .carta__arte::after { animation: folha 1300ms 420ms var(--sai); }
+  :is(.mesa-item, .vt-anuncio, .vt-galeria figure, .voltar__carta):hover .carta__arte::after { animation: folha 1000ms var(--sai); }
+  @keyframes folha { to { transform: translateX(110%); } }
+
+  /* O círculo ritual se risca antes de começar a girar. */
+  :is(.vt-leque, .voltar__fundo, .vazio__arte, .trancada__selo) .sigilo-vivo :is(circle, path) { animation: sig-risca 2600ms var(--sai) backwards; }
+  @keyframes sig-risca { from { stroke-dasharray: 1300; stroke-dashoffset: 1300; } to { stroke-dasharray: 1300; stroke-dashoffset: 0; } }
+
+  /* Luz de vela: a capa da Nara e a lanterna da entrada. */
+  :is(.vt-perfil__capa, .porta__arte) img { animation: vela 5.2s linear infinite; }
+  @keyframes vela { 0%, 100% { opacity: 1; } 12% { opacity: .9; } 19% { opacity: .98; } 38% { opacity: .87; } 47% { opacity: .96; } 66% { opacity: .92; } 80% { opacity: 1; } 88% { opacity: .89; } }
+
+  .livro-faixa img { transition: scale 1200ms var(--sai); }
+  .livro-faixa:hover img { scale: 1.04; }
+  .mesa-item--nova:hover .sigilo { animation: sig-gira 16s linear infinite; }
+}

@@ -1,295 +1,89 @@
-/* ════════════════════════════════════════════════════
-   O Arcano — Cosmos Background
-   Stars + floating orbs + constellations + parallax
-   ════════════════════════════════════════════════════ */
-(function () {
+/* O Arcano — céu de estrelas
+   Estrelas em três distâncias que andam devagar e acompanham o mouse e a rolagem.
+   As andarilhas, maiores, se ligam em constelações, também com o mouse. De vez em quando cai uma estrela.
+   No celular, ou para quem pediu menos movimento, o céu é um desenho parado. */
+(() => {
   'use strict';
+  const CORES = ['243,234,215', '243,234,215', '243,234,215', '185,164,255', '255,156,134'];
+  const calmo = matchMedia('(prefers-reduced-motion: reduce)');
+  const QUADRO = 1000 / 30, entre = (a, b) => a + Math.random() * (b - a);
+  let mx = 0, my = 0, px = -999, py = -999;
+  addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; px = e.clientX; py = e.clientY; mx = (px / innerWidth) * 2 - 1; my = (py / innerHeight) * 2 - 1; }, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => { px = py = -999; mx = my = 0; });
 
-  const canvas = document.getElementById('cosmos');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function monta(tela) {
+    const c = tela.getContext('2d');
+    let W = 0, H = 0, parado = false, estrelas = [], andarilhas = [], cadente = null, proxima = 0, antes = 0, sx = 0, sy = 0, vivo = true;
 
-  let W, H, dpr, raf = 0, mobile;
-  let lastFrameAt = 0;
-  let ambientSuspended = false;
-  const FRAME_INTERVAL = 1000 / 30;
-  let mx = 0, my = 0;       // mouse position normalized -1..1
-  let tx = 0, ty = 0;       // smoothed parallax target
-
-  // Em telas pequenas (ou reduced-motion) desenhamos um único frame
-  // estático: o fundo continua bonito mas não consome CPU/GPU/bateria.
-  function isStatic() { return reduced || mobile; }
-
-  function resize() {
-    W = window.innerWidth;
-    H = window.innerHeight;
-    mobile = W < 768;
-    dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1 : 1.35);
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
-    canvas.style.width = W + 'px';
-    canvas.style.height = H + 'px';
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-
-  /* ── STARS (3 parallax depths) ─────────────────── */
-  const stars = [];
-  function initStars() {
-    stars.length = 0;
-    const total = mobile
-      ? Math.min(110, Math.round(W * H / 9000))
-      : Math.min(380, Math.round(W * H / 4800));
-    for (let i = 0; i < total; i++) {
-      const depth = Math.random();
-      const bright = Math.random() > 0.93;
-      stars.push({
-        x: Math.random() * W,
-        y: Math.random() * H,
-        depth,                                    // 0..1 (closer = bigger parallax)
-        r: bright ? 1.1 + Math.random() * 0.9 : 0.2 + depth * 1.1,
-        a: bright ? 0.7 + Math.random() * 0.3 : 0.15 + depth * 0.5,
-        phase: Math.random() * Math.PI * 2,
-        speed: 0.003 + Math.random() * 0.012,
-        cross: bright && Math.random() > 0.5,
-        hue: Math.random() > 0.85 ? (Math.random() > 0.5 ? 270 : 38) : null,
+    function mede() {
+      const w = innerWidth, h = innerHeight;
+      // A barra do navegador no celular muda a altura ao rolar: não vale refazer o céu por isso.
+      if (w === W && Math.abs(h - H) < 120) return;
+      W = w; H = h; parado = calmo.matches || W < 861;
+      const d = Math.min(devicePixelRatio || 1, 1.5);
+      tela.width = W * d; tela.height = H * d; c.setTransform(d, 0, 0, d, 0, 0);
+      estrelas = Array.from({ length: Math.min(340, Math.round((W * H) / (parado ? 6500 : 4600))) }, () => {
+        const z = Math.random() ** 1.6, viva = Math.random() > .94;
+        return { x: Math.random() * W, y: Math.random() * H, z, r: viva ? entre(1.2, 1.9) : .35 + z * .9, a: viva ? entre(.75, 1) : .22 + z * .5, f: Math.random() * 6.28, v: entre(.5, 1.7), viva, cor: CORES[Math.floor(Math.random() * CORES.length)] };
       });
-    }
-  }
-
-  /* ── FLOATING ORBS (mystical lights) ───────────── */
-  const orbs = [];
-  function initOrbs() {
-    orbs.length = 0;
-    const palettes = [
-      { hue: 268, sat: 78, lum: 62 },  // primary purple
-      { hue: 285, sat: 72, lum: 60 },  // violet
-      { hue: 248, sat: 65, lum: 58 },  // indigo
-      { hue: 38,  sat: 88, lum: 58 },  // gold
-      { hue: 195, sat: 80, lum: 60 },  // cyan
-    ];
-    const count = mobile ? 5 : (W < 900 ? 7 : 11);
-    for (let i = 0; i < count; i++) {
-      const p = palettes[i % palettes.length];
-      const isAccent = p.hue === 38 || p.hue === 195;
-      orbs.push({
-        x: Math.random() * W,
-        y: Math.random() * H,
-        baseX: 0, baseY: 0,
-        vx: (Math.random() - 0.5) * 0.18,
-        vy: (Math.random() - 0.5) * 0.14,
-        r: isAccent ? 1.6 + Math.random() * 1.2 : 1.8 + Math.random() * 1.6,
-        glow: isAccent ? 18 + Math.random() * 8 : 26 + Math.random() * 14,
-        a: isAccent ? 0.6 + Math.random() * 0.25 : 0.45 + Math.random() * 0.3,
-        hue: p.hue, sat: p.sat, lum: p.lum,
-        phase: Math.random() * Math.PI * 2,
-        pulseSpeed: 0.008 + Math.random() * 0.012,
-        depth: 0.4 + Math.random() * 0.6,
-      });
-    }
-  }
-
-  /* ── NEBULA ────────────────────────────────────── */
-  const nebulae = [];
-  function initNebula() {
-    nebulae.length = 0;
-    const seeds = mobile ? [
-      { hue: 268, x: 0.20, y: 0.28, r: 300 },
-      { hue: 248, x: 0.80, y: 0.72, r: 320 },
-    ] : [
-      { hue: 268, x: 0.18, y: 0.30, r: 320 },
-      { hue: 285, x: 0.78, y: 0.24, r: 280 },
-      { hue: 248, x: 0.55, y: 0.78, r: 360 },
-      { hue: 295, x: 0.05, y: 0.85, r: 240 },
-      { hue: 220, x: 0.92, y: 0.65, r: 260 },
-    ];
-    for (const s of seeds) {
-      nebulae.push({
-        x: s.x * W, y: s.y * H,
-        baseX: s.x * W, baseY: s.y * H,
-        vx: (Math.random() - 0.5) * 0.04,
-        vy: (Math.random() - 0.5) * 0.03,
-        r: s.r,
-        hue: s.hue,
-        a: 0.05 + Math.random() * 0.04,
-        phase: Math.random() * Math.PI * 2,
-      });
-    }
-  }
-
-  /* ── DRAW LOOP ─────────────────────────────────── */
-  function shouldAnimate() {
-    return !isStatic() && !ambientSuspended && !document.hidden && !document.getElementById('authGate');
-  }
-
-  function draw(now = 0, force = false) {
-    raf = 0;
-    if (!force && shouldAnimate() && now - lastFrameAt < FRAME_INTERVAL) {
-      raf = requestAnimationFrame(draw);
-      return;
-    }
-    lastFrameAt = now;
-    ctx.clearRect(0, 0, W, H);
-
-    // Smooth mouse parallax
-    tx += (mx - tx) * 0.04;
-    ty += (my - ty) * 0.04;
-
-    /* ── nebulae ── */
-    for (const n of nebulae) {
-      n.phase += 0.003;
-      n.x += n.vx;
-      n.y += n.vy;
-      if (n.x < -n.r) n.x = W + n.r;
-      if (n.x > W + n.r) n.x = -n.r;
-      if (n.y < -n.r) n.y = H + n.r;
-      if (n.y > H + n.r) n.y = -n.r;
-      const breathe = 0.85 + 0.15 * Math.sin(n.phase);
-      const px = n.x + tx * 18;
-      const py = n.y + ty * 14;
-      const g = ctx.createRadialGradient(px, py, 0, px, py, n.r);
-      g.addColorStop(0,    `hsla(${n.hue}, 70%, 55%, ${n.a * breathe})`);
-      g.addColorStop(0.5,  `hsla(${n.hue}, 60%, 48%, ${n.a * breathe * 0.4})`);
-      g.addColorStop(1,    `hsla(${n.hue}, 55%, 45%, 0)`);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
+      andarilhas = Array.from({ length: parado ? 0 : Math.max(8, Math.round(W / 130)) }, () => ({ x: Math.random() * W, y: Math.random() * H, vx: entre(-7, 7), vy: entre(-5, 5), z: entre(.5, 1), r: entre(3, 5), f: Math.random() * 6.28, cor: CORES[Math.floor(Math.random() * CORES.length)] }));
     }
 
-    /* ── stars ── */
-    for (const s of stars) {
-      s.phase += s.speed;
-      const alpha = s.a * (0.6 + 0.4 * Math.sin(s.phase));
-      const px = s.x + tx * s.depth * 22;
-      const py = s.y + ty * s.depth * 18;
-      const color = s.hue
-        ? `hsla(${s.hue}, 70%, 70%, ${alpha})`
-        : `rgba(225, 215, 250, ${alpha})`;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(px, py, s.r, 0, Math.PI * 2);
-      ctx.fill();
-      if (s.cross && alpha > 0.55) {
-        ctx.strokeStyle = color.replace(/[\d.]+\)$/, (alpha * 0.55) + ')');
-        ctx.lineWidth = 0.7;
-        const c = s.r * 4;
-        ctx.beginPath(); ctx.moveTo(px - c, py); ctx.lineTo(px + c, py); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(px, py - c); ctx.lineTo(px, py + c); ctx.stroke();
+    /* Estrela de quatro pontas, a mesma forma do tarô. */
+    function ponta(x, y, r, cor, a) {
+      const k = r * .2; c.fillStyle = `rgba(${cor},${a})`; c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + k, y - k); c.lineTo(x + r, y); c.lineTo(x + k, y + k); c.lineTo(x, y + r); c.lineTo(x - k, y + k); c.lineTo(x - r, y); c.lineTo(x - k, y - k); c.fill();
+    }
+    const volta = (v, m) => ((v % m) + m) % m;
+    function liga(a, b, alcance, forca) {
+      const d = Math.hypot(a.X - b.X, a.Y - b.Y); if (d >= alcance || d < 1) return;
+      c.strokeStyle = `rgba(243,234,215,${((1 - d / alcance) * forca).toFixed(3)})`; c.beginPath(); c.moveTo(a.X, a.Y); c.lineTo(b.X, b.Y); c.stroke();
+    }
+
+    function desenha(t, dt) {
+      c.clearRect(0, 0, W, H);
+      sx += (mx - sx) * .05; sy += (my - sy) * .05;
+      const rola = parado ? 0 : scrollY;
+      for (const e of estrelas) {
+        if (!parado) e.x += (1.5 + e.z * 7) * dt;
+        const x = volta(e.x - sx * e.z * 26, W), y = volta(e.y - sy * e.z * 20 - rola * (.03 + e.z * .13), H);
+        const a = parado ? e.a * .8 : e.a * (.62 + .38 * Math.sin(e.f + t * e.v));
+        if (e.viva) ponta(x, y, e.r * 3.4, e.cor, a);
+        else { c.fillStyle = `rgba(${e.cor},${a})`; c.beginPath(); c.arc(x, y, e.r, 0, 6.29); c.fill(); }
+      }
+      if (parado) return;
+      for (const o of andarilhas) {
+        o.x += o.vx * dt; o.y += o.vy * dt;
+        o.X = volta(o.x - sx * o.z * 34 + 60, W + 120) - 60; o.Y = volta(o.y - sy * o.z * 26 - rola * o.z * .16 + 60, H + 120) - 60;
+      }
+      c.lineWidth = 1; const mouse = { X: px, Y: py };
+      andarilhas.forEach((o, i) => { for (let j = i + 1; j < andarilhas.length; j++) liga(o, andarilhas[j], 270, .5); liga(o, mouse, 240, .75); });
+      for (const o of andarilhas) ponta(o.X, o.Y, o.r * (1.25 + .25 * Math.sin(o.f + t * 1.3)), o.cor, .95);
+
+      if (!cadente && t > proxima) { cadente = { x: entre(W * .15, W * .95), y: entre(-20, H * .35), v: entre(620, 900), g: entre(2.45, 2.75), n: 0 }; }
+      if (cadente) {
+        const q = cadente; q.n += dt; q.x += Math.cos(q.g) * q.v * dt; q.y += Math.sin(q.g) * q.v * dt;
+        const a = Math.max(0, 1 - q.n / .95);
+        for (let i = 0; i < 9; i++) { c.strokeStyle = `rgba(243,234,215,${(a * (1 - i / 9) * .9).toFixed(3)})`; c.lineWidth = 2 - i * .18; c.beginPath(); c.moveTo(q.x - Math.cos(q.g) * i * 15, q.y - Math.sin(q.g) * i * 15); c.lineTo(q.x - Math.cos(q.g) * (i + 1) * 15, q.y - Math.sin(q.g) * (i + 1) * 15); c.stroke(); }
+        ponta(q.x, q.y, 6, '243,234,215', a);
+        if (!a) { cadente = null; proxima = t + entre(5, 12); }
       }
     }
 
-    /* ── orbs (update positions) ── */
-    for (const o of orbs) {
-      o.x += o.vx;
-      o.y += o.vy;
-      // Soft wall bounce
-      if (o.x < -40) o.x = W + 40;
-      if (o.x > W + 40) o.x = -40;
-      if (o.y < -40) o.y = H + 40;
-      if (o.y > H + 40) o.y = -40;
-      o.phase += o.pulseSpeed;
+    const visivel = () => !document.hidden && tela.getClientRects().length > 0;
+    function roda(agora) {
+      if (!vivo) return;
+      if (!tela.isConnected) { vivo = false; removeEventListener('resize', refaz); return; }
+      if (parado) return;
+      if (!visivel()) { antes = 0; setTimeout(() => requestAnimationFrame(roda), 700); return; }
+      if (!antes || agora - antes >= QUADRO - 2) { const dt = antes ? Math.min(.1, (agora - antes) / 1000) : 0; antes = agora; desenha(agora / 1000, dt); }
+      requestAnimationFrame(roda);
     }
-
-    /* ── constellation lines (between near orbs) ── */
-    const maxDist = 280;
-    ctx.lineWidth = 0.6;
-    for (let i = 0; i < orbs.length; i++) {
-      const a = orbs[i];
-      const ax = a.x + tx * a.depth * 30;
-      const ay = a.y + ty * a.depth * 24;
-      for (let j = i + 1; j < orbs.length; j++) {
-        const b = orbs[j];
-        const bx = b.x + tx * b.depth * 30;
-        const by = b.y + ty * b.depth * 24;
-        const dx = ax - bx, dy = ay - by;
-        const d = Math.sqrt(dx * dx + dy * dy);
-        if (d < maxDist) {
-          const alpha = (1 - d / maxDist) * 0.16;
-          const grad = ctx.createLinearGradient(ax, ay, bx, by);
-          grad.addColorStop(0, `hsla(${a.hue}, 60%, 65%, ${alpha})`);
-          grad.addColorStop(1, `hsla(${b.hue}, 60%, 65%, ${alpha})`);
-          ctx.strokeStyle = grad;
-          ctx.beginPath();
-          ctx.moveTo(ax, ay);
-          ctx.lineTo(bx, by);
-          ctx.stroke();
-        }
-      }
-    }
-
-    /* ── orbs (draw glow + core) ── */
-    for (const o of orbs) {
-      const px = o.x + tx * o.depth * 30;
-      const py = o.y + ty * o.depth * 24;
-      const pulse = 0.78 + 0.22 * Math.sin(o.phase);
-      // outer glow
-      const g = ctx.createRadialGradient(px, py, 0, px, py, o.glow);
-      g.addColorStop(0,   `hsla(${o.hue}, ${o.sat}%, ${o.lum}%, ${o.a * pulse * 0.7})`);
-      g.addColorStop(0.4, `hsla(${o.hue}, ${o.sat}%, ${o.lum}%, ${o.a * pulse * 0.25})`);
-      g.addColorStop(1,   `hsla(${o.hue}, ${o.sat}%, ${o.lum}%, 0)`);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(px, py, o.glow, 0, Math.PI * 2);
-      ctx.fill();
-      // bright core
-      ctx.beginPath();
-      ctx.arc(px, py, o.r * pulse, 0, Math.PI * 2);
-      ctx.fillStyle = `hsla(${o.hue}, ${o.sat}%, ${o.lum + 18}%, ${0.8 * pulse})`;
-      ctx.fill();
-    }
-
-    if (shouldAnimate()) raf = requestAnimationFrame(draw);
+    function comeca() { mede(); proxima = performance.now() / 1000 + 2.5; desenha(performance.now() / 1000, 0); antes = 0; if (!parado) requestAnimationFrame(roda); }
+    let espera; function refaz() { clearTimeout(espera); espera = setTimeout(() => { const era = parado; mede(); desenha(performance.now() / 1000, 0); if (era && !parado) requestAnimationFrame(roda); }, 160); }
+    addEventListener('resize', refaz);
+    comeca();
   }
 
-  function resumeIfNeeded() {
-    if (shouldAnimate() && !raf) raf = requestAnimationFrame(draw);
-  }
-
-  /* ── EVENTS ────────────────────────────────────── */
-  window.addEventListener('mousemove', (e) => {
-    mx = (e.clientX / W) * 2 - 1;
-    my = (e.clientY / H) * 2 - 1;
-  }, { passive: true });
-
-  window.addEventListener('blur', () => { mx = 0; my = 0; });
-
-  let resizeT;
-  window.addEventListener('resize', () => {
-    clearTimeout(resizeT);
-    resizeT = setTimeout(() => {
-      cancelAnimationFrame(raf);
-      raf = 0;
-      resize();
-      initStars();
-      initOrbs();
-      initNebula();
-      draw(performance.now(), true);
-      resumeIfNeeded();
-    }, 120);
-  });
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && raf) {
-      cancelAnimationFrame(raf);
-      raf = 0;
-      return;
-    }
-    resumeIfNeeded();
-  });
-
-  window.addEventListener('arcano:ambient-mode', (event) => {
-    ambientSuspended = !!event.detail?.suspended;
-    if (ambientSuspended && raf) {
-      cancelAnimationFrame(raf);
-      raf = 0;
-      return;
-    }
-    resumeIfNeeded();
-  });
-
-  resize();
-  initStars();
-  initOrbs();
-  initNebula();
-  draw(performance.now(), true);
-  resumeIfNeeded();
+  window.ArcanoCeu = { monta };
+  const fundo = document.getElementById('cosmos'); if (fundo) monta(fundo);
 })();

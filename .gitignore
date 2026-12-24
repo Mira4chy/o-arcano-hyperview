@@ -5,3 +5,6 @@ laboratorio/
 node_modules/
 test-results/
 playwright-report/
+
+# Imagens originais, pesadas; o site usa as versoes .webp
+assets/images/arcanos/entrada/*.png

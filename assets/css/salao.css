@@ -1,0 +1,179 @@
+/* O Arcano — área logada: topo, suas mesas, criar mesa */
+
+/* ── Topo ────────────────────────────────────────── */
+.topbar { display: flex; align-items: center; gap: 18px; padding: 0 clamp(14px, 3vw, 32px); background: var(--n0); border-bottom: 1px solid var(--fio); backdrop-filter: none; -webkit-backdrop-filter: none; animation: none; }
+.topbar.is-scrolled { background: var(--n0); border-bottom-color: var(--fio); }
+.marca { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--osso); text-decoration: none; }
+.marca strong { font: 600 var(--t6)/1 var(--f-titulo); white-space: nowrap; }
+.topo-nav { display: flex; gap: 4px; }
+.topo-nav a, .barra-cel a { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-radius: var(--r2); color: var(--osso-2); font-weight: 700; text-decoration: none; transition: background var(--rapido), color var(--rapido); }
+.topo-nav svg { width: 19px; height: 19px; }
+.topo-nav a[aria-current] { background: var(--n3); color: var(--osso); }
+.topbar__center { flex: 1; min-width: 0; }
+.topbar__center .search { width: min(460px, 100%); }
+.topbar__right { margin-left: auto; }
+body:not([data-area="livro"]) :is(.topbar__center, #menuBtn, #mobileSearchBtn) { display: none; }
+.role-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--fio-2); border-radius: var(--r9); background: none; color: var(--osso-2); box-shadow: none; font-size: var(--t2); }
+.topbar .btn-icon { width: 42px; height: 42px; border-radius: var(--r2); border: 1px solid transparent; background: none; color: var(--osso-2); box-shadow: none; }
+.barra-cel { display: none; }
+body.is-mesa-chat .topbar, body.is-mesa-chat .barra-cel { display: none; }
+.sidebar { background: var(--n1); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; border-right: 1px solid var(--fio-2); }
+.sidebar::after { display: none; }
+
+/* ── Selo de lacre: o sigilo da mesa ─────────────── */
+.lacre { display: grid; place-items: center; width: 62px; aspect-ratio: 1; padding: 7px; border-radius: 47% 53% 51% 49% / 52% 48% 54% 46%; background: var(--lacre); color: var(--lacre-tinta); }
+.lacre .sigilo { stroke-width: 5; }
+.mesa-carta { position: relative; display: block; }
+.mesa-carta > .lacre { position: absolute; right: -9px; bottom: 58px; rotate: -8deg; box-shadow: 0 4px 10px rgba(8, 4, 18, .45); }
+.mesa-carta .carta__nome { min-height: 62px; overflow-wrap: anywhere; }
+.carta-verso { position: relative; display: grid; place-items: center; align-content: center; gap: 14px; width: 100%; aspect-ratio: 3 / 4.98; padding: 12%; border: 2px dashed var(--fio-2); border-radius: var(--r3); color: var(--osso-2); }
+.carta-verso strong { font: 600 var(--t6)/1 var(--f-titulo); color: var(--osso); }
+.novas { justify-self: start; padding: 3px 10px; border-radius: var(--r9); background: var(--arcana); color: var(--tinta); font-size: var(--t2); font-weight: 800; }
+.novas[hidden] { display: none; }
+
+/* ── Suas mesas ──────────────────────────────────── */
+body[data-area="mesas"] .view:has(> .voltar, > .vazio) { gap: clamp(48px, 7vw, 84px); max-width: 1240px; margin-inline: auto; }
+body[data-area="mesas"] .main { overflow-x: clip; }
+.voltar { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 32px clamp(32px, 7vw, 110px); padding: clamp(24px, 5vw, 64px); border-radius: var(--r3); background: var(--n3); overflow: hidden; isolation: isolate; }
+.voltar__fundo { position: absolute; z-index: -1; right: -90px; top: 50%; width: 640px; aspect-ratio: 1; translate: 0 -50%; color: var(--osso); opacity: .28; }
+.voltar__fundo .sigilo-vivo, .vazio .sigilo-vivo { width: 100%; aspect-ratio: 1; }
+.voltar__texto { display: grid; gap: 16px; }
+.voltar h1, .vazio h1, .criar h1, .trancada h1 { margin: 0; font: 600 clamp(2.4rem, 5vw, 3.8rem)/.96 var(--f-titulo); overflow-wrap: anywhere; }
+.voltar p { margin: 0; max-width: 52ch; color: var(--osso-2); font-size: var(--t4); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.voltar__acoes { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+.voltar__carta { width: clamp(210px, 22vw, 280px); color: inherit; rotate: 3deg; }
+
+.mesas > header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 18px 40px; margin-bottom: 28px; }
+.mesas h2, .outras h2 { margin: 0; font: 600 var(--t8)/1 var(--f-titulo); }
+.convite { display: grid; gap: 6px; width: min(430px, 100%); }
+.convite label { font-weight: 700; font-size: var(--t2); color: var(--osso-2); }
+.convite > div { display: flex; gap: 8px; }
+.convite input { flex: 1; min-width: 0; min-height: 46px; padding: 8px 14px; border: 1px solid var(--fio-2); border-radius: var(--r2); background: var(--n0); color: var(--osso); font: 500 var(--t3)/1.2 var(--f-texto); }
+.convite input::placeholder { color: var(--osso-3); }
+.mesas__grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(218px, 1fr)); gap: 34px 30px; }
+.mesa-item { display: grid; align-content: start; gap: 12px; color: var(--osso); text-decoration: none; }
+.mesa-item > :first-child { transition: transform var(--medio) var(--sai); }
+.mesa-item__info { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-inline: 4px; color: var(--osso-2); }
+
+.livro-faixa { position: relative; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 18px; min-height: 260px; padding: clamp(20px, 3vw, 36px); border: 0; border-radius: var(--r3); background: var(--n0); color: var(--osso); text-decoration: none; overflow: hidden; isolation: isolate; }
+.livro-faixa img { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; opacity: 1; }
+.livro-faixa > span:not(.bt) { display: grid; gap: 4px; }
+.livro-faixa strong { font: 600 var(--t8)/1 var(--f-titulo); }
+.outras p { margin: 6px 0 18px; color: var(--osso-2); }
+.outras ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px 24px; margin: 0; padding: 0; list-style: none; }
+.outras a { display: flex; align-items: center; gap: 12px; min-height: 58px; color: var(--osso); text-decoration: none; border-bottom: 1px solid var(--fio); }
+.outras .lacre { flex: none; width: 40px; padding: 5px; background: var(--n4); color: var(--osso); }
+
+.vazio { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 40px; min-height: min(70vh, 640px); }
+.vazio__texto { display: grid; justify-items: start; gap: 22px; }
+.vazio__texto p { margin: 0; max-width: 46ch; color: var(--osso-2); font-size: var(--t4); }
+.vazio__arte { position: relative; display: grid; place-items: center; }
+.vazio__arte > .sigilo-vivo { color: var(--osso-3); opacity: .5; }
+.vazio__arte > .carta-verso { position: absolute; width: 42%; border: 0; background: var(--osso); color: var(--tinta); rotate: -5deg; box-shadow: 0 18px 40px rgba(8, 4, 18, .45); }
+
+/* ── Criar mesa ──────────────────────────────────── */
+.criar { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: clamp(32px, 7vw, 100px); width: min(980px, 100%); margin-inline: auto; padding-top: 12px; }
+.criar__campos { display: grid; gap: 22px; }
+.criar__sistema { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+.criar__sistema legend { margin-bottom: 6px; font-weight: 700; font-size: var(--t2); }
+.criar__sistema label { display: flex; gap: 12px; padding: 14px 16px; border: 1px solid var(--fio-2); border-radius: var(--r2); cursor: pointer; }
+.criar__sistema label:has(:checked) { border-color: var(--arcana); background: var(--n2); }
+.criar__sistema input { flex: none; width: 20px; height: 20px; margin-top: 2px; accent-color: var(--arcana); }
+.criar__sistema span { display: grid; }
+.criar__sistema small { color: var(--osso-2); font-size: var(--t2); }
+.criar__acoes { display: flex; flex-wrap: wrap; gap: 12px; }
+.criar__carta { position: sticky; top: calc(var(--topbar-h) + 24px); display: grid; gap: 22px; }
+.criar__carta .bt { justify-self: center; }
+
+.trancada { display: grid; justify-items: center; gap: 18px; width: min(420px, 100%); margin: 4vh auto; text-align: center; }
+.trancada__selo { width: 220px; color: var(--osso-2); }
+.trancada__selo .sigilo-vivo { width: 100%; aspect-ratio: 1; }
+.trancada p { margin: 0; color: var(--osso-2); }
+.trancada .campo { width: 100%; text-align: left; }
+.trancada__erro { color: #ffb0bb !important; font-weight: 700; }
+.trancada__erro:empty { display: none; }
+.trancada > div:last-child { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+
+@media (hover: hover) {
+  .topo-nav a:hover { background: var(--n2); color: var(--osso); }
+  .topbar .btn-icon:hover { background: var(--n3); color: var(--osso); }
+  .mesa-item:hover > :first-child { transform: translateY(-8px) rotate(-1.2deg); }
+  .mesa-item--nova:hover .carta-verso { border-color: var(--arcana); color: var(--arcana); }
+  .outras a:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+}
+@media (min-width: 861px) and (prefers-reduced-motion: no-preference) {
+  .voltar__fundo .sigilo--fora, .vazio .sigilo--fora, .trancada__selo .sigilo--fora { animation: sig-gira 160s linear infinite; }
+  .voltar__fundo .sigilo--dentro, .vazio .sigilo--dentro, .trancada__selo .sigilo--dentro { animation: sig-gira 110s linear infinite reverse; }
+  .criar__carta .mesa-carta { animation: carta-vira 460ms var(--sai); }
+  .criar__carta .lacre { animation: lacre-bate 420ms 260ms var(--mola) backwards; }
+  @keyframes carta-vira { from { transform: perspective(900px) rotateY(82deg); } }
+  @keyframes lacre-bate { from { opacity: 0; transform: scale(1.7); } }
+}
+@media (max-width: 860px) {
+  .topbar { gap: 8px; }
+  .topo-nav, .topbar__center { display: none !important; }
+  .topbar__search-btn { display: grid; place-items: center; }
+  .main { padding: 18px 16px 104px; }
+  body:not(.is-locked, .is-mesa-chat) .barra-cel { position: fixed; inset: auto 0 0; z-index: 45; display: flex; justify-content: space-around; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--n0); border-top: 1px solid var(--fio-2); }
+  .barra-cel a { flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 4px; font-size: var(--t2); }
+  .barra-cel svg { width: 23px; height: 23px; }
+  .barra-cel a[aria-current] { color: var(--arcana); }
+  .voltar { grid-template-columns: minmax(0, 1fr) 118px; gap: 18px; padding: 20px; }
+  .voltar__carta { width: 118px; align-self: start; }
+  .voltar__carta .carta { border-radius: var(--r2); }
+  .voltar__carta .carta__nome { display: none; }
+  .voltar__carta .carta__num { height: 24px; }
+  .voltar__carta .lacre { bottom: -8px; width: 46px; padding: 5px; }
+  .voltar__texto { display: contents; }
+  .voltar__texto h1 { grid-column: 1; grid-row: 1; align-self: start; font-size: 2.1rem; }
+  .voltar__carta { grid-column: 2; grid-row: 1 / span 2; }
+  .voltar__texto p { grid-column: 1; grid-row: 2; font-size: var(--t3); }
+  .voltar__texto .novas, .voltar__acoes { grid-column: 1 / -1; }
+  .voltar__acoes { margin: 0; } .voltar__acoes .bt { flex: 1; }
+  .mesas__grade { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 18px; }
+  .mesas__grade .carta { border-radius: var(--r2); }
+  .mesas__grade .carta__nome { min-height: 54px; padding: 6px; font-size: var(--t4); }
+  .mesas__grade .lacre { right: -6px; bottom: 48px; width: 48px; padding: 5px; }
+  .carta-verso strong { font-size: var(--t5); }
+  .vazio { grid-template-columns: minmax(0, 1fr); gap: 28px; min-height: 0; }
+  .vazio__arte { width: min(300px, 80vw); margin-inline: auto; order: -1; }
+  .vazio__texto .bt, .vazio .convite { width: 100%; } .vazio .convite .bt { width: auto; }
+  .criar { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .criar__carta { position: static; width: min(230px, 70vw); margin-inline: auto; order: -1; }
+  .criar__acoes .bt { flex: 1; }
+}
+
+/* ── Membros e telas de apoio da mesa ────────────── */
+.mesa-panel[data-mesa-panel="membros"] { width: min(820px, 100%); }
+.mesa-invite, .mesa-password { background: var(--n2) !important; border-color: var(--fio) !important; border-radius: var(--r2); }
+
+/* ── Livro: mesmos títulos do resto do site ──────── */
+.codex-home__copy h1, .codex-home__section-head h2, .cat-hero__title, .entry__title, .grimoire__title, .section__title, .sheet-head__name { font-family: var(--f-titulo) !important; font-weight: 600 !important; line-height: 1; letter-spacing: 0; background: none; color: var(--osso); -webkit-text-fill-color: currentColor; text-shadow: none; }
+.cat-hero { padding: 8px 0 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.cat-hero::before, .cat-hero::after, .cat-hero__icon, .cat-hero__eyebrow, .codex-home__eyebrow, .codex-home__section-head > div > span:first-child { display: none; }
+
+@media (max-width: 860px) {
+  .topbar .role-pill { display: none; }
+  .voltar__fundo { right: -120px; top: 96px; width: 340px; }
+  .voltar__texto > * { position: relative; }
+  .voltar__acoes .bt { padding-inline: 12px; font-size: var(--t3); white-space: nowrap; }
+  .criar__carta { width: 158px; gap: 14px; }
+  .criar__carta .carta__nome { min-height: 46px; font-size: var(--t4); }
+  .criar__carta .lacre { width: 46px; padding: 5px; bottom: 42px; }
+}
+
+/* Livro no celular: nada passa da margem. */
+.view { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 720px) {
+  .filter-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+  .filter-bar .filter-search { min-width: 0; width: auto; }
+  .filter-bar .filter-search input { min-width: 0; width: 100%; }
+  .filter-bar .filter-count { grid-column: 1 / -1; order: 3; white-space: nowrap; }
+  .filter-bar > :not(.filter-search, .filter-count, button) { grid-column: 1 / -1; order: 4; min-width: 0; }
+}
+
+/* Celular: o livro aceso em cima, o texto embaixo. */
+@media (max-width: 700px) {
+  .livro-faixa { min-height: 350px; align-content: end; }
+  .livro-faixa img { inset: 0 0 auto; height: 250px; object-position: 70% 50% !important; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+}

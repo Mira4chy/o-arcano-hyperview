@@ -3,8 +3,9 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-    <title>O Arcano · Codex</title>
-    <meta name="description" content="O Arcano — codex de campanha de RPG dark fantasy. Magia viva, mana morta e sobrevivência.">
+    <title>O Arcano: mesas de RPG online</title>
+    <meta name="description" content="Jogue RPG com seu grupo no navegador: chat, fichas, dados e combate em mapa, no computador e no celular. Crie a mesa e mande o link.">
+    <meta name="theme-color" content="#0f091d">
     <script>
       var introSeen = false;
       try { introSeen = sessionStorage.getItem("arcano-intro-seen") === "1"; } catch (e) {}
@@ -15,63 +16,43 @@
     <link rel="icon" href="assets/images/Logo.webp" type="image/webp">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/styles.css?v=itens-20261128d">
+    <link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,400;1,500&family=Grenze+Gotisch:wght@500..700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/styles.css?v=arcano-20261223j">
+    <link rel="stylesheet" href="assets/css/arcano.css?v=arcano-20261223j">
+    <link rel="stylesheet" href="assets/css/vitrine.css?v=arcano-20261223j">
+    <link rel="stylesheet" href="assets/css/salao.css?v=arcano-20261223j">
+    <link rel="stylesheet" href="assets/css/mesa.css?v=arcano-20261223j">
   </head>
   <body>
     <canvas id="cosmos" aria-hidden="true"></canvas>
-    <div class="vignette" aria-hidden="true"></div>
-    <div class="grain" aria-hidden="true"></div>
-
-    <div class="intro" id="intro" aria-hidden="true">
-      <div class="intro__sigil">
-        <img src="assets/images/Logo.webp" width="452" height="402" alt="">
-        <div class="intro__ring"></div>
-        <div class="intro__ring intro__ring--2"></div>
-      </div>
-      <div class="intro__text">O · ARCANO</div>
-      <div class="intro__sub">codex de campanha</div>
-    </div>
 
     <header class="topbar" id="topbar">
-      <div class="topbar__left">
-        <button type="button" class="brand" id="menuBtn" aria-label="Abrir arquivo do Arcano" aria-controls="sidebar" aria-expanded="false">
-          <span class="brand__sigil">
-            <img src="assets/images/Logo.webp" width="452" height="402" alt="">
-            <span class="brand__menu-rune" aria-hidden="true">⌁</span>
-          </span>
-          <span class="brand__text">
-            <strong>O ARCANO</strong>
-            <small>abrir arquivo</small>
-          </span>
-        </button>
-      </div>
-
+      <a href="#/" class="marca" aria-label="O Arcano, suas mesas">
+        <svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="24" cy="24" r="11" stroke-width="4"/><path d="M2 28C14 32 34 26 46 18C38 21 34 31 24 31C16 31 12 27 2 28Z" fill="currentColor" stroke="none"/></svg>
+        <strong>O Arcano</strong>
+      </a>
+      <nav class="topo-nav" id="topoNav" aria-label="Áreas do site"></nav>
       <div class="topbar__center">
         <label class="search">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <input type="search" id="globalSearch" placeholder="Buscar em todo o codex..." autocomplete="off">
+          <input type="search" id="globalSearch" placeholder="Buscar no Livro" aria-label="Buscar no Livro" autocomplete="off">
           <kbd>/</kbd>
         </label>
       </div>
-
       <div class="topbar__right">
-        <button class="btn-icon topbar__search-btn" id="mobileSearchBtn" aria-label="Buscar">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <button class="btn-icon topbar__search-btn" id="mobileSearchBtn" aria-label="Buscar no Livro">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         </button>
-        <a href="#/" class="btn-ghost" data-route-link="Index">
-          <svg viewBox="0 0 24 24" width="16" height="16"><path d="M3 12L12 4l9 8M5 10v9h4v-6h6v6h4v-9" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></svg>
-          <span>Início</span>
-        </a>
-        <span class="topbar__divider"></span>
-        <span class="version-tag">v1.0 · ALPHA</span>
+        <button type="button" class="bt bt--p" id="menuBtn" aria-controls="sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span>Índice</span>
+        </button>
       </div>
     </header>
 
     <div class="mobile-search" id="mobileSearch" aria-hidden="true">
       <label class="search search--mobile">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <input type="search" id="mobileSearchInput" placeholder="Buscar em todo o codex..." autocomplete="off">
+        <input type="search" id="mobileSearchInput" placeholder="Buscar no Livro" autocomplete="off">
         <button class="mobile-search__close" id="mobileSearchClose" aria-label="Fechar busca">
           <svg viewBox="0 0 24 24" width="16" height="16"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         </button>
@@ -82,20 +63,10 @@
       <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
       <aside class="sidebar" id="sidebar">
         <div class="sidebar__head">
-          <span class="sidebar__title">CATEGORIAS</span>
+          <span class="sidebar__title">Índice do Livro</span>
           <span class="sidebar__count" id="sidebarCount">0</span>
         </div>
         <nav class="sidenav" id="sidenav" aria-label="Navegação principal"></nav>
-        <div class="sidebar__footer">
-          <div class="campaign">
-            <div class="campaign__pulse"></div>
-            <div class="campaign__info">
-              <span class="campaign__label">Campanha ativa</span>
-              <strong class="campaign__name">O Arcano</strong>
-              <span class="campaign__meta">Dark Fantasy · BR</span>
-            </div>
-          </div>
-        </div>
       </aside>
 
       <main class="main">
@@ -103,15 +74,20 @@
       </main>
     </div>
 
+    <nav class="barra-cel" id="barraCel" aria-label="Áreas do site"></nav>
+
     <div class="search-results" id="searchResults" hidden>
       <div class="search-results__inner"></div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
     <script src="assets/js/config.js" defer></script>
-    <script src="assets/js/cosmos.js?v=update-zero-20261024a" defer></script>
     <script src="assets/js/content.js?v=update-zero-20261024a" defer></script>
     <script src="assets/js/auth-experience.js?v=update-zero-20261024a" defer></script>
-    <script src="assets/js/app.js?v=itens-20261128d" defer></script>
+    <script src="assets/js/cosmos.js?v=arcano-20261223j" defer></script>
+    <script src="assets/js/sigilo.js?v=arcano-20261223j" defer></script>
+    <script src="assets/js/artes.js?v=arcano-20261223j" defer></script>
+    <script src="assets/js/vitrine.js?v=arcano-20261223j" defer></script>
+    <script src="assets/js/app.js?v=arcano-20261223j" defer></script>
   </body>
 </html>

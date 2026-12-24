@@ -1870,87 +1870,71 @@
   /* ── AUTH GATE, LOGOUT + ROLE BADGE ───────────── */
   function ensureAuthGate() {
     let gate = document.getElementById('authGate');
-    if (gate) {
-      window.ArcanoAuthExperience?.mount(gate);
-      return gate;
-    }
+    if (gate) return gate;
 
     gate = document.createElement('div');
     gate.id = 'authGate';
-    gate.className = 'auth-gate';
     gate.dataset.mode = 'login';
     gate.innerHTML = `
-      <div class="auth-gate__world" aria-hidden="true">
-        <div class="auth-gate__layer auth-gate__base" data-auth-depth="5"></div>
-        <div class="auth-gate__layer auth-gate__nebula" data-auth-depth="18"></div>
-        <div class="auth-gate__layer auth-gate__starlight" data-auth-depth="34"></div>
-        <div class="auth-gate__layer auth-gate__foreground" data-auth-depth="52"></div>
-        <canvas class="auth-gate__fog" data-auth-fog></canvas>
-        <canvas class="auth-gate__dust" data-auth-dust></canvas>
-        <div class="auth-gate__grade"></div>
-        <div class="auth-gate__grain"></div>
-        <div class="auth-gate__vignette"></div>
-      </div>
-
-      <header class="auth-gate__masthead">
-        <span class="auth-gate__mark"><img src="assets/images/Logo.webp" width="452" height="402" alt="Logo O Arcano"></span>
-        <span class="auth-gate__identity"><strong>O Arcano</strong><span>Codex de campanha</span></span>
-      </header>
-
-      <section class="auth-gate__console" aria-labelledby="authGateTitle">
-        <span class="arc-trace arc-trace--top" aria-hidden="true"></span>
-        <span class="arc-trace arc-trace--bottom" aria-hidden="true"></span>
-        <div class="auth-gate__intro">
-          <h1 id="authGateTitle" data-auth-title>Abrir o Codex</h1>
-          <p data-auth-subtitle>Conhecimento algum é consultado sem deixar vestígios.</p>
-        </div>
-
-        <div class="auth-gate__workspace">
-          <form class="auth-gate__form auth-gate__form--login" id="authLoginForm" data-auth-panel="login" novalidate>
-            <label class="auth-gate__field">
-              <span>E-mail do iniciado</span>
-              <span class="auth-gate__control"><input type="email" id="authEmail" placeholder="seu@email.com" autocomplete="email" required></span>
-            </label>
-            <label class="auth-gate__field">
-              <span>Chave de acesso</span>
-              <span class="auth-gate__control"><input type="password" id="authPassword" placeholder="••••••••" autocomplete="current-password" required></span>
-            </label>
-            <button type="submit" class="auth-gate__submit" id="authSubmit">
-              <span>Entrar no Codex</span><span aria-hidden="true">→</span>
-            </button>
-            <p class="auth-gate__feedback auth-gate__error" data-auth-error role="alert"></p>
-          </form>
-
-          <form class="auth-gate__form auth-gate__form--request" id="authRequestForm" data-auth-panel="request" novalidate hidden>
-            <label class="auth-gate__field">
-              <span>Nome no arquivo</span>
-              <span class="auth-gate__control"><input type="text" id="requestName" placeholder="Como deseja aparecer" autocomplete="name" maxlength="80" required></span>
-            </label>
-            <label class="auth-gate__field">
-              <span>E-mail</span>
-              <span class="auth-gate__control"><input type="email" id="requestEmail" placeholder="seu@email.com" autocomplete="email" required></span>
-            </label>
-            <label class="auth-gate__field">
-              <span>Crie sua chave</span>
-              <span class="auth-gate__control"><input type="password" id="requestPassword" placeholder="Mínimo de 6 caracteres" autocomplete="new-password" minlength="6" required></span>
-            </label>
-            <button type="submit" class="auth-gate__submit" id="requestSubmit">
-              <span>Criar conta</span><span aria-hidden="true">→</span>
-            </button>
-            <p class="auth-gate__feedback auth-gate__error" data-auth-error role="alert"></p>
-            <p class="auth-gate__feedback auth-gate__message" data-auth-message aria-live="polite"></p>
-          </form>
-
-          <div class="auth-gate__meta">
-            <button type="button" data-auth-switch="request">Criar uma conta</button>
-            <button type="button" data-auth-switch="login" hidden>Voltar ao login</button>
-            <span data-auth-note>Mesas de RPG e o Livro do Arcano</span>
+      ${window.ArcanoVitrine ? window.ArcanoVitrine.html() : ''}
+      <div class="porta" data-porta role="dialog" aria-modal="true" aria-labelledby="authGateTitle" hidden>
+        <section class="porta__folha">
+          <button type="button" class="porta__x" data-porta-fecha aria-label="Fechar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+          <div class="porta__arte" aria-hidden="true">${window.ArcanoArtes.img('cena-porta', { sizes: '400px' })}</div>
+          <div class="porta__lado">
+            <h2 id="authGateTitle" data-auth-title>Entrar</h2>
+            <p data-auth-subtitle></p>
+            <form id="authLoginForm" data-auth-panel="login" novalidate>
+              <label class="campo"><span>E-mail</span><input type="email" id="authEmail" placeholder="seu@email.com" autocomplete="email" required></label>
+              <label class="campo"><span>Senha</span><input type="password" id="authPassword" autocomplete="current-password" required></label>
+              <p class="porta__aviso porta__aviso--erro" data-auth-error role="alert"></p>
+              <button type="submit" class="bt bt--lacre bt--g" id="authSubmit"><span>Entrar</span></button>
+            </form>
+            <form id="authRequestForm" data-auth-panel="request" novalidate hidden>
+              <label class="campo"><span>Seu nome</span><input type="text" id="requestName" placeholder="Como os outros vão te ver" autocomplete="name" maxlength="80" required></label>
+              <label class="campo"><span>E-mail</span><input type="email" id="requestEmail" placeholder="seu@email.com" autocomplete="email" required></label>
+              <label class="campo"><span>Senha</span><input type="password" id="requestPassword" placeholder="Pelo menos 6 caracteres" autocomplete="new-password" minlength="6" required></label>
+              <p class="porta__aviso porta__aviso--erro" data-auth-error role="alert"></p>
+              <p class="porta__aviso" data-auth-message aria-live="polite"></p>
+              <button type="submit" class="bt bt--lacre bt--g" id="requestSubmit"><span>Criar conta</span></button>
+            </form>
+            <div class="porta__troca">
+              <span data-auth-note></span>
+              <button type="button" data-auth-switch="request">Criar conta</button>
+              <button type="button" data-auth-switch="login" hidden>Entrar</button>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
     `;
     document.body.appendChild(gate);
-    window.ArcanoAuthExperience?.mount(gate);
+
+    const porta = gate.querySelector('[data-porta]');
+    let voltaFoco = null;
+    const abrePorta = (mode, origem) => {
+      voltaFoco = origem || null;
+      porta.hidden = false;
+      document.documentElement.style.overflow = 'hidden';
+      setMode(mode);
+    };
+    const fechaPorta = () => {
+      if (gate.dataset.mode === 'pending') return;
+      porta.hidden = true;
+      document.documentElement.style.overflow = '';
+      voltaFoco?.focus();
+    };
+    gate.querySelector('[data-porta-fecha]').addEventListener('click', fechaPorta);
+    porta.addEventListener('pointerdown', (e) => { if (e.target === porta) fechaPorta(); });
+    porta.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { fechaPorta(); return; }
+      if (e.key !== 'Tab') return;
+      const focos = [...porta.querySelectorAll('button, input')].filter((x) => x.offsetParent && !x.disabled);
+      const [primeiro, ultimo] = [focos[0], focos[focos.length - 1]];
+      if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); ultimo.focus(); }
+      else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro.focus(); }
+    });
+    // Quem chegou por um link de mesa vai direto para a entrada.
+    const temConvite = /^#\/Mesas\/./.test(location.hash) && !/^#\/Mesas\/criar/.test(location.hash);
 
     const panels = gate.querySelectorAll('[data-auth-panel]');
     const switchers = gate.querySelectorAll('[data-auth-switch]');
@@ -1963,13 +1947,13 @@
       gate.dataset.mode = requestMode ? 'request' : 'login';
       panels.forEach((panel) => { panel.hidden = panel.dataset.authPanel !== gate.dataset.mode; });
       switchers.forEach((button) => { button.hidden = button.dataset.authSwitch === gate.dataset.mode; });
-      title.textContent = requestMode ? 'Criar conta' : 'Abrir o Codex';
+      title.textContent = requestMode ? 'Criar conta grátis' : 'Entrar';
       subtitle.textContent = requestMode
-        ? 'Crie sua conta e entre na hora. Toda conta começa como Bronze.'
-        : 'Conhecimento algum é consultado sem deixar vestígios.';
+        ? (temConvite ? 'Falta só a conta para você entrar na mesa.' : 'Leva um minuto, e a mesa já pode ser criada.')
+        : (temConvite ? 'Você recebeu um convite. Entre para abrir a mesa.' : 'Bom te ver de novo.');
       note.textContent = requestMode
-        ? 'Sem aprovação: sua conta fica pronta assim que for criada'
-        : 'Mesas de RPG e o Livro do Arcano';
+        ? 'Já tem conta?'
+        : 'Primeira vez aqui?';
       gate.querySelectorAll('[data-auth-error], [data-auth-message]').forEach((element) => { element.textContent = ''; });
       const focusTarget = requestMode ? gate.querySelector('#requestName') : gate.querySelector('#authEmail');
       setTimeout(() => focusTarget?.focus(), 80);
@@ -1997,11 +1981,9 @@
         return;
       }
 
-      gate.classList.add('is-gone');
-      setTimeout(() => {
-        gate.remove();
-        syncAmbientMode(parseHash().tab);
-      }, 500);
+      gate.remove();
+      document.documentElement.style.overflow = '';
+      window.scrollTo(0, 0);
       await Promise.all([loadIndexCustom(), loadUserEntries()]);
       renderRoleBadge();
       render(true);
@@ -2017,7 +1999,7 @@
         return;
       }
       submitBtn.disabled = true;
-      submitBtn.querySelector('span').textContent = 'Abrindo...';
+      submitBtn.querySelector('span').textContent = 'Entrando…';
       try {
         const { data, error } = await sb.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -2026,7 +2008,7 @@
         console.error(err);
         loginErr.textContent = 'E-mail ou senha incorretos.';
         submitBtn.disabled = false;
-        submitBtn.querySelector('span').textContent = 'Entrar no Codex';
+        submitBtn.querySelector('span').textContent = 'Entrar';
       }
     });
 
@@ -2046,12 +2028,12 @@
       const password = requestPassword.value;
 
       if (!displayName || !email || password.length < 6) {
-        requestErr.textContent = 'Preencha nome, e-mail e uma chave com pelo menos 6 caracteres.';
+        requestErr.textContent = 'Preencha nome, e-mail e uma senha com pelo menos 6 caracteres.';
         return;
       }
 
       requestBtn.disabled = true;
-      requestBtn.querySelector('span').textContent = 'Enviando...';
+      requestBtn.querySelector('span').textContent = 'Criando…';
       try {
         const { data, error } = await sb.auth.signUp({
           email,
@@ -2071,7 +2053,7 @@
       } catch (err) {
         console.error(err);
         requestErr.textContent = err.message?.includes('already registered')
-          ? 'Esse e-mail já existe. Volte ao login para entrar.'
+          ? 'Esse e-mail já tem conta. Toque em Entrar, logo abaixo.'
           : 'Não foi possível criar a conta agora.';
       } finally {
         requestBtn.disabled = false;
@@ -2079,32 +2061,21 @@
       }
     });
 
+    window.ArcanoVitrine?.mount(gate, abrePorta);
     if (auth.user && !auth.canRead) renderPendingGate(gate);
+    else if (temConvite) abrePorta('login');
     return gate;
   }
 
   function renderPendingGate(gate) {
-    const card = gate.querySelector('.auth-gate__console');
-    const title = 'Conta em preparo';
-    const text = 'Sua conta existe, mas o perfil ainda não carregou. Saia e entre de novo em alguns instantes.';
-    const statusLabel = 'preparando';
-
+    const card = gate.querySelector('.porta__lado');
     gate.dataset.mode = 'pending';
+    gate.querySelector('[data-porta]').hidden = false;
+    gate.querySelector('[data-porta-fecha]').hidden = true;
     card.innerHTML = `
-      <span class="arc-trace arc-trace--top" aria-hidden="true"></span>
-      <span class="arc-trace arc-trace--bottom" aria-hidden="true"></span>
-      <div class="auth-gate__intro">
-        <h1>${escapeHtml(title)}</h1>
-        <p>O arquivo reconheceu sua presença.</p>
-      </div>
-      <div class="auth-pending">
-        <span class="auth-pending__status">${escapeHtml(statusLabel)}</span>
-        <div>
-          <h2>Quase lá</h2>
-          <p>${escapeHtml(text)}</p>
-        </div>
-        <button type="button" class="auth-gate__submit" data-pending-logout>Sair</button>
-      </div>
+      <h2 id="authGateTitle">Sua conta está quase pronta</h2>
+      <p>Ela existe, mas o perfil ainda não carregou. Saia e entre de novo em alguns instantes.</p>
+      <button type="button" class="bt bt--lacre bt--g" data-pending-logout>Sair</button>
     `;
 
     card.querySelector('[data-pending-logout]').addEventListener('click', async () => {
@@ -2130,7 +2101,7 @@
     }
     pill.dataset.role = auth.tier;
     pill.title = (TIERS[auth.tier] || TIERS.bronze).tone;
-    pill.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 4v6c0 5-4 9-9 10-5-1-9-5-9-10V6l9-4z"/></svg><strong>${escapeHtml(tierLabel(auth.tier).toUpperCase())}</strong>`;
+    pill.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 4v6c0 5-4 9-9 10-5-1-9-5-9-10V6l9-4z"/></svg><strong>${escapeHtml(tierLabel(auth.tier))}</strong>`;
 
     if (!logout) {
       logout = document.createElement('button');
@@ -2500,7 +2471,22 @@
   const tabFieldsLoaded = new Set();
   let searchCorpusPromise = null;
 
+  /* A arte antiga das criaturas saiu do site: vale o sigilo de cada uma até chegar imagem nova.
+     O endereço antigo fica guardado e volta igual ao salvar. Imagem enviada depois desta data aparece. */
+  const ARTE_ANTIGA_ATE = Date.UTC(2026, 11, 24, 3);
+  function arteAntiga(row) {
+    return !!row.image && canonicalTabId(row.tab) === 'Bestiario' && enderecoAntigo(row.image);
+  }
+  function enderecoAntigo(url) {
+    const envio = /-(\d{13})\.\w+(?:\?|$)/.exec(url);
+    return !envio || Number(envio[1]) < ARTE_ANTIGA_ATE;
+  }
+
+  /* Combates e conversas já gravados levam uma cópia do retrato: na hora de mostrar, a cópia antiga também sai. */
+  const retratoAtual = (url) => (url && /\/stories\/|images\/bestiary\//.test(url) && enderecoAntigo(url) ? '' : url || '');
+
   function rowToEntry(row) {
+    const antiga = arteAntiga(row);
     const hasBody = Object.prototype.hasOwnProperty.call(row, 'body_html');
     const hasFields = Object.prototype.hasOwnProperty.call(row, 'fields');
     return {
@@ -2508,7 +2494,8 @@
       tab: canonicalTabId(row.tab),
       title: row.title,
       summary: row.summary || '',
-      image: row.image || '',
+      image: antiga ? '' : (row.image || ''),
+      imagemAntiga: antiga ? row.image : '',
       imagePath: row.image_path || '',
       bodyHtml: row.body_html || '',
       tags: sanitizeTags(row.tags || []),
@@ -2700,7 +2687,7 @@
       tab: entry.tab,
       title: entry.title,
       summary: entry.summary || '',
-      image: entry.image || '',
+      image: entry.image || entry.imagemAntiga || '',
       image_path: entry.imagePath || '',
       body_html: entry.bodyHtml || '',
       tags: sanitizeTags(entry.tags),
@@ -3778,7 +3765,7 @@
       <a href="#/${entry.tab}/${entry.id}" class="entry-card entry-card--beast" style="--hue:${theme.hue};--delay:${index * 40}ms">
         <div class="beast-card__media ${entry.image ? '' : 'is-fallback'}">
           ${entry.image ? `<img loading="lazy" decoding="async" src="${entry.image}" alt="" onerror="this.parentElement.classList.add('is-fallback')">` : ''}
-          <div class="beast-card__fallback">${iconOf(entry.tab)}</div>
+          <div class="beast-card__fallback">${window.ArcanoSigilo.html(entry.title)}</div>
           <div class="beast-card__shade"></div>
           <span class="rarity-chip ${threatCssClass(fields.Perigo)}">${escapeHtml(fields.Perigo || 'Perigo não definido')}</span>
         </div>
@@ -4434,7 +4421,7 @@
     form.addEventListener('input', () => { showModel(); preview(); });
     form.addEventListener('change', () => { showModel(); setTimeout(preview, 50); });
     form.querySelector('[data-idelete]')?.addEventListener('click', async () => {
-      if (!existing || !confirm(`Apagar "${existing.title}" desta mesa?`)) return;
+      if (!existing || !(await askConfirm(`Apagar "${existing.title}" desta mesa?`, { confirmLabel: 'Apagar', danger: true }))) return;
       try { await deleteMesaCodex(mesaId, existing.id); if (existing.imagePath && !existing.sourceId) await removeBanner(existing.imagePath); location.hash = back; } catch (er) { toast(er.message); }
     });
     form.addEventListener('submit', async (e) => {
@@ -6378,7 +6365,7 @@
               <aside class="beast-entry__portrait-column">
                 <div class="beast-entry__portrait ${e.image ? '' : 'is-fallback'}">
                   ${e.image ? `<img src="${e.image}" alt="${escapeHtml(e.title)}" onerror="this.parentElement.classList.add('is-fallback')">` : ''}
-                  <div class="beast-entry__portrait-fallback">${iconOf('Bestiario')}</div>
+                  <div class="beast-entry__portrait-fallback">${window.ArcanoSigilo.html(e.title)}</div>
                 </div>
                 ${e.summary ? `<p class="beast-entry__summary">${escapeHtml(e.summary)}</p>` : ''}
                 ${natureFields.length ? `<dl class="beast-entry__nature">${natureFields.map(([key, value]) => `<div><dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl>` : ''}
@@ -6747,13 +6734,16 @@
   }
 
   function rowToNpc(row) {
+    // NPC trazido do Bestiário guarda uma cópia do endereço e não é dono do arquivo. Retrato enviado na mesa fica como está.
+    const antiga = !!row.image && !row.image_path && enderecoAntigo(row.image);
     return {
       id: row.id,
       tab: 'Bestiario',
       mesaId: row.mesa_id,
       title: row.title || 'NPC',
       summary: row.summary || '',
-      image: row.image || '',
+      image: antiga ? '' : (row.image || ''),
+      imagemAntiga: antiga ? row.image : '',
       imagePath: row.image_path || '',
       bodyHtml: row.body_html || '',
       tags: sanitizeTags(row.tags || []),
@@ -6761,6 +6751,7 @@
       fields: (row.fields && typeof row.fields === 'object') ? row.fields : {},
       sourceEntryId: row.source_entry_id || '',
       visible: !!row.visible,
+      combat: (row.combat && typeof row.combat === 'object') ? row.combat : null,
       isUserCreated: true,
       isNpc: true,
       createdAt: row.created_at ? new Date(row.created_at).getTime() : Date.now()
@@ -6855,10 +6846,10 @@
     await loadCharacters();
   }
 
-  async function createMesa({ name, description, system }) {
+  async function createMesa({ id, name, description, system }) {
     const { data, error } = await sb
       .from('mesas')
-      .insert({ name, description, system, owner_id: auth.user.id })
+      .insert({ ...(id ? { id } : {}), name, description, system, owner_id: auth.user.id })
       .select()
       .single();
     if (error) throw mesaTableMissing(error) ? new Error(MESA_TABLE_HINT) : error;
@@ -6883,7 +6874,7 @@
       mesa_id: mesaId,
       title: payload.title,
       summary: payload.summary || '',
-      image: payload.image || '',
+      image: payload.image || existing?.imagemAntiga || '',
       image_path: payload.imagePath || '',
       body_html: payload.bodyHtml || '',
       tags: payload.tags || [],
@@ -6964,16 +6955,19 @@
       return false;
     }
     if (route.mesaId) {
+      if (MESAS.some((m) => m.id === route.mesaId)) storageSet(ULTIMA_MESA, route.mesaId);
       await loadMesaDetail(route.mesaId);
       if (route.view === 'npc-form' || route.view === 'npc' || route.tab === 'npcs') await Promise.all([loadTabFields('Bestiario'), loadTabFields('Racas')]);
       if (route.view === 'character-form' || (route.view === 'mesa' && route.tab === 'chat')) await loadTabFields('Racas');
+      // O Mestre usa as criaturas no mapa: adianta a leitura sem segurar a tela.
+      if (route.view === 'mesa' && route.tab === 'chat' && isMesaMaster(route.mesaId)) loadTabFields('Bestiario');
       await Promise.all([loadMesaCodex(route.mesaId), loadTabFields('Itens'), loadTabFields('Magias')]);
     }
     return true;
   }
 
   function viewMesaRoute(route) {
-    if (route.view === 'list') return viewMesasList();
+    if (route.view === 'list') return viewPlatformHome();
     if (route.view === 'create') return viewMesaCreate();
     if (route.view === 'join') return viewMesaJoining(route);
     const mesa = mesaById(route.mesaId);
@@ -7021,217 +7015,142 @@
     return viewMesa(mesa, route.tab);
   }
 
-  /* ── PÁGINA INICIAL DA PLATAFORMA (#/) ───────── */
+  /* ── SUAS MESAS (#/ e #/Mesas) ─────────────────
+     Cada mesa é uma carta: o id decide o arcano e o selo, iguais para todos os membros. */
+  const ULTIMA_MESA = 'arcano.ultima';
+  const { html: cartaHTML, romano } = window.ArcanoCarta;
+  const arcanoDaMesa = (id) => window.ArcanoArtes.dados[window.ArcanoArtes.daMesa(id)];
+
+  function mesaCartaHTML(id, nome, { sizes = '260px', extra } = {}) {
+    return `<span class="mesa-carta">${cartaHTML({ numero: romano(arcanoDaMesa(id).n), nome: escapeHtml(nome), img: window.ArcanoArtes.img(window.ArcanoArtes.daMesa(id), { sizes, extra }) })}<span class="lacre">${window.ArcanoSigilo.html(id)}</span></span>`;
+  }
+
+  const mesaUnreadHTML = (id) => { const n = MESA_UNREAD[id] || 0; return `<b class="novas" data-novas="${escapeHtml(id)}" ${n ? '' : 'hidden'}>${n === 1 ? '1 mensagem nova' : `${n} mensagens novas`}</b>`; };
+
+  function mesaItemHTML(m, i = 0) {
+    return `
+      <a href="#/Mesas/${encodeURIComponent(m.id)}" class="mesa-item" style="--i:${Math.min(i, 8)}">
+        ${mesaCartaHTML(m.id, m.name)}
+        <span class="mesa-item__info"><span>${escapeHtml(mesaRoleLabel(m.role))}${m.hasPassword ? ', com senha' : ''}</span>${mesaUnreadHTML(m.id)}</span>
+      </a>`;
+  }
+
+  const conviteFormHTML = () => `
+    <form class="convite" id="mesaJoinForm">
+      <label for="mesaJoinCode">Recebeu um convite?</label>
+      <div><input id="mesaJoinCode" name="code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole o link ou o código" required><button type="submit" class="bt">Entrar</button></div>
+    </form>`;
+
+  /* Na primeira vez que a pessoa chega, as cartas são dadas e viradas. Se a tela se redesenhar no meio, a animação continua de onde estava. */
+  let chegadaEm = 0;
+  function chegadaAttr() {
+    chegadaEm = chegadaEm || performance.now();
+    const passou = Math.round(performance.now() - chegadaEm);
+    return passou < 2200 ? ` data-chega style="--passou:-${passou}ms"` : '';
+  }
+
   function viewPlatformHome() {
-    const mesas = MESAS.slice(0, 5);
-    const systems = Object.entries(MESA_SYSTEMS);
+    const chega = MESAS.length ? chegadaAttr() : '';
+    const ultima = MESAS.find((m) => m.id === storageGet(ULTIMA_MESA, '')) || MESAS[0];
+    const aviso = mesasUnavailable ? `<p class="mesa-notice">${escapeHtml(MESA_TABLE_HINT)}</p>` : '';
+    const livro = Object.values(MESA_SYSTEMS).map((sys) => `
+      <a href="${sys.href}" class="platform-system livro-faixa">
+        ${window.ArcanoArtes.img('cena-livro', { sizes: '100vw' })}
+        <span><strong>Livro do ${escapeHtml(sys.name)}</strong><span>Povos, magias, itens e criaturas para usar na mesa.</span></span>
+        <span class="bt bt--claro">Abrir o Livro</span>
+      </a>`).join('');
+    const outras = auth.isPlatina && MESAS_OBSERVED.length ? `
+      <section class="outras">
+        <h2>Outras mesas do site</h2>
+        <p>Você vê estas mesas porque sua conta é Platina.</p>
+        <ul>${MESAS_OBSERVED.map((m) => `<li><a href="#/Mesas/${encodeURIComponent(m.id)}"><span class="lacre">${window.ArcanoSigilo.html(m.id)}</span><strong>${escapeHtml(m.name)}</strong></a></li>`).join('')}</ul>
+      </section>` : '';
+    if (!MESAS.length) return `
+      <section class="vazio">
+        <div class="vazio__texto">
+          <h1>Sua primeira mesa começa aqui</h1>
+          <p>Crie uma mesa para mestrar e mande o link ao grupo. Se já te convidaram, cole o convite.</p>
+          <a href="#/Mesas/criar" class="bt bt--lacre bt--g">Criar mesa</a>
+          ${conviteFormHTML()}
+          ${aviso}
+        </div>
+        <div class="vazio__arte">${window.ArcanoSigilo.vivo('primeira mesa')}<span class="carta-verso">${window.ArcanoSigilo.html('primeira mesa')}</span></div>
+      </section>
+      ${livro}${outras}`;
     return `
-      <section class="codex-home__hero platform-hero" data-home-parallax>
-        <div class="codex-home__world auth-gate__world" aria-hidden="true">
-          <div class="auth-gate__layer auth-gate__base" data-auth-depth="5"></div>
-          <div class="auth-gate__layer auth-gate__nebula" data-auth-depth="18"></div>
-          <div class="auth-gate__layer auth-gate__starlight" data-auth-depth="34"></div>
-          <div class="auth-gate__layer auth-gate__foreground" data-auth-depth="52"></div>
-          <canvas class="auth-gate__fog" data-auth-fog></canvas>
-          <canvas class="auth-gate__dust" data-auth-dust></canvas>
-          <div class="auth-gate__grade"></div>
-          <div class="auth-gate__grain"></div>
-          <div class="auth-gate__vignette"></div>
+      <section class="voltar"${chega}>
+        <div class="voltar__fundo">${window.ArcanoSigilo.vivo(ultima.id)}</div>
+        <div class="voltar__texto">
+          <h1>${escapeHtml(ultima.name)}</h1>
+          <p>${escapeHtml(ultima.description || (ultima.role === 'mestre' ? 'Você é o Mestre desta mesa.' : 'Você joga nesta mesa.'))}</p>
+          ${mesaUnreadHTML(ultima.id)}
+          <div class="voltar__acoes"><a href="#/Mesas/${encodeURIComponent(ultima.id)}" class="bt bt--lacre bt--g">Entrar na mesa</a>${ultima.role === 'mestre' ? `<a href="#/Mesas/${encodeURIComponent(ultima.id)}/membros" class="bt bt--vazio bt--g">Convidar</a>` : ''}</div>
         </div>
-        <div class="codex-home__veil"></div>
-        <span class="arc-trace arc-trace--top" aria-hidden="true"></span>
-        <span class="arc-trace arc-trace--bottom" aria-hidden="true"></span>
-        <div class="codex-home__copy">
-          <div class="codex-home__eyebrow"><i></i><span>RPG E MUITO MAIS</span></div>
-          <p class="codex-home__kicker">Mesas de RPG</p>
-          <h1 data-text-reveal>O Arcano</h1>
-          <p class="codex-home__subtitle">Crie uma mesa, convide seu grupo e jogue com chat, fichas e NPCs no mesmo lugar. Cada mesa escolhe seu sistema, começando pelo Arcano.</p>
-          <div class="codex-home__actions">
-            <a href="#/Mesas/criar" class="btn btn-primary arc-energy-button">
-              <span>Criar mesa</span>
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
-            </a>
-            <a href="#/Mesas" class="btn btn-ghost"><span>Minhas mesas</span></a>
-          </div>
+        <a class="voltar__carta" href="#/Mesas/${encodeURIComponent(ultima.id)}" tabindex="-1" aria-hidden="true">${mesaCartaHTML(ultima.id, ultima.name, { sizes: '320px', extra: 'fetchpriority="high"' })}</a>
+      </section>
+      <section class="mesas"${chega}>
+        <header><h2>Suas mesas</h2>${conviteFormHTML()}</header>
+        ${aviso}
+        <div class="mesas__grade">
+          ${MESAS.map(mesaItemHTML).join('')}
+          <a href="#/Mesas/criar" class="mesa-item mesa-item--nova"><span class="carta-verso">${window.ArcanoSigilo.html('nova mesa')}<strong>Criar mesa</strong></span><span class="mesa-item__info"><span>Você será o Mestre</span></span></a>
         </div>
       </section>
-
-      <section class="section platform-section">
-        <header class="codex-home__section-head">
-          <div><span>MESAS</span><h2>Onde você joga</h2></div>
-          <p>${mesasUnavailable ? escapeHtml(MESA_TABLE_HINT) : 'Suas mesas, como Mestre ou jogador.'}</p>
-        </header>
-        <div class="entry-grid">
-          ${mesaCreateCardHTML()}
-          ${mesas.map((m, i) => mesaCardHTML(m, i + 1)).join('')}
-        </div>
-        ${MESAS.length > mesas.length ? `<p class="platform-more"><a href="#/Mesas" class="back-link">Ver todas as ${MESAS.length} mesas</a></p>` : ''}
-      </section>
-
-      <section class="section platform-section">
-        <header class="codex-home__section-head">
-          <div><span>SISTEMAS</span><h2>Escolha as regras da mesa</h2></div>
-          <p>Cada sistema tem seu próprio livro, com mundo, regras e criaturas.</p>
-        </header>
-        <div class="platform-systems">
-          ${systems.map(([id, sys]) => `
-            <a href="${sys.href}" class="platform-system" style="--hue:${themeOf('Arcano').hue}">
-              <img src="${sys.image}" alt="" loading="lazy" decoding="async">
-              <span class="platform-system__shade"></span>
-              <span class="platform-system__body">
-                <small>SISTEMA</small>
-                <strong>${escapeHtml(sys.name)}</strong>
-                <span>${escapeHtml(sys.tone)}</span>
-                <em>Abrir o livro →</em>
-              </span>
-            </a>`).join('')}
-          <div class="platform-system platform-system--soon">
-            <span class="platform-system__body">
-              <small>SISTEMA</small>
-              <strong>Outros sistemas</strong>
-              <span>Novos sistemas de jogo chegam nas próximas atualizações.</span>
-              <em>Em breve</em>
-            </span>
-          </div>
-        </div>
-      </section>
-    `;
+      ${livro}${outras}`;
   }
 
-  /* ── LISTA (#/Mesas) ─────────────────────────── */
-  function mesaCreateCardHTML() {
-    return `
-      <a href="#/Mesas/criar" class="entry-card create-card" style="--hue:${themeOf('Mesas').hue};--delay:0ms" aria-label="Criar nova mesa">
-        <div class="create-card__inner">
-          <div class="create-card__plus">
-            <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-          </div>
-          <span class="create-card__label">Criar mesa</span>
-          <span class="create-card__hint">Você será o Mestre</span>
-        </div>
-      </a>`;
-  }
-
-  function mesaCardHTML(m, i) {
-    const sys = MESA_SYSTEMS[m.system] || { name: m.system, image: '' };
-    return `
-      <a href="#/Mesas/${encodeURIComponent(m.id)}" class="entry-card mesa-card" style="--hue:${themeOf('Mesas').hue};--delay:${i * 40}ms">
-        <div class="entry-card__media">
-          ${sys.image ? `<img loading="lazy" decoding="async" src="${sys.image}" alt="">` : ''}
-          <div class="entry-card__fallback">${iconOf('Mesas')}</div>
-          <div class="entry-card__shade"></div>
-          <div class="entry-card__tags">
-            <span class="char-badge ${m.role === 'mestre' ? 'char-badge--mage' : 'char-badge--mundane'}">${escapeHtml(mesaRoleLabel(m.role))}</span>
-          </div>
-        </div>
-        <div class="entry-card__body">
-          <h3 class="entry-card__title">${escapeHtml(m.name)}</h3>
-          <p class="entry-card__summary">${escapeHtml(m.description || 'Sem descrição.')}</p>
-          <div class="entry-card__chips"><span class="chip">Sistema ${escapeHtml(sys.name)}</span>${m.hasPassword ? '<span class="chip">Com senha</span>' : ''}</div>
-        </div>
-      </a>`;
-  }
-
-  function viewMesasList() {
-    const theme = themeOf('Mesas');
-    return `
-      <section class="cat-hero" style="--hue:${theme.hue}">
-        <div class="cat-hero__icon">${iconOf('Mesas')}</div>
-        <div class="cat-hero__body">
-          <span class="cat-hero__eyebrow">${escapeHtml(theme.label)}</span>
-          <h1 class="cat-hero__title" data-text-reveal>Mesas</h1>
-          <p class="cat-hero__tone">Cada mesa reúne o chat da sessão, as fichas dos jogadores e os NPCs do Mestre.</p>
-          <div class="cat-hero__meta">
-            <span class="badge"><strong>${MESAS.length}</strong> ${MESAS.length === 1 ? 'mesa' : 'mesas'}</span>
-          </div>
-        </div>
-      </section>
-      ${mesasUnavailable ? `<p class="mesa-notice">${escapeHtml(MESA_TABLE_HINT)}</p>` : ''}
-      <form class="mesa-join" id="mesaJoinForm">
-        <label for="mesaJoinCode"><strong>Recebeu um convite?</strong><span>Cole o código ou o link da mesa.</span></label>
-        <input id="mesaJoinCode" name="code" type="text" autocomplete="off" placeholder="ex.: 3f9a1c2b" required>
-        <button type="submit" class="btn btn-primary"><span>Entrar na mesa</span></button>
-      </form>
-      <section class="entry-grid">
-        ${mesaCreateCardHTML()}
-        ${MESAS.map((m, i) => mesaCardHTML(m, i + 1)).join('')}
-      </section>
-      ${auth.isPlatina ? `
-        <section class="section">
-          <header class="section__head">
-            <div>
-              <span class="section__eyebrow">VISÃO PLATINA</span>
-              <h2 class="section__title">Todas as outras mesas</h2>
-            </div>
-          </header>
-          ${MESAS_OBSERVED.length
-            ? `<div class="entry-grid">${MESAS_OBSERVED.map((m, i) => mesaCardHTML(m, i)).join('')}</div>`
-            : '<p class="mesa-notice mesa-notice--soft">Nenhuma outra mesa por enquanto.</p>'}
-        </section>` : ''}`;
-  }
+  /* O id nasce aqui para a carta mostrada ser a mesma que a mesa vai ter. */
+  const novoIdDeMesa = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : '');
 
   function viewMesaCreate() {
-    const theme = themeOf('Mesas');
+    const id = novoIdDeMesa();
     return `
-      <section class="cat-hero" style="--hue:${theme.hue}">
-        <div class="cat-hero__icon">${iconOf('Mesas')}</div>
-        <div class="cat-hero__body">
-          <span class="cat-hero__eyebrow">CRIAR · MESAS</span>
-          <h1 class="cat-hero__title" data-text-reveal>Nova mesa</h1>
-          <p class="cat-hero__tone">Dê um nome, escolha o sistema e convide seu grupo depois.</p>
+      <form class="criar" id="mesaCreateForm" data-mesa-novo="${id}">
+        <div class="criar__campos">
+          <h1>Nova mesa</h1>
+          <label class="campo"><span>Nome da mesa</span><input name="name" type="text" maxlength="80" required autocomplete="off" placeholder="ex.: As Cinzas de Valdrek"></label>
+          <label class="campo"><span>Descrição</span><textarea name="description" rows="3" maxlength="600" placeholder="Do que se trata, dia e horário das sessões"></textarea></label>
+          <fieldset class="criar__sistema">
+            <legend>Sistema</legend>
+            ${Object.entries(MESA_SYSTEMS).map(([sid, sys], i) => `<label><input type="radio" name="system" value="${sid}" ${i === 0 ? 'checked' : ''}><span><strong>${escapeHtml(sys.name)}</strong><small>${escapeHtml(sys.tone)}</small></span></label>`).join('')}
+          </fieldset>
+          <div class="criar__acoes"><button type="submit" class="bt bt--lacre bt--g">Criar mesa</button><a href="#/" class="bt bt--vazio bt--g">Cancelar</a></div>
         </div>
-      </section>
-      <form class="mesa-form" id="mesaCreateForm">
-        <label class="mesa-form__field">
-          <span>Nome da mesa</span>
-          <input name="name" type="text" maxlength="80" required placeholder="ex.: As Cinzas de Valdrek">
-        </label>
-        <label class="mesa-form__field">
-          <span>Descrição</span>
-          <textarea name="description" rows="3" maxlength="600" placeholder="Do que se trata a campanha, dia e horário das sessões..."></textarea>
-        </label>
-        <fieldset class="mesa-form__systems">
-          <legend>Sistema</legend>
-          ${Object.entries(MESA_SYSTEMS).map(([id, sys], i) => `
-            <label class="mesa-form__system">
-              <input type="radio" name="system" value="${id}" ${i === 0 ? 'checked' : ''}>
-              <span><strong>${escapeHtml(sys.name)}</strong><small>${escapeHtml(sys.tone)}</small></span>
-            </label>`).join('')}
-          <label class="mesa-form__system is-disabled">
-            <input type="radio" name="system" value="" disabled>
-            <span><strong>Outros sistemas</strong><small>Em breve.</small></span>
-          </label>
-        </fieldset>
-        <div class="mesa-form__actions">
-          <a href="#/Mesas" class="btn btn-ghost">Cancelar</a>
-          <button type="submit" class="btn btn-primary"><span>Criar mesa</span></button>
-        </div>
+        ${id ? `<div class="criar__carta"><div data-criar-carta>${mesaCartaHTML(id, 'Sua mesa', { sizes: '320px', extra: '' })}</div><button type="button" class="bt" data-outra-carta>Tirar outra carta</button></div>` : ''}
       </form>`;
   }
 
   function viewMesaJoining(route) {
     if (!mesaJoinPrompt || mesaJoinPrompt.code !== route.code) return `<p class="mesa-notice">Entrando na mesa…</p>`;
     return `
-      <form class="mesa-lock" id="mesaPasswordForm" data-code="${escapeHtml(route.code)}">
-        <span class="mesa-lock__icon" aria-hidden="true">${TOOL_ICON('<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 018 0v4"/>')}</span>
-        <h2>Mesa com senha</h2>
-        <input type="password" name="password" autocomplete="off" maxlength="72" required aria-label="Senha da mesa" placeholder="Senha">
-        <p class="mesa-lock__error" data-lock-error aria-live="polite"></p>
-        <div class="mesa-lock__actions">
-          <a href="#/Mesas" class="btn btn-ghost">Cancelar</a>
-          <button type="submit" class="btn btn-primary"><span>Entrar</span></button>
-        </div>
+      <form class="trancada" id="mesaPasswordForm" data-code="${escapeHtml(route.code)}">
+        <div class="trancada__selo">${window.ArcanoSigilo.vivo(route.code)}</div>
+        <h1>Esta mesa tem senha</h1>
+        <label class="campo"><span>Senha</span><input type="password" name="password" autocomplete="off" maxlength="72" required></label>
+        <p class="trancada__erro" data-lock-error aria-live="polite"></p>
+        <div><button type="submit" class="bt bt--lacre bt--g">Entrar</button><a href="#/" class="bt bt--vazio bt--g">Cancelar</a></div>
       </form>`;
   }
 
   function viewMesaMissing() {
     return `
-      <section class="empty-state">
-        <div class="empty-state__icon">${iconOf('Mesas')}</div>
-        <h3>Mesa não encontrada</h3>
+      <section class="trancada">
+        <div class="trancada__selo">${window.ArcanoSigilo.vivo('mesa perdida')}</div>
+        <h1>Mesa não encontrada</h1>
         <p>Ela não existe ou você ainda não participa dela. Peça o convite ao Mestre.</p>
-        <a href="#/Mesas" class="btn btn-primary">Ver minhas mesas</a>
+        <div><a href="#/" class="bt bt--lacre bt--g">Ver suas mesas</a></div>
       </section>`;
+  }
+
+  /* ── TOPO: Mesas, Livro e Painel ─────────────── */
+  function renderTopo(tab) {
+    const area = tab === 'Index' || tab === 'Mesas' ? 'mesas' : tab === 'Painel' ? 'painel' : 'livro';
+    document.body.dataset.area = area;
+    const itens = [['mesas', '#/', 'Mesas', iconOf('Mesas')], ['livro', '#/Arcano', 'Livro', iconOf('Arcano')]];
+    if (auth.isPlatina) itens.push(['painel', '#/Painel', 'Painel', iconOf('Painel')]);
+    const html = itens.map(([id, href, nome, icone]) => `<a href="${href}" ${id === area ? 'aria-current="page"' : ''}>${icone}<span>${nome}</span></a>`).join('');
+    document.getElementById('topoNav').innerHTML = html;
+    document.getElementById('barraCel').innerHTML = html;
   }
 
   /* ── MESA (#/Mesas/<id>/<aba>) ───────────────── */
@@ -7371,7 +7290,8 @@
   }
 
   function chatAvatarHTML(s) {
-    if (s.image) return `<span class="chat-avatar"><img src="${escapeHtml(s.image)}" alt="" loading="lazy" decoding="async"></span>`;
+    const retrato = retratoAtual(s.image);
+    if (retrato) return `<span class="chat-avatar"><img src="${escapeHtml(retrato)}" alt="" loading="lazy" decoding="async"></span>`;
     return `<span class="chat-avatar chat-avatar--initial" aria-hidden="true">${escapeHtml((s.name || '?').trim().charAt(0).toUpperCase())}</span>`;
   }
 
@@ -7568,12 +7488,12 @@
 
   function chatLogHTML(mesaId) {
     const messages = MESA_MESSAGES[mesaId] || [];
-    if (!messages.length) return '<li class="chat-empty">A mesa está em silêncio.</li>';
+    if (!messages.length) return `<li class="chat-empty">${window.ArcanoSigilo.html(mesaId)}<span>A mesa está em silêncio.</span></li>`;
     return messages.map((m, i) => mesaMessageHTML(mesaId, m, messages[i - 1])).join('');
   }
 
   function chatSpeakerButtonHTML(s) {
-    return `${s.type === 'character' || s.type === 'npc' || s.type === 'avulso' ? chatAvatarHTML(s) : ''}<span class="chat-speaker__name" style="--who:${s.color || 'var(--chat-muted)'}">${escapeHtml(s.type === 'self' ? `${s.name} (você)` : s.name)}</span>`;
+    return `${chatAvatarHTML(s)}<span class="chat-speaker__name" style="--who:${s.color || 'var(--chat-muted)'}">${escapeHtml(s.type === 'self' ? `${s.name} (você)` : s.name)}</span>`;
   }
 
   function chatSpeakerMenuHTML(mesa, current) {
@@ -7609,13 +7529,10 @@
   const TOOL_ICON = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const CHAT_TOOLS = [
     { id: 'dados', label: 'Dados', icon: TOOL_ICON('<path d="M12 2l8.5 5v10L12 22l-8.5-5V7z"/><path d="M12 22V12M3.5 7L12 12l8.5-5"/>') },
-    { id: 'ficha', label: 'Fichas', icon: TOOL_ICON('<path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h4"/>') },
+    { id: 'ficha', label: 'Personagens', short: 'Fichas', icon: TOOL_ICON('<path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h4"/>') },
     { id: 'combate', label: 'Combate', icon: TOOL_ICON('<path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/>') },
-    { id: 'notas', label: 'Notas', icon: TOOL_ICON('<path d="M20 4c-6 0-12 4-14 12l-2 4"/><path d="M8 14c4 0 7-2 9-6"/>') },
-    { id: 'npcs', label: 'NPCs', master: true, icon: TOOL_ICON('<circle cx="12" cy="10" r="6"/><path d="M9 21v-3h6v3M10 10h.01M14 10h.01"/>') },
-    { id: 'acervo', label: 'Acervo', master: true, icon: TOOL_ICON('<rect x="3" y="4" width="18" height="16" rx="1"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>') },
-    { id: 'cena', label: 'Cena', master: true, icon: TOOL_ICON('<path d="M3 20h18M5 20V9l7-5 7 5v11"/><path d="M10 20v-6h4v6"/>') },
-    { id: 'mestre', label: 'Anotações do Mestre', master: true, icon: TOOL_ICON('<path d="M4 4h12a4 4 0 014 4v12H8a4 4 0 01-4-4z"/><path d="M9 9h6M9 13h4"/>') },
+    { id: 'notas', label: 'Anotações', short: 'Notas', icon: TOOL_ICON('<path d="M20 4c-6 0-12 4-14 12l-2 4"/><path d="M8 14c4 0 7-2 9-6"/>') },
+    { id: 'cena', label: 'Cenas', master: true, icon: TOOL_ICON('<path d="M3 20h18M5 20V9l7-5 7 5v11"/><path d="M10 20v-6h4v6"/>') },
     { id: 'opcoes', label: 'Opções', bottom: true, icon: TOOL_ICON('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z"/>') }
   ];
   const MESA_STATE = {};
@@ -7625,11 +7542,12 @@
   function chatToolsFor(mesa) {
     return CHAT_TOOLS.filter((t) => !t.master || mesa.role === 'mestre');
   }
+  const TOOL_ALIAS = { npcs: 'ficha', acervo: 'cena', mestre: 'notas' };
   function activeChatTool(mesa) {
-    const saved = storageGet(toolStoreKey, { id: 'dados', open: true });
+    const saved = storageGet(toolStoreKey, { id: 'dados', open: !isCompactChat() });
     const tools = chatToolsFor(mesa).filter((t) => !t.soon);
-    const id = tools.some((t) => t.id === saved.id) ? saved.id : 'dados';
-    return { id, open: saved.open !== false };
+    const wanted = TOOL_ALIAS[saved.id] || saved.id;
+    return { id: tools.some((t) => t.id === wanted) ? wanted : 'dados', open: saved.open !== false };
   }
 
   function emptyInitiative() {
@@ -7666,6 +7584,7 @@
     const sides = chatState.stageSides || firstDieSides(chatState.expr);
     const r = chatState.stageResult;
     return `
+      <span class="dice-stage__sigilo" aria-hidden="true">${window.ArcanoSigilo.html('dados')}</span>
       <div class="dice-stage__die" data-stage-die>${dieIconSVG(sides, 132, r ? formatRollNumber(r.total) : null)}</div>
       <div class="dice-stage__calc" data-stage-calc>${r ? escapeHtml(r.groups.length && r.calc !== String(r.total) ? `${r.calc} = ${formatRollNumber(r.total)}` : r.expr) : 'Monte a rolagem'}</div>`;
   }
@@ -7770,8 +7689,9 @@
   }
 
   function fichaDetailHTML(mesa, sel) {
-    const sub = chatState.fichaSub === 'condicao' ? 'condicao' : 'combate';
     const isChar = sel.type === 'c';
+    const isNpc = mesa.role === 'mestre' && (!isChar || !!sel.c.isNpc);
+    const sub = chatState.fichaSub === 'condicao' ? 'condicao' : (chatState.fichaSub === 'sobre' && isNpc ? 'sobre' : 'combate');
     const name = isChar ? sel.c.name : sel.n.title;
     const image = isChar ? sel.c.image : sel.n.image;
     const color = isChar ? safeChatColor(sel.c.identity?.chatColor, sel.c.id) : chatColorFor(sel.n.id);
@@ -7801,6 +7721,8 @@
         const cb = npcCombat(sel.n);
         body = `<div class="tool-meters" data-npc="${escapeHtml(sel.n.id)}">${toolMeterHTML('data-npc-hp', sel.n.id, 'HP', cb.cur, cb.max)}</div>`;
       }
+    } else if (sub === 'sobre') {
+      body = npcAboutHTML(mesa, isChar ? sel.c : null, isChar ? null : sel.n);
     } else {
       const items = isChar ? (sel.c.statuses || []).map((s) => s.name) : npcCombat(sel.n).conds;
       body = `<div data-cond-target="${escapeHtml(chatState.fichaSel)}">${toolChipsHTML(items, 'data-cond-remove', 'data-cond-input', 'Nova condição')}</div>`;
@@ -7817,7 +7739,7 @@
         <nav class="tool-seg" aria-label="Opções da ficha">
           <button type="button" class="${sub === 'combate' ? 'is-on' : ''}" data-ficha-sub="combate">Combate</button>
           <button type="button" class="${sub === 'condicao' ? 'is-on' : ''}" data-ficha-sub="condicao">Condição</button>
-          <a href="${editHref}">Edição</a>
+          ${isNpc ? `<button type="button" class="${sub === 'sobre' ? 'is-on' : ''}" data-ficha-sub="sobre">Sobre</button>` : `<a href="${editHref}">Editar</a>`}
         </nav>
         <div class="tool-sub tool-anim" data-ficha-body>${body}</div>
       </div>`;
@@ -7837,9 +7759,8 @@
           : `<a class="chat-button" href="#/Mesas/${encodeURIComponent(mesa.id)}/fichas/criar">Criar ficha</a>`}
         ${master ? `
           <p class="chat-tool__sub">NPCs</p>
-          ${npcs.length
-            ? `<ul class="tool-list">${npcs.map((e) => toolListItemHTML(e, 'data-ficha-open')).join('')}</ul>`
-            : `<a class="chat-button" href="#/Mesas/${encodeURIComponent(mesa.id)}/npcs/criar">Criar NPC</a>`}` : ''}
+          ${npcs.length ? `<ul class="tool-list">${npcs.map((e) => toolListItemHTML(e, 'data-ficha-open')).join('')}</ul>` : ''}
+          <a class="chat-button tool-new" href="#/Mesas/${encodeURIComponent(mesa.id)}/npcs/criar">Criar NPC</a>` : ''}
       </div>`;
   }
 
@@ -7865,19 +7786,21 @@
 
   function toolNotasHTML(mesa) {
     const me = auth.user?.id;
+    const master = mesa.role === 'mestre';
     const all = MESA_NOTES[`${mesa.id}|all`];
     if (!all) return '<p class="tool-empty">Carregando…</p>';
-    const view = chatState.notesView && chatState.notesView !== me && all[chatState.notesView] != null ? chatState.notesView : me;
+    const wanted = chatState.notesView || (master ? '@mestre' : me);
+    const view = wanted === '@mestre' ? (master ? '@mestre' : me) : (all[wanted] != null ? wanted : me);
     const others = Object.keys(all).filter((uid) => uid !== me && String(all[uid] || '').replace(/<[^>]+>/g, '').trim());
-    const pills = others.length ? `
+    const pill = (id, label) => `<button type="button" class="${view === id ? 'is-on' : ''}" data-notes-view="${escapeHtml(id)}">${escapeHtml(label)}</button>`;
+    const pills = master || others.length ? `
       <div class="tool-pills">
-        <button type="button" class="${view === me ? 'is-on' : ''}" data-notes-view="${escapeHtml(me)}">Minhas</button>
-        ${others.map((uid) => `<button type="button" class="${view === uid ? 'is-on' : ''}" data-notes-view="${escapeHtml(uid)}">${escapeHtml(memberName(mesa.id, uid))}</button>`).join('')}
+        ${master ? pill('@mestre', 'Só eu leio') : ''}${pill(me, master ? 'A mesa lê' : 'Minhas')}
+        ${others.map((uid) => pill(uid, memberName(mesa.id, uid))).join('')}
       </div>` : '';
-    if (view !== me) {
-      return `${pills}<div class="note-editor is-readonly tool-anim">${sanitizeHtml(all[view] || '')}</div>`;
-    }
-    return `${pills}${notesEditorHTML('data-chat-notes="pessoal"', all[me] || '', 'Suas notas. Todos da mesa podem ler.')}`;
+    if (view === '@mestre') return pills + toolMestreHTML(mesa);
+    if (view !== me) return `${pills}<div class="note-editor is-readonly tool-anim">${sanitizeHtml(all[view] || '')}</div>`;
+    return `${pills}${notesEditorHTML('data-chat-notes="pessoal"', all[me] || '', 'O que o grupo precisa lembrar. Todos da mesa podem ler.')}`;
   }
 
   function toolMestreHTML(mesa) {
@@ -7887,44 +7810,23 @@
   }
 
   /* ── NPCs (Mestre): notas e edição rápida ── */
-  function toolNpcsHTML(mesa) {
-    const { npcs } = fichaEntries(mesa);
-    const sel = chatState.npcSel ? npcs.find((e) => e.key === chatState.npcSel) : null;
-    if (!sel) {
-      chatState.npcSel = '';
-      return npcs.length
-        ? `<div class="tool-view tool-anim"><ul class="tool-list">${npcs.map((e) => toolListItemHTML(e, 'data-npc-open')).join('')}</ul></div>`
-        : `<a class="chat-button" href="#/Mesas/${encodeURIComponent(mesa.id)}/npcs/criar">Criar NPC</a>`;
-    }
-    const [type, id] = sel.key.split(':');
-    const isChar = type === 'c';
-    const c = isChar ? characterById(id) : null;
-    const n = isChar ? null : (MESA_NPCS[mesa.id] || []).find((x) => x.id === id);
-    const visible = isChar ? c.npcVisible : n.visible;
-    const sheetHref = isChar ? `${characterBase(c)}/${encodeURIComponent(c.id)}` : `#/Mesas/${encodeURIComponent(mesa.id)}/npcs/${encodeURIComponent(n.id)}`;
+  function npcAboutHTML(mesa, c, n) {
+    const id = c ? c.id : n.id;
+    const key = `${c ? 'c' : 'n'}:${id}`;
+    const visible = c ? c.npcVisible : n.visible;
+    const sheetHref = c ? `${characterBase(c)}/${encodeURIComponent(id)}` : `#/Mesas/${encodeURIComponent(mesa.id)}/npcs/${encodeURIComponent(id)}`;
     const noteKey = notesKey(mesa.id, auth.user?.id, 'npc', id);
     const loaded = Object.prototype.hasOwnProperty.call(MESA_NOTES, noteKey);
     return `
-      <div class="tool-view tool-anim" data-tool-view="detail">
-        <div class="tool-detail__head" style="--who:${sel.color}">
-          <button type="button" class="tool-back" data-npc-back aria-label="Voltar">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
-          </button>
-          ${chatAvatarHTML({ name: sel.name, image: sel.image })}
-          <span class="chat-who">${escapeHtml(sel.name)}</span>
-        </div>
-        <label class="chat-field"><span>Nome</span><input type="text" maxlength="80" value="${escapeHtml(sel.name)}" data-npc-name="${escapeHtml(sel.key)}"></label>
-        <div class="tool-row tool-row--wrap">
-          <button type="button" class="chat-button" data-npc-toggle-visible="${escapeHtml(sel.key)}">${visible ? 'Revelado aos jogadores' : 'Oculto dos jogadores'}</button>
-          <button type="button" class="chat-button" data-chat-speaker="${isChar ? `c:${escapeHtml(id)}` : `n:${escapeHtml(id)}`}">Falar como</button>
-        </div>
-        <div class="tool-row tool-row--wrap">
-          <a class="chat-button" href="${sheetHref}">Abrir ficha</a>
-          <a class="chat-button" href="${sheetHref}/editar">Editar ficha</a>
-        </div>
-        <p class="chat-tool__sub">Notas sobre o NPC</p>
-        ${loaded ? notesEditorHTML(`data-chat-notes="npc" data-note-target="${escapeHtml(id)}"`, MESA_NOTES[noteKey], 'Motivações, segredos, falas…') : '<p class="tool-empty">Carregando…</p>'}
-      </div>`;
+      <label class="chat-field"><span>Nome</span><input type="text" maxlength="80" value="${escapeHtml(c ? c.name : n.title)}" data-npc-name="${escapeHtml(key)}"></label>
+      <label class="tool-toggle"><input type="checkbox" data-npc-toggle-visible="${escapeHtml(key)}" ${visible ? 'checked' : ''}> Os jogadores já conhecem</label>
+      <div class="tool-row tool-row--wrap">
+        <button type="button" class="chat-button" data-chat-speaker="${escapeHtml(key)}">Falar como</button>
+        <a class="chat-button" href="${sheetHref}">Abrir ficha</a>
+        <a class="chat-button" href="${sheetHref}/editar">Editar</a>
+      </div>
+      <p class="chat-tool__sub">Só você lê</p>
+      ${loaded ? notesEditorHTML(`data-chat-notes="npc" data-note-target="${escapeHtml(id)}"`, MESA_NOTES[noteKey], 'O que ele quer, o que esconde, como fala…') : '<p class="tool-empty">Carregando…</p>'}`;
   }
 
   /* ── Acervo (discreto) e cena ── */
@@ -7946,7 +7848,7 @@
           <span>${escapeHtml(img.title || 'Sem título')}</span>
           <span class="tool-gallery__tools">
             <button type="button" class="chat-link" data-acervo-send="${escapeHtml(img.id)}">enviar</button>
-            <button type="button" class="chat-link" data-acervo-scene="${escapeHtml(img.id)}">cena</button>
+            <button type="button" class="chat-link" data-acervo-scene="${escapeHtml(img.id)}">usar na cena</button>
             <button type="button" class="chat-link" data-acervo-remove="${escapeHtml(img.id)}">remover</button>
           </span>
         </li>`).join('')}</ul>` : ''}`;
@@ -7959,7 +7861,9 @@
       <label class="chat-field"><span>Título</span><input type="text" data-cena-title maxlength="120" value="${escapeHtml(draft.title || '')}" placeholder="Capítulo 3 · A estrada"></label>
       <label class="chat-field"><span>Abertura</span><textarea data-cena-body rows="4" maxlength="1200">${escapeHtml(draft.body || '')}</textarea></label>
       ${images.length ? `<label class="chat-field"><span>Imagem</span><select data-cena-image><option value="">—</option>${images.map((i) => `<option value="${escapeHtml(i.id)}" ${draft.imageId === i.id ? 'selected' : ''}>${escapeHtml(i.title || 'Sem título')}</option>`).join('')}</select></label>` : ''}
-      <button type="button" class="chat-button chat-button--primary" data-cena-open>Abrir cena</button>`;
+      <button type="button" class="chat-button chat-button--primary" data-cena-open>Abrir cena</button>
+      <p class="chat-tool__sub">Imagens guardadas</p>
+      ${toolAcervoHTML(mesa)}`;
   }
 
   /* ── Opções: membros e fixadas ── */
@@ -8030,10 +7934,7 @@
       combate: () => toolCombateHTML(mesa),
       ficha: () => toolFichaHTML(mesa),
       notas: () => toolNotasHTML(mesa),
-      npcs: () => toolNpcsHTML(mesa),
-      acervo: () => toolAcervoHTML(mesa),
       cena: () => toolCenaHTML(mesa),
-      mestre: () => toolMestreHTML(mesa),
       opcoes: () => toolOpcoesHTML(mesa)
     }[tool.id]();
     return `<p class="chat-tool__title">${escapeHtml(tool.label)}</p><div class="chat-tool__body" data-tool-body="${tool.id}">${body}</div>`;
@@ -8043,15 +7944,9 @@
     const tools = chatToolsFor(mesa);
     const button = (t) => t.soon
       ? `<button type="button" class="chat-rail__btn is-soon" title="${escapeHtml(t.label)}" aria-label="${escapeHtml(t.label)}" aria-disabled="true" tabindex="-1">${t.icon}</button>`
-      : `<button type="button" class="chat-rail__btn ${t.id === tool.id && tool.open ? 'is-active' : ''}" data-chat-tool="${t.id}" title="${escapeHtml(t.label)}" aria-label="${escapeHtml(t.label)}" aria-pressed="${t.id === tool.id && tool.open}">${t.icon}</button>`;
-    const main = tools.filter((t) => !t.master && !t.bottom);
-    const master = tools.filter((t) => t.master);
-    const bottom = tools.filter((t) => t.bottom);
-    return `
-      ${main.map(button).join('')}
-      ${master.length ? `<span class="chat-rail__sep" aria-hidden="true"></span>${master.map(button).join('')}` : ''}
-      <span class="chat-rail__spacer" aria-hidden="true"></span>
-      ${bottom.map(button).join('')}`;
+      : `<button type="button" class="chat-rail__btn ${t.id === tool.id && tool.open ? 'is-active' : ''}" data-chat-tool="${t.id}" title="${escapeHtml(t.label)}" aria-label="${escapeHtml(t.label)}" aria-pressed="${t.id === tool.id && tool.open}">${t.icon}<span>${escapeHtml(t.short || t.label)}</span></button>`;
+    const top = tools.filter((t) => !t.bottom);
+    return `${top.map(button).join('')}<span class="chat-rail__spacer" aria-hidden="true"></span>${tools.filter((t) => t.bottom).map(button).join('')}`;
   }
 
   /* ══════════════════════════════════════════════
@@ -8122,8 +8017,9 @@
     const { data, error } = await sb.from('mesa_combates').select('*').eq('mesa_id', mesaId)
       .in('status', ['preparando', 'ativo']).order('created_at', { ascending: false }).limit(1);
     if (error) { console.error('Erro ao carregar o combate:', error); return null; }
-    MESA_COMBATS[mesaId] = normalizeCombatRow((data || [])[0] || null);
-    return MESA_COMBATS[mesaId];
+    const row = normalizeCombatRow((data || [])[0] || null);
+    if (row) combatAdopt(mesaId, row); else combatForget(mesaId);
+    return MESA_COMBATS[mesaId] || null;
   }
 
   /* ── Geometria ── */
@@ -8338,7 +8234,16 @@
     if (kind === 'n') {
       const n = (MESA_NPCS[mesa.id] || []).find((x) => x.id === ref);
       if (!n) return null;
-      return beastLike(n.title, n.image, n.id, n.fields || {}, { kind: 'npc', hidden: !n.visible });
+      const piece = beastLike(n.title, n.image, n.id, n.fields || {}, { kind: 'npc', hidden: !n.visible });
+      const state = npcCombat(n);
+      if (n.combat) {
+        const parts = Object.values(piece.hp);
+        if (parts.length === 1) { parts[0].max = state.max; parts[0].cur = state.cur; }
+        else parts.forEach((slot) => { slot.cur = Math.round(slot.max * (state.max ? state.cur / state.max : 1)); });
+        piece.effects = state.conds.map((c) => ({ nome: typeof c === 'string' ? c : c.name || '', nivel: 0, turnos: 0 }));
+        piece.down = state.cur <= 0;
+      }
+      return piece;
     }
     if (kind === 'b') {
       const e = entryById(ref);
@@ -8531,34 +8436,153 @@
   }
 
   /* ── Escrita ── */
-  async function combatUpdate(mesaId, patch) {
+  /* O combate é uma linha só, mexida por várias pessoas ao mesmo tempo. Cada
+     mudança do Mestre entra numa fila e é aplicada sobre a versão mais nova do
+     banco. O carimbo updated_at garante que ninguém apaga a jogada de ninguém:
+     se a linha mudou no meio do caminho, relemos e aplicamos de novo.
+     server = última versão do banco; o que está na tela = server + fila. */
+  const COMBAT_SYNC = {};
+  const combatSync = (mesaId) => COMBAT_SYNC[mesaId] || (COMBAT_SYNC[mesaId] = { server: null, queue: [], writing: false, stash: null, running: null });
+  const combatStamp = (row) => Date.parse(row && row.updated_at) || 0;
+  const combatCopy = (cb) => ({ ...cb, map: { ...cb.map }, turn: { ...cb.turn }, pieces: cb.pieces.map((p) => ({ ...p })) });
+  function combatForget(mesaId) {
+    const s = combatSync(mesaId);
+    s.server = null; s.stash = null;
+    s.queue.splice(0).forEach((job) => job.done(false));
+    MESA_COMBATS[mesaId] = null;
+  }
+  function combatAdopt(mesaId, row) {
+    const s = combatSync(mesaId);
+    const same = s.server && s.server.id === row.id;
+    if (row.status === 'encerrado') { if (same) combatForget(mesaId); return !!same; }
+    if (same && combatStamp(row) < combatStamp(s.server)) return false;
+    if (s.server && !same) {
+      if (Date.parse(row.created_at) < Date.parse(s.server.created_at)) return false;
+      s.queue.splice(0).forEach((job) => job.done(false));
+    }
+    s.server = row;
+    combatRebase(mesaId);
+    return true;
+  }
+  function combatRebase(mesaId) {
+    const s = combatSync(mesaId);
+    if (!s.server) return;
+    const before = MESA_COMBATS[mesaId];
+    const local = combatCopy(s.server);
+    s.queue.forEach((job) => Object.assign(local, job.change(local)));
+    // Traço do lápis ainda em andamento: só existe nesta tela até soltar.
+    const g = combatUi.gesture;
+    if (g && g.paint && before && before.id === local.id && before.map.w === local.map.w && before.map.h === local.map.h) {
+      local.map.cells = before.map.cells;
+      local.map.revealed = before.map.revealed;
+    }
+    MESA_COMBATS[mesaId] = local;
+  }
+  /* change: objeto com os campos novos, ou função que recebe o combate e os devolve. */
+  function combatUpdate(mesaId, change) {
     const cb = combatOf(mesaId);
-    if (!cb) return;
-    Object.assign(cb, patch);
+    if (!cb) return Promise.resolve(false);
+    const s = combatSync(mesaId);
+    return new Promise((resolve) => {
+      s.queue.push({ change: typeof change === 'function' ? change : () => change, done: resolve });
+      combatRebase(mesaId);
+      const step = combatUi.undo[combatUi.undo.length - 1];
+      if (step && !step.after) step.after = combatSnapshot(MESA_COMBATS[mesaId]);
+      renderCombatAll(mesaId);
+      combatFlush(mesaId);
+    });
+  }
+  function combatFlush(mesaId) {
+    const s = combatSync(mesaId);
+    if (!s.running) s.running = combatDrain(mesaId, s).finally(() => { s.running = null; if (s.queue.length && s.server) combatFlush(mesaId); });
+    return s.running;
+  }
+  async function combatDrain(mesaId, s) {
+    let tries = 0;
+    while (s.queue.length && s.server) {
+      const jobs = s.queue.slice();
+      const base = combatCopy(s.server);
+      const patch = {};
+      jobs.forEach((job) => { const part = job.change(base); Object.assign(base, part); Object.assign(patch, part); });
+      const finish = (ok) => { s.queue = s.queue.filter((job) => !jobs.includes(job)); jobs.forEach((job) => job.done(ok)); };
+      s.writing = true;
+      let query = sb.from('mesa_combates').update(patch).eq('id', base.id);
+      if (s.server.updated_at) query = query.eq('updated_at', s.server.updated_at);
+      let data = null, error = null;
+      try { ({ data, error } = await query.select('*')); } catch (err) { error = err; }
+      s.writing = false;
+      const stash = s.stash;
+      s.stash = null;
+      if (error) {
+        toast('Não foi possível salvar o combate: ' + (error.message || error));
+        finish(false);
+        await loadMesaCombat(mesaId);
+      } else if (data && data.length) {
+        tries = 0;
+        finish(true);
+        combatAdopt(mesaId, normalizeCombatRow(data[0]));
+        if (stash) combatAdopt(mesaId, stash);
+      } else if (++tries > 8) {
+        toast('O combate está mudando rápido demais. Tente de novo.');
+        finish(false);
+        await loadMesaCombat(mesaId);
+      } else {
+        // Alguém gravou antes: relê e aplica a mesma mudança por cima.
+        await loadMesaCombat(mesaId);
+      }
+    }
     renderCombatAll(mesaId);
-    const { error } = await sb.from('mesa_combates').update(patch).eq('id', cb.id);
-    if (error) toast('Erro no combate: ' + error.message);
   }
-  function combatSaveMapSoon(mesaId) {
-    clearTimeout(combatUi.saveTimer);
-    combatUi.saveTimer = setTimeout(() => {
-      const cb = combatOf(mesaId);
-      if (cb) sb.from('mesa_combates').update({ map: cb.map }).eq('id', cb.id).then(({ error }) => { if (error) toast('Erro ao salvar o mapa: ' + error.message); });
-    }, 450);
+  /* Ordem dos turnos quando peças saem ou entram no meio da luta. */
+  function turnWithout(turn, ids, pieces) {
+    const old = turn.order || [];
+    const at = turn.index || 0;
+    const order = old.filter((id) => !ids.includes(id));
+    if (order.length === old.length) return turn;
+    if (!order.length) return { ...turn, order, index: 0 };
+    if (!ids.includes(old[at])) return { ...turn, order, index: Math.max(0, order.indexOf(old[at])) };
+    // Quem saiu era quem jogava: a vez passa para o próximo de pé.
+    const up = (id) => { const p = pieces.find((x) => x.id === id); return p && !p.down; };
+    const line = [...old.slice(at + 1), ...old.slice(0, at)].filter((id) => !ids.includes(id));
+    const next = line.find(up) || line[0];
+    const wrapped = old.indexOf(next) < at;
+    return { ...turn, order, index: order.indexOf(next), round: (turn.round || 1) + (wrapped ? 1 : 0), ...turnFor(pieces.find((x) => x.id === next) || {}) };
   }
+  function turnWith(turn, added, pieces) {
+    const order = (turn.order || []).slice();
+    const current = order[turn.index || 0];
+    const total = (id) => initTotal(pieces.find((p) => p.id === id) || {});
+    added.forEach((p) => {
+      if (order.includes(p.id)) return;
+      const at = order.findIndex((id) => total(id) < initTotal(p));
+      order.splice(at < 0 ? order.length : at, 0, p.id);
+    });
+    return { ...turn, order, index: current ? order.indexOf(current) : 0 };
+  }
+  const inRounds = (cb) => cb.status === 'ativo' && cb.turn.phase !== 'iniciativa' && (cb.turn.order || []).length > 0;
   function combatSetPieces(mesaId, fn) {
-    const cb = combatOf(mesaId);
-    if (!cb) return;
-    const pieces = cb.pieces.map((p) => ({ ...p }));
-    fn(pieces);
-    combatUpdate(mesaId, { pieces });
+    return combatUpdate(mesaId, (cb) => {
+      const pieces = cb.pieces.map((p) => ({ ...p }));
+      fn(pieces, cb);
+      return { pieces };
+    });
+  }
+  /* Tira peças do combate ou só do mapa, acertando a vez. */
+  function combatTakeOut(mesaId, ids, remove) {
+    return combatUpdate(mesaId, (cb) => {
+      const pieces = remove
+        ? cb.pieces.filter((p) => !ids.includes(p.id))
+        : cb.pieces.map((p) => (ids.includes(p.id) ? { ...p, x: null, y: null } : p));
+      return { pieces, turn: turnWithout(cb.turn, ids, cb.pieces) };
+    });
   }
   async function combatRpc(mesaId, name, args) {
+    await combatFlush(mesaId);
     const { error } = await sb.rpc(name, args);
-    if (error) { toast(error.message); return false; }
+    if (error) toast(error.message);
     await loadMesaCombat(mesaId);
     renderCombatAll(mesaId);
-    return true;
+    return !error;
   }
   async function combatChat(mesa, speakerPiece, data, body = '') {
     try {
@@ -8580,7 +8604,8 @@
     };
     const { data, error } = await sb.from('mesa_combates').insert(row).select().single();
     if (error) { toast('Não foi possível abrir o combate: ' + error.message); return; }
-    MESA_COMBATS[mesa.id] = normalizeCombatRow(data);
+    combatForget(mesa.id);
+    combatAdopt(mesa.id, normalizeCombatRow(data));
     Object.assign(combatUi, { tool: 'select', view: 'grid', fitted: '', undo: [], redo: [], region: null, calib: null, selected: '', picked: [] });
     renderCombatAll(mesa.id);
   }
@@ -8595,37 +8620,48 @@
     const cb = combatOf(mesa.id);
     if (!cb) return;
     if (!cb.pieces.some(placed)) { toast('Ponha ao menos uma peça no mapa.'); return; }
-    const pieces = cb.pieces.map((p) => (placed(p) && !p.owner && !p.initRoll ? { ...p, initRoll: randomInt(100), da: p.da || rollDaFor(p) } : p));
-    combatUpdate(mesa.id, { pieces, status: 'ativo', turn: { ...cb.turn, phase: 'iniciativa', order: [], index: 0, round: 1 } });
+    const rolls = combatRolls(cb);
+    combatUpdate(mesa.id, (now) => ({
+      pieces: now.pieces.map((p) => (placed(p) && !p.owner ? withRolls(p, rolls) : p)),
+      status: 'ativo', turn: { ...now.turn, phase: 'iniciativa', order: [], index: 0, round: 1 }
+    }));
     combatChat(mesa, null, { event: 'iniciativa' }, 'O combate começou. Rolem iniciativa e DA.');
   }
+  /* Rola uma vez só: a gravação pode ser reaplicada sem mudar o resultado. */
+  const combatRolls = (cb) => Object.fromEntries(cb.pieces.map((p) => [p.id, { init: randomInt(100), da: rollDaFor(p), tie: Math.random() }]));
+  const withRolls = (p, rolls) => ({ ...p, initRoll: p.initRoll || (rolls[p.id] || { init: 1 }).init, da: p.da || (rolls[p.id] || { da: 1 }).da });
   /* Passo 2: a ordem sai da iniciativa e a primeira peça age. */
-  function startRounds(mesa) {
+  async function startRounds(mesa) {
     const cb = combatOf(mesa.id);
     if (!cb) return;
-    const missing = cb.pieces.filter((p) => placed(p) && !p.initRoll);
-    if (missing.length && !confirm(`${missing.map((p) => p.name).join(', ')} ainda não rolou. Rolar por eles e começar?`)) return;
-    const pieces = cb.pieces.map((p) => (placed(p) && !p.initRoll ? { ...p, initRoll: randomInt(100), da: p.da || rollDaFor(p) } : (placed(p) && !p.da ? { ...p, da: rollDaFor(p) } : p)));
-    const order = pieces.filter(placed).map((p) => ({ id: p.id, t: initTotal(p), r: Math.random() }))
-      .sort((a, b) => b.t - a.t || b.r - a.r).map((x) => x.id);
-    const first = pieces.find((p) => p.id === order[0]);
-    combatUpdate(mesa.id, { pieces, status: 'ativo', turn: { round: 1, index: 0, order, phase: 'rodadas', ...turnFor(first) } });
+    const missing = cb.pieces.filter((p) => placed(p) && !p.initRoll).map((p) => p.name);
+    if (missing.length && !(await askConfirm(`${missing.join(', ')} ainda não ${missing.length > 1 ? 'rolaram' : 'rolou'} a iniciativa. Rolar por ${missing.length > 1 ? 'eles' : 'essa peça'} e começar?`, { confirmLabel: 'Rolar e começar', cancelLabel: 'Esperar' }))) return;
+    const rolls = combatRolls(cb);
+    combatUpdate(mesa.id, (now) => {
+      const pieces = now.pieces.map((p) => (placed(p) ? withRolls(p, rolls) : p));
+      const tie = (p) => (rolls[p.id] || { tie: 0 }).tie;
+      const order = pieces.filter(placed).sort((a, b) => initTotal(b) - initTotal(a) || tie(b) - tie(a)).map((p) => p.id);
+      return { pieces, status: 'ativo', turn: { round: 1, index: 0, order, phase: 'rodadas', ...turnFor(pieces.find((p) => p.id === order[0])) } };
+    });
   }
 
   /* ── Tema do grid ──
-     Tokens de cor do mapa. Hoje há um tema (minimalista); a loja poderá
+     Tokens de cor do mapa. Hoje há um tema; a loja poderá
      trocar este objeto por outros sem mexer no desenho. */
   const COMBAT_THEMES = {
-    minimal: {
-      void: '#0d0d12', floor: '#1b1b24', floorAlt: '#1d1d27', wall: '#3a3a48', wallTop: '#4b4b5c',
-      difficult: 'rgba(214, 170, 90, .16)', difficultMark: 'rgba(214, 170, 90, .5)',
-      grid: '255, 255, 255', masterWall: 'rgba(244, 63, 94, .42)', masterVoid: 'rgba(255, 255, 255, .025)',
-      fog: '#09090d', fogMaster: 'rgba(0, 0, 0, .42)', reach: 'rgba(52, 211, 153, .26)', reachText: 'rgba(167, 243, 208, .9)',
-      range: 'rgba(96, 165, 250, .13)', area: 'rgba(251, 146, 60, .34)', select: '#facc15', ruler: '#38bdf8',
-      tokenBg: '#26263a', turnGlow: '#fbbf24'
+    arcano: {
+      void: '#0a0614', floor: '#4a3d6e', floorAlt: '#4f4275', wall: '#1d1433', wallTop: '#6a5a99',
+      difficult: 'rgba(16, 8, 34, .3)', difficultMark: 'rgba(243, 234, 215, .26)',
+      grid: '18, 10, 38', gridOnImage: '243, 234, 215', masterWall: 'rgba(255, 79, 112, .4)', masterVoid: 'rgba(243, 234, 215, .12)',
+      fog: '#0a0614', fogMaster: 'rgba(10, 6, 20, .52)', reach: 'rgba(198, 176, 255, .4)', reachText: '#ffffff',
+      range: 'rgba(125, 183, 248, .24)', area: 'rgba(244, 88, 63, .5)', select: '#f3ead7', ruler: '#f3ead7',
+      paint: 'rgba(243, 234, 215, .3)', erase: 'rgba(255, 79, 112, .34)', target: '#ff755c', turn: '#c6b0ff',
+      tokenBg: '#170f2b', token: '#c6b0ff', tokenInk: '#1a1030', label: '#0f091d', labelInk: '#f3ead7',
+      down: '#ff4f70', effect: '#ffb07a', hpGood: '#8fd38c', hpMid: '#ffb07a', hpLow: '#ff4f70', hpBack: '#0f091d',
+      font: '"Alegreya Sans", sans-serif'
     }
   };
-  const combatTheme = () => COMBAT_THEMES.minimal;
+  const combatTheme = () => COMBAT_THEMES.arcano;
 
   /* ── Desenho ── */
   function combatImage(url, onload) {
@@ -8646,11 +8682,13 @@
     const cb = combatOf(mesaId);
     const scroll = document.querySelector('[data-combat-scroll]');
     if (!cb || !scroll) return;
-    const availW = Math.max(160, scroll.clientWidth - 16);
-    const availH = Math.max(160, scroll.clientHeight - 16);
+    const pad = getComputedStyle(scroll);
+    const availW = Math.max(160, scroll.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight));
+    const availH = Math.max(160, scroll.clientHeight - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom));
     const byW = Math.floor(availW / cb.map.w);
     const byBoth = Math.floor(Math.min(availW / cb.map.w, availH / cb.map.h));
-    const z = whole ? byBoth : Math.max(byBoth, Math.min(byW, 28));
+    // No celular o mapa preenche a altura e anda de lado: quadrado maior, toque certeiro.
+    const z = whole ? byBoth : Math.max(byBoth, Math.min(isCompactChat() ? Math.floor(availH / cb.map.h) : byW, isCompactChat() ? 36 : 28));
     combatUi.zoom = Math.max(whole ? 6 : 22, Math.min(56, z));
     combatUi.fitted = `${mesaId}|${cb.map.w}x${cb.map.h}`;
   }
@@ -8710,7 +8748,7 @@
         const c = map.cells[cellIdx(map, x, y)];
         const px = x * cs, py = y * cs;
         if (c === ' ') {
-          if (bg) { ctx.fillStyle = master ? 'rgba(13,13,18,.72)' : T.void; ctx.fillRect(px, py, cs, cs); }
+          if (bg) { ctx.fillStyle = master ? 'rgba(10, 6, 20, .72)' : T.void; ctx.fillRect(px, py, cs, cs); }
           else if (master) { ctx.fillStyle = T.masterVoid; ctx.fillRect(px + cs / 2 - 1, py + cs / 2 - 1, 2, 2); }
           continue;
         }
@@ -8719,7 +8757,7 @@
             if (master) { ctx.fillStyle = T.masterWall; ctx.fillRect(px, py, cs, cs); }
           } else {
             ctx.fillStyle = T.wall; ctx.fillRect(px, py, cs, cs);
-            ctx.fillStyle = T.wallTop; ctx.fillRect(px, py, cs, Math.max(2, cs * 0.12));
+            if (y === 0 || map.cells[cellIdx(map, x, y - 1)] !== '1') { ctx.fillStyle = T.wallTop; ctx.fillRect(px, py, cs, Math.max(2, cs * 0.16)); }
           }
           continue;
         }
@@ -8735,7 +8773,7 @@
     }
     // Linhas do grid (só onde é jogável).
     if (gridAlpha > 0) {
-      ctx.strokeStyle = `rgba(${T.grid}, ${gridAlpha * 0.5})`;
+      ctx.strokeStyle = `rgba(${bg ? T.gridOnImage : T.grid}, ${Math.min(1, gridAlpha * (bg ? 0.6 : 1.3))})`;
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
@@ -8752,7 +8790,7 @@
         const [x, y] = k.split(',').map(Number);
         ctx.fillStyle = T.reach; ctx.fillRect(x * cs + 2, y * cs + 2, cs - 4, cs - 4);
         if (cs >= 24) {
-          ctx.fillStyle = T.reachText; ctx.font = `600 ${Math.round(cs * 0.28)}px Inter, sans-serif`;
+          ctx.fillStyle = T.reachText; ctx.font = `600 ${Math.round(cs * 0.28)}px ${T.font}`;
           ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText(String(cost), x * cs + cs - 4, y * cs + cs - 3);
         }
       });
@@ -8788,7 +8826,7 @@
     const g = combatUi.gesture;
     if (g && g.preview) {
       if (g.preview.cells) {
-        ctx.fillStyle = g.tool === 'erase' ? 'rgba(244,63,94,.28)' : 'rgba(250,204,21,.28)';
+        ctx.fillStyle = g.tool === 'erase' ? T.erase : T.paint;
         g.preview.cells.forEach(([x, y]) => ctx.fillRect(x * cs + 1, y * cs + 1, cs - 2, cs - 2));
       }
       if (g.preview.rect) {
@@ -8801,12 +8839,12 @@
         const r = g.preview.ruler;
         ctx.strokeStyle = T.ruler; ctx.lineWidth = 2.5; ctx.setLineDash([8, 5]);
         ctx.beginPath(); ctx.moveTo((r.x0 + 0.5) * cs, (r.y0 + 0.5) * cs); ctx.lineTo((r.x1 + 0.5) * cs, (r.y1 + 0.5) * cs); ctx.stroke(); ctx.setLineDash([]);
-        const label = `${r.dist}q`;
-        ctx.font = '700 13px Inter, sans-serif';
+        const label = `${r.dist} ${r.dist === 1 ? 'quadrado' : 'quadrados'}`;
+        ctx.font = `700 14px ${T.font}`;
         const tw = ctx.measureText(label).width + 14;
         const lx = (r.x1 + 0.5) * cs + 10, ly = (r.y1 + 0.5) * cs - 24;
-        ctx.fillStyle = 'rgba(8,8,12,.85)'; ctx.fillRect(lx, ly, tw, 22);
-        ctx.fillStyle = '#e0f2fe'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(label, lx + 7, ly + 11);
+        ctx.fillStyle = T.label; ctx.fillRect(lx, ly, tw, 22);
+        ctx.fillStyle = T.labelInk; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(label, lx + 7, ly + 11);
       }
     }
     // Seleção de área (Mestre).
@@ -8847,11 +8885,10 @@
     const cx = (x + s / 2) * cs, cy = (y + s / 2) * cs, r = (s * cs) / 2 - Math.max(2, cs * 0.08);
     ctx.save();
     if (o.ghost) ctx.globalAlpha = 0.55;
-    if (o.turn) { ctx.shadowColor = T.turnGlow; ctx.shadowBlur = 14; }
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fillStyle = T.tokenBg; ctx.fill();
     ctx.restore();
-    const img = combatImage(p.image, o.redraw);
+    const img = combatImage(retratoAtual(p.image), o.redraw);
     ctx.save();
     if (o.ghost) ctx.globalAlpha = 0.55;
     ctx.beginPath(); ctx.arc(cx, cy, r - 2, 0, Math.PI * 2); ctx.clip();
@@ -8859,35 +8896,44 @@
       const side = Math.min(img.naturalWidth, img.naturalHeight);
       ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 4, side, side, cx - r, cy - r, r * 2, r * 2);
     } else {
-      ctx.fillStyle = p.color || '#8b5cf6'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-      ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.font = `600 ${Math.round(r * 0.95)}px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = p.color || T.token; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+      ctx.fillStyle = T.tokenInk; ctx.font = `800 ${Math.round(r * 1.05)}px ${T.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText((p.name || '?').charAt(0).toUpperCase(), cx, cy + 1);
     }
     if (p.down) { ctx.fillStyle = 'rgba(10,8,20,.6)'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); }
     ctx.restore();
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.lineWidth = o.selected || o.targeted ? 3 : 2;
-    ctx.strokeStyle = o.targeted ? '#fb923c' : (o.selected ? T.select : (p.color || '#8b5cf6'));
+    ctx.strokeStyle = o.targeted ? T.target : (o.selected ? T.select : (p.color || T.token));
     ctx.stroke();
+    // Vez de jogar: um aro lilás em volta, com quatro marcas como no círculo do ritual.
+    if (o.turn) {
+      ctx.strokeStyle = T.turn; ctx.lineWidth = Math.max(2.5, cs * 0.08);
+      ctx.beginPath(); ctx.arc(cx, cy, r + ctx.lineWidth, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, r1 = r + ctx.lineWidth, r2 = r1 + cs * 0.2; ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); }
+      ctx.stroke();
+    }
     if (p.hidden && o.master) {
-      ctx.setLineDash([4, 3]); ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]); ctx.strokeStyle = T.select; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(cx, cy, r + 3, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
     if (p.down) {
-      ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2.5;
+      ctx.strokeStyle = T.down; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.moveTo(cx - r * 0.5, cy - r * 0.5); ctx.lineTo(cx + r * 0.5, cy + r * 0.5);
       ctx.moveTo(cx + r * 0.5, cy - r * 0.5); ctx.lineTo(cx - r * 0.5, cy + r * 0.5); ctx.stroke();
     }
     if ((p.effects || []).length) {
-      ctx.fillStyle = '#a855f7'; ctx.beginPath(); ctx.arc(cx + r * 0.72, cy - r * 0.72, Math.max(3, cs * 0.1), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = T.effect; ctx.beginPath(); ctx.arc(cx + r * 0.72, cy - r * 0.72, Math.max(3, cs * 0.1), 0, Math.PI * 2); ctx.fill();
     }
     const showHp = o.master || p.hpVisible || p.owner === auth.user?.id;
     const hp = showHp ? hpTotals(p) : null;
     if (hp && hp.max) {
       const bw = s * cs - 10, pct = Math.max(0, Math.min(1, hp.cur / hp.max));
-      ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(x * cs + 5, (y + s) * cs - 5, bw, 3);
-      ctx.fillStyle = pct > 0.5 ? '#34d399' : (pct > 0.25 ? '#fbbf24' : '#fb7185');
-      ctx.fillRect(x * cs + 5, (y + s) * cs - 5, bw * pct, 3);
+      const bh = Math.max(4, Math.round(cs * 0.13)), by = (y + s) * cs - bh - 1;
+      ctx.fillStyle = T.hpBack; ctx.fillRect(x * cs + 4, by - 1, bw + 2, bh + 2);
+      ctx.fillStyle = pct > 0.5 ? T.hpGood : (pct > 0.25 ? T.hpMid : T.hpLow);
+      ctx.fillRect(x * cs + 5, by, bw * pct, bh);
     }
   }
 
@@ -8917,7 +8963,7 @@
     const step = c.cell * k;
     const ox = ((c.ox % c.cell) + c.cell) % c.cell * k;
     const oy = ((c.oy % c.cell) + c.cell) % c.cell * k;
-    ctx.strokeStyle = 'rgba(250, 204, 21, .85)';
+    ctx.strokeStyle = 'rgba(198, 176, 255, .9)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = ox; x <= W; x += step) { ctx.moveTo(Math.round(x) + 0.5, 0); ctx.lineTo(Math.round(x) + 0.5, H); }
@@ -8925,7 +8971,7 @@
     ctx.stroke();
     if (c.mark) {
       const m = c.mark;
-      ctx.fillStyle = 'rgba(56, 189, 248, .25)'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+      ctx.fillStyle = 'rgba(243, 234, 215, .25)'; ctx.strokeStyle = '#f3ead7'; ctx.lineWidth = 2;
       ctx.fillRect(m.x * k, m.y * k, m.w * k, m.h * k); ctx.strokeRect(m.x * k, m.y * k, m.w * k, m.h * k);
     }
     const info = document.querySelector('[data-calib-info]');
@@ -8975,11 +9021,13 @@
         ${mine ? `<div class="combat-hud__mine">
           <span class="combat-stat" title="Movimento que sobra"><b>${cb.turn.moveLeft}q</b><small>mover</small></span>
           <span class="combat-stat ${actions > 0 ? '' : 'is-used'}"><b>${actions}</b><small>${actions === 1 ? 'ação' : 'ações'}</small></span>
-          <button type="button" class="cbtn cbtn--primary cbtn--sm" data-combat-focus>${COMBAT_ICONS.sword}<span>Minha vez</span></button>
+          <button type="button" class="cbtn cbtn--sm" data-combat-focus>${COMBAT_ICONS.fit}<span>Ver peça</span></button>
+          <button type="button" class="cbtn cbtn--primary cbtn--sm" data-combat-endturn>${COMBAT_ICONS.flag}<span>Passar a vez</span></button>
         </div>` : ''}
+        ${master && cb.status === 'preparando' ? `<button type="button" class="cbtn cbtn--primary cbtn--sm" data-combat-call ${cb.pieces.some(placed) ? '' : 'disabled'}>${COMBAT_ICONS.dice}<span>Chamar iniciativa</span></button>` : ''}
+        ${master && cb.status === 'ativo' && cb.turn.phase === 'iniciativa' ? `<button type="button" class="cbtn cbtn--primary cbtn--sm" data-combat-rounds>${COMBAT_ICONS.flag}<span>Começar a rodada 1</span></button>` : ''}
       </div>
       ${myUnrolled ? `<div class="combat-hud__row"><button type="button" class="cbtn cbtn--primary cbtn--wide" data-combat-roll-init>${COMBAT_ICONS.dice}Rolar iniciativa e DA</button></div>` : ''}
-      ${master && cb.turn.phase === 'iniciativa' ? `<div class="combat-hud__row"><button type="button" class="cbtn cbtn--primary cbtn--wide" data-combat-rounds>${COMBAT_ICONS.flag}Começar a rodada 1</button></div>` : ''}
       ${oaHTML}`;
   }
 
@@ -9184,9 +9232,10 @@
     if (master && tool === 'fog') return combatUi.fogMode === 'esconder' ? 'Névoa: arraste para esconder do jogador.' : 'Névoa: arraste para revelar ao jogador.';
     if (master && tool === 'marquee') return combatUi.region ? 'Arraste a seleção para mover mapa e peças juntos.' : 'Arraste para selecionar uma área e as peças dentro dela.';
     if (tool === 'ruler') return 'Régua: arraste para medir a distância em quadrados.';
-    if (combatUi.selected && combatUi.reach) return 'Arraste a peça até um quadrado verde, ou toque nele. O número é o custo.';
+    if (combatUi.selected && combatUi.reach) return 'Arraste a peça até um quadrado claro, ou toque nele. O número é o custo.';
+    if (master && combatUi.selected) return 'Arraste a peça para mover. Toque fora dela para soltar.';
     const t = currentTurnPiece(cb);
-    if (t && canControl(mesa, t)) return 'Sua vez: toque na sua peça.';
+    if (t && canControl(mesa, t)) return master ? `Vez de ${t.name}: toque na peça para agir.` : 'Sua vez: toque na sua peça.';
     if (master) return cb.status === 'preparando' ? 'Arraste peças da bandeja para o mapa. Toque numa peça para ver as opções.' : 'Toque numa peça para ver as opções ou arraste para mover.';
     if (cb.turn.phase === 'iniciativa') return 'Role iniciativa e DA para entrar na ordem.';
     return 'Aguarde a sua vez. Toque numa peça para ver o que se sabe dela.';
@@ -9231,14 +9280,16 @@
     const myTurn = turn && turn.id === p.id && canControl(mesa, p) && cb.status === 'ativo';
     const effects = (p.effects || []).map((e) => `${e.nome}${e.nivel ? ` ${e.nivel}` : ''}${e.turnos ? ` · ${e.turnos}t` : ''}`)
       .concat((p.mods || []).map((m) => `${m.valor > 0 ? '+' : ''}${m.valor} ${m.stat}${m.turnos ? ` · ${m.turnos}t` : ''}`));
-    const groups = myTurn ? [...new Set(combatActionOptions(mesa, p).map((o) => o.group))] : [];
+    const options = myTurn ? combatActionOptions(mesa, p) : [];
+    const groups = [...new Set(options.map((o) => o.group))];
+    const usable = new Set(options.filter((o) => optionAllowed(cb, o)).map((o) => o.group));
     const actions = Number(cb.turn.actions ?? (cb.turn.actionUsed ? 0 : 1));
     const attacks = Number(cb.turn.attacks || 0);
     const gIcon = { 'Armas e itens': COMBAT_ICONS.sword, Magias: CI('<path d="M12 3l2.4 6.5L21 12l-6.6 2.5L12 21l-2.4-6.5L3 12l6.6-2.5z"/>'), Habilidades: CI('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'), Itens: CI('<path d="M9 3h6M10 3v5l-5 9a3 3 0 002.6 4h8.8a3 3 0 002.6-4l-5-9V3"/>') };
     const gLabel = { 'Armas e itens': 'Atacar', Magias: 'Magia', Habilidades: 'Habilidade', Itens: 'Item' };
     const b = (data, label, ic, extra = '') => `<button type="button" class="ctool ctool--sm ${extra}" ${data} data-tip="${label}" aria-label="${label}">${CI(ic, 16)}</button>`;
     return `
-      <div class="combat-pop__card" style="--who:${escapeHtml(p.color || '#8b5cf6')}">
+      <div class="combat-pop__card" style="--who:${escapeHtml(p.color || '#c6b0ff')}">
         <div class="combat-pop__head">
           <span class="combat-pop__name">${escapeHtml(p.name)}</span>
           ${pct != null ? `<span class="combat-pop__hp" title="${hp.cur}/${hp.max}"><i style="width:${pct}%"></i></span><span class="combat-pop__num">${hp.cur}/${hp.max}</span>` : (stateWord ? `<span class="combat-pop__num">${stateWord}</span>` : '')}
@@ -9249,7 +9300,7 @@
           <div class="combat-pop__turn">
             <span class="combat-pop__budget">${cb.turn.moveLeft}q · ${actions} ${actions === 1 ? 'ação' : 'ações'}${attacks ? ` · ${attacks} atq. extra` : ''}</span>
             <div class="combat-pop__acts">
-              ${groups.map((gname) => `<button type="button" class="cbtn cbtn--sm ${gname === groups[0] ? 'cbtn--primary' : ''}" data-pop-act="${escapeHtml(gname)}" ${actions > 0 || attacks > 0 ? '' : 'disabled'}>${gIcon[gname] || ''}${gLabel[gname] || gname}</button>`).join('')}
+              ${groups.map((gname) => `<button type="button" class="cbtn cbtn--sm ${gname === groups[0] ? 'cbtn--primary' : ''}" data-pop-act="${escapeHtml(gname)}" ${usable.has(gname) ? '' : 'disabled'}>${gIcon[gname] || ''}${gLabel[gname] || gname}</button>`).join('')}
               <button type="button" class="cbtn cbtn--sm" data-combat-dash ${actions > 0 ? '' : 'disabled'}>${COMBAT_ICONS.run}Correr</button>
               <button type="button" class="cbtn cbtn--sm" data-combat-endturn>${COMBAT_ICONS.flag}Fim</button>
             </div>
@@ -9348,7 +9399,7 @@
     const close = `<button type="button" class="cbtn cbtn--icon cbtn--ghost" data-act-cancel aria-label="Cancelar">${COMBAT_ICONS.x}</button>`;
     if (act.step === 'pick') {
       const opts = combatActionOptions(mesa, actor)
-        .filter((o) => act.mode !== 'oportunidade' || (o.combat.uso === 'ataque' && o.combat.forma === 'alvo'))
+        .filter((o) => (act.mode === 'oportunidade' ? (o.combat.uso === 'ataque' && o.combat.forma === 'alvo') : optionAllowed(cb, o)))
         .filter((o) => !act.group || o.group === act.group);
       const groups = [...new Set(opts.map((o) => o.group))];
       return `
@@ -9360,9 +9411,10 @@
               ${opts.filter((o) => o.group === g).map((o) => {
                 const parts = combatSummaryParts(o.combat, { useForm: o.useForm }).slice(1, 5);
                 const cost = o.cost && o.cost.valor ? `${o.cost.valor} ${o.cost.unidade}` : '';
-                return `<button type="button" class="combat-option" data-act-pick="${escapeHtml(o.id)}">
+                const short = costShortage(actor, o);
+                return `<button type="button" class="combat-option ${short ? 'is-short' : ''}" data-act-pick="${escapeHtml(o.id)}" ${short ? 'disabled' : ''}>
                   <span class="combat-option__name">${escapeHtml(o.name)}${cost ? `<em>${escapeHtml(cost)}</em>` : ''}</span>
-                  <span class="combat-option__meta">${parts.map((x) => `<i>${escapeHtml(x)}</i>`).join('')}</span>
+                  <span class="combat-option__meta">${short ? `<i>${escapeHtml(short)}</i>` : parts.map((x) => `<i>${escapeHtml(x)}</i>`).join('')}</span>
                 </button>`;
               }).join('')}
             </div>`).join('') : `<p class="combat-sheet__empty">Nada para usar. ${actor.kind === 'char' ? 'Equipe uma arma ou aprenda uma magia na ficha.' : 'Cadastre habilidades com uso em combate na besta.'}</p>`}
@@ -9381,7 +9433,7 @@
         </div>
         <footer class="combat-sheet__foot">
           <button type="button" class="cbtn" data-act-back>Voltar</button>
-          <button type="button" class="cbtn cbtn--primary" data-act-confirm ${targets.length ? '' : 'disabled'}>${c.uso === 'ataque' ? `${COMBAT_ICONS.dice}Rolar ataque` : (c.dano.length ? `${COMBAT_ICONS.dice}Continuar` : `${COMBAT_ICONS.check}Aplicar`)}</button>
+          <button type="button" class="cbtn cbtn--primary" data-act-confirm ${targets.length && !costShortage(actor, opt) ? '' : 'disabled'}>${c.uso === 'ataque' ? `${COMBAT_ICONS.dice}Rolar ataque` : (c.dano.length ? `${COMBAT_ICONS.dice}Continuar` : `${COMBAT_ICONS.check}Aplicar`)}</button>
         </footer>`;
     }
     if (act.step === 'result') {
@@ -9426,6 +9478,20 @@
     return '';
   }
 
+  /* Falta mana (ou vida) para pagar? Devolve a explicação, ou ''. */
+  function costShortage(actor, opt) {
+    if (!opt || !opt.cost || !opt.cost.valor) return '';
+    const pool = opt.cost.unidade === 'MP' ? (actor.mp || { cur: 0 }) : hpTotals(actor);
+    if (pool && pool.cur >= opt.cost.valor) return '';
+    return `Custa ${opt.cost.valor} ${opt.cost.unidade} e ${actor.name} tem ${pool ? pool.cur : 0}.`;
+  }
+  /* O que dá para fazer com o que sobra do turno: ação, ataque extra ou só as livres. */
+  function optionAllowed(cb, opt) {
+    if (opt.combat.acao === 'livre') return true;
+    if (Number(cb.turn.actions ?? (cb.turn.actionUsed ? 0 : 1)) > 0) return true;
+    return Number(cb.turn.attacks || 0) > 0 && opt.combat.uso === 'ataque';
+  }
+
   /* Rola o ataque contra cada alvo (um teste e um Destino para todos). */
   function performAttackRoll(cb, act) {
     const actor = cb.pieces.find((p) => p.id === act.actor);
@@ -9456,6 +9522,17 @@
 
   /* Rola dano (ou cura) e grava tudo de uma vez. */
   async function applyCombatAction(mesa, cb, act, withDamage) {
+    if (act.busy) return;
+    act.busy = true;
+    try {
+      // Conta o dano sobre a vida de agora, não a de quando a mira começou.
+      await combatFlush(mesa.id);
+      await loadMesaCombat(mesa.id);
+      const now = combatOf(mesa.id);
+      if (now) await resolveCombatAction(mesa, now, act, withDamage);
+    } finally { act.busy = false; }
+  }
+  async function resolveCombatAction(mesa, cb, act, withDamage) {
     const actor = cb.pieces.find((p) => p.id === act.actor);
     const c = act.opt.combat;
     const updates = new Map();
@@ -9513,6 +9590,7 @@
       if (c.efeitos.length) texts.push(c.efeitos.map((e) => `${e.nome}${e.nivel ? ` ${e.nivel}` : ''}`).join(', '));
       const tot = Object.values(u.hp).reduce((s, x) => s + (Number(x.cur) || 0), 0);
       if (tot <= 0 && !u.down) { u.down = true; texts.push('caiu'); }
+      else if (tot > 0 && u.down && healed) { u.down = false; texts.push('está de pé de novo'); }
       if (!texts.length) texts.push(c.uso === 'ataque' ? 'Acertou' : 'Atingido');
       summary.push({ name: t.name, text: texts.join(' · '), cls: 'is-hit' });
       chatLines.push({ target: t.name, hit: true, da: res.da, part: res.part, dealt, healed, text: texts.join(' · ') });
@@ -9578,14 +9656,16 @@
     const cb = combatOf(mesaId);
     const stage = root.querySelector('[data-combat-stage]');
     const toggle = root.querySelector('[data-combat-view]');
-    const show = !!cb && combatUi.view === 'grid';
+    // No computador o mapa e o chat ficam lado a lado; no celular, um de cada vez.
+    const show = !!cb && (combatUi.view === 'grid' || !isCompactChat());
     root.classList.toggle('is-grid', show);
+    if (!show || !isCompactChat()) chatState.novas = 0;
     if (toggle) {
       toggle.hidden = !cb;
       toggle.innerHTML = cb ? `
         <div class="combat-seg" role="tablist" aria-label="Vista">
-          <button type="button" role="tab" aria-selected="${show}" data-combat-view-set="grid" class="${show ? 'is-on' : ''}">${COMBAT_ICONS.map}<span>Grid</span></button>
-          <button type="button" role="tab" aria-selected="${!show}" data-combat-view-set="chat" class="${show ? '' : 'is-on'}">${TOOL_ICON('<path d="M4 5h16v11H8l-4 4z"/>')}<span>Chat</span></button>
+          <button type="button" role="tab" aria-selected="${show}" data-combat-view-set="grid" class="${show ? 'is-on' : ''}">${COMBAT_ICONS.map}<span>Mapa</span></button>
+          <button type="button" role="tab" aria-selected="${!show}" data-combat-view-set="chat" class="${show ? '' : 'is-on'}">${TOOL_ICON('<path d="M4 5h16v11H8l-4 4z"/>')}<span>Chat</span><i class="combat-seg__novas" data-chat-novas ${chatState.novas ? '' : 'hidden'}>${chatState.novas || ''}</i></button>
         </div>` : '';
     }
     if (!stage) return;
@@ -9621,9 +9701,9 @@
       sheet.hidden = !html;
       if (sheet.dataset.sig !== html) { sheet.innerHTML = html; sheet.dataset.sig = html; }
     }
-    // No celular, quando a luta começa, o painel de ferramentas recolhe uma vez para o mapa respirar.
-    if (isCompactChat() && cb.status === 'ativo' && combatUi.collapsedFor !== cb.id) {
-      combatUi.collapsedFor = cb.id;
+    // No celular, ao abrir o mapa e ao começar a luta, os painéis recolhem uma vez: o mapa ocupa a tela.
+    if (isCompactChat() && combatUi.collapsedFor !== `${cb.id}${cb.status}`) {
+      combatUi.collapsedFor = `${cb.id}${cb.status}`;
       if (combatUi.trayOpen) { combatUi.trayOpen = false; const tray = stage.querySelector('[data-combat-tray]'); if (tray) { tray.innerHTML = combatTrayHTML(mesa); tray.classList.add('is-closed'); } }
       const side = root.querySelector('[data-chat-side]');
       if (side && !side.classList.contains('is-collapsed')) {
@@ -9659,7 +9739,7 @@
       const hp = (master || p.hpVisible || p.owner === auth.user?.id) ? hpTotals(p) : null;
       const pct = hp && hp.max ? Math.round((hp.cur / hp.max) * 100) : null;
       return `
-        <li class="${turnPiece && turnPiece.id === p.id ? 'is-turn' : ''} ${p.down ? 'is-down' : ''} ${combatUi.selected === p.id ? 'is-sel' : ''}" style="--who:${escapeHtml(p.color || '#8b5cf6')}">
+        <li class="${turnPiece && turnPiece.id === p.id ? 'is-turn' : ''} ${p.down ? 'is-down' : ''} ${combatUi.selected === p.id ? 'is-sel' : ''}" style="--who:${escapeHtml(p.color || '#c6b0ff')}">
           <button type="button" class="combat-order__row" data-combat-select="${escapeHtml(p.id)}">
             ${chatAvatarHTML({ name: p.name, image: p.image })}
             <span class="combat-order__name"><span class="chat-who">${escapeHtml(p.name)}</span>
@@ -9695,15 +9775,9 @@
     const lib = combatUi.library || [];
     return `
       <div class="combat-panel">
-        <div class="combat-panel__main">
-          ${prep ? `<button type="button" class="cbtn cbtn--primary" data-combat-call ${started && cb.pieces.some(placed) ? '' : 'disabled'}>${COMBAT_ICONS.dice}Chamar iniciativa</button>`
-            : (cb.turn.phase === 'iniciativa' ? `<button type="button" class="cbtn cbtn--primary" data-combat-rounds>${COMBAT_ICONS.flag}Começar a rodada 1</button>`
-              : `<button type="button" class="cbtn" data-combat-endturn>${COMBAT_ICONS.flag}Passar a vez</button>`)}
-          <button type="button" class="cbtn cbtn--danger" data-combat-close>${prep ? 'Descartar' : 'Encerrar'}</button>
-        </div>
-        ${prep && started && !cb.pieces.some(placed) ? '<p class="combat-note">Arraste ao menos uma peça da bandeja para o mapa para chamar a iniciativa.</p>' : ''}
+        ${combatOrderHTML(mesa, cb)}
         ${started ? `
-        <details class="combat-sec" open>
+        <details class="combat-sec" ${prep ? 'open' : ''}>
           <summary>Mapa</summary>
           <div class="combat-sec__body">
             <label class="combat-range"><span>Linhas do grid</span><input type="range" min="0" max="100" value="${grid}" data-map-grid aria-label="Opacidade das linhas do grid"><b>${grid}%</b></label>
@@ -9748,7 +9822,7 @@
               : '<small class="combat-note">Mapas salvos valem para todas as suas mesas.</small>'}
           </div>
         </details>` : '<p class="combat-note">Escolha no mapa como começar.</p>'}
-        ${combatOrderHTML(mesa, cb)}
+        <button type="button" class="cbtn cbtn--danger cbtn--wide" data-combat-close>${prep ? 'Descartar combate' : 'Encerrar combate'}</button>
       </div>`;
   }
 
@@ -9826,20 +9900,50 @@
 
   /* ── Eventos do grid, da bandeja e do painel ── */
 
-  /* Desfazer / refazer: fotos do mapa e das peças antes de cada mudança do Mestre. */
+  /* Desfazer / refazer: cada passo guarda o antes e o depois. Só volta o que aquele
+     passo mudou; o que os jogadores fizeram nesse meio tempo (dano, movimento) fica. */
+  const UNDO_MAP = ['w', 'h', 'cells', 'revealed', 'bg', 'started'];
+  const UNDO_PIECE = ['x', 'y', 'size', 'hidden', 'hpVisible', 'down'];
   function combatSnapshot(cb) {
-    return { map: { w: cb.map.w, h: cb.map.h, cells: cb.map.cells, revealed: cb.map.revealed }, pieces: JSON.parse(JSON.stringify(cb.pieces)) };
+    return { map: { ...cb.map }, pieces: JSON.parse(JSON.stringify(cb.pieces)) };
   }
-  function pushUndo(cb) {
-    combatUi.undo.push(combatSnapshot(cb));
+  function pushUndo(cb, scope = '') {
+    combatUi.undo.push({ scope, before: combatSnapshot(cb), after: null });
     if (combatUi.undo.length > 40) combatUi.undo.shift();
     combatUi.redo = [];
   }
-  function restoreSnapshot(mesaId, snap) {
+  function restoreStep(mesaId, step, back) {
     const cb = combatOf(mesaId);
-    if (!cb || !snap) return;
-    combatUi.fitted = '';
-    combatUpdate(mesaId, { map: { ...cb.map, ...snap.map }, pieces: snap.pieces });
+    if (!cb || !step) return;
+    if (!step.after) step.after = combatSnapshot(cb);
+    const from = back ? step.after : step.before;
+    const to = back ? step.before : step.after;
+    const differs = (a, b) => JSON.stringify(a ?? null) !== JSON.stringify(b ?? null);
+    if (from.map.w !== to.map.w || from.map.h !== to.map.h) combatUi.fitted = '';
+    combatUpdate(mesaId, (now) => {
+      const out = {};
+      if (step.scope !== 'pecas') {
+        out.map = { ...now.map };
+        UNDO_MAP.forEach((k) => { if (differs(from.map[k], to.map[k])) out.map[k] = to.map[k]; });
+      }
+      if (step.scope !== 'mapa') {
+        const was = new Map(from.pieces.map((p) => [p.id, p]));
+        const will = new Map(to.pieces.map((p) => [p.id, p]));
+        const gone = from.pieces.filter((p) => !will.has(p.id)).map((p) => p.id);
+        const back2 = to.pieces.filter((p) => !was.has(p.id) && !now.pieces.some((x) => x.id === p.id));
+        const pieces = now.pieces.filter((p) => !gone.includes(p.id)).map((p) => {
+          const a = was.get(p.id), b = will.get(p.id);
+          if (!a || !b) return p;
+          const next = { ...p };
+          UNDO_PIECE.forEach((k) => { if (differs(a[k], b[k])) next[k] = b[k]; });
+          return next;
+        }).concat(back2.map((p) => ({ ...p })));
+        out.pieces = pieces;
+        out.turn = turnWithout(now.turn, gone, now.pieces);
+        if (inRounds(now)) out.turn = turnWith(out.turn, pieces.filter((p) => placed(p) && p.initRoll), pieces);
+      }
+      return out;
+    });
   }
 
   /* Variação de criaturas repetidas (Sistemas › Combate em Grid):
@@ -9953,23 +10057,34 @@
         if (!pieceFits({ ...others, pieces: others.pieces.concat(placedSoFar) }, np, np.x, np.y)) { toast(`${p.name} não cabe aí.`); return false; }
         placedSoFar.push(np);
       }
-      pushUndo(cb);
-      combatSetPieces(mesaId, (list) => list.forEach((p) => { if (ids.includes(p.id) && placed(p)) { p.x += dx; p.y += dy; } }));
+      pushUndo(cb, 'pecas');
+      const spots = new Map(placedSoFar.map((p) => [p.id, p]));
+      combatSetPieces(mesaId, (list) => list.forEach((p) => { const to = spots.get(p.id); if (to) { p.x = to.x; p.y = to.y; } }));
       return true;
     };
-    const placeFromTray = (key, cell) => {
+    const placeFromTray = async (key, cell) => {
+      const [kind, ref] = key.split(':');
+      // A vida e os atributos da criatura vêm do Bestiário completo.
+      if (kind === 'b') await loadTabFields('Bestiario');
       const cb = combatOf(mesaId);
       if (!cb || !cell) return;
-      const [kind, ref] = key.split(':');
       const qty = kind === 'c' ? 1 : Math.max(1, combatUi.trayQty || 1);
-      // Ficha de jogador já no mapa: só muda de lugar.
-      if (kind === 'c') {
-        const existing = cb.pieces.find((p) => p.kind === 'char' && p.ref === ref);
+      // Quem entra com a luta em andamento rola na hora e já ganha lugar na ordem.
+      const joinIn = (now, pieces, ids) => (inRounds(now) ? { pieces, turn: turnWith(now.turn, pieces.filter((p) => ids.includes(p.id)), pieces) } : { pieces });
+      const fighting = cb.status === 'ativo';
+      const rollIn = (p) => (fighting && !(p.owner && cb.turn.phase === 'iniciativa') ? { ...p, initRoll: p.initRoll || randomInt(100), da: p.da || rollDaFor(p) } : p);
+      // Ficha já no combate (ou peça guardada fora do mapa): só muda de lugar.
+      {
+        const existing = kind === 'c'
+          ? cb.pieces.find((p) => p.kind === 'char' && p.ref === ref)
+          : (qty === 1 ? cb.pieces.find((p) => !placed(p) && pieceTrayKey(p) === key) : null);
         if (existing) {
           const spot = nearestFit(cb, { ...existing }, cell.x, cell.y, []);
           if (!spot) { toast('Não há espaço livre perto daí.'); return; }
-          pushUndo(cb);
-          combatSetPieces(mesaId, (list) => { const t = list.find((p) => p.id === existing.id); t.x = spot.x; t.y = spot.y; });
+          pushUndo(cb, 'pecas');
+          combatUi.placing = ''; combatUi.placingKey = '';
+          const back = rollIn({ ...existing, ...spot });
+          combatUpdate(mesaId, (now) => joinIn(now, now.pieces.map((p) => (p.id === existing.id ? { ...p, x: spot.x, y: spot.y, ...(back.initRoll ? { initRoll: p.initRoll || back.initRoll, da: p.da || back.da } : {}) } : p)), [existing.id]));
           return;
         }
       }
@@ -9985,14 +10100,16 @@
         const spot = nearestFit(cb, p, cell.x, cell.y, made);
         if (!spot) { toast(made.length ? `Só coube${made.length > 1 ? 'ram' : ''} ${made.length}.` : 'Não há espaço livre perto daí. Pinte chão primeiro.'); break; }
         p.x = spot.x; p.y = spot.y;
-        made.push(p);
+        made.push(rollIn(p));
       }
       if (!made.length) return;
-      pushUndo(cb);
+      pushUndo(cb, 'pecas');
       combatUi.placing = ''; combatUi.placingKey = '';
       combatUi.selected = made.length === 1 ? made[0].id : '';
       combatUi.picked = made.length > 1 ? made.map((p) => p.id) : [];
-      combatSetPieces(mesaId, (list) => list.push(...made));
+      const ids = made.map((p) => p.id);
+      combatUpdate(mesaId, (now) => joinIn(now, now.pieces.filter((p) => !ids.includes(p.id)).concat(made.map((p) => ({ ...p }))), ids));
+      if (inRounds(cb)) toast(`${made.length > 1 ? `${made.length} peças entraram` : `${made[0].name} entrou`} na ordem.`);
     };
 
     /* Ponteiro: um gesto por vez. Toque curto = tap; arrastar = ferramenta ativa. */
@@ -10024,7 +10141,7 @@
       if (combatUi.act && combatUi.act.step === 'target') { combatUi.gesture = g; return; }
       if (combatUi.placing) { combatUi.gesture = g; return; }
       if (tool === 'pencil' || tool === 'erase' || tool === 'fog') {
-        pushUndo(cb);
+        pushUndo(cb, 'mapa');
         g.paint = true;
         if (paintAt(cb, cell.x, cell.y, tool)) drawCombat(mesaId);
         safeCapture(canvas, e.pointerId);
@@ -10147,7 +10264,7 @@
           renderCombatAll(mesaId);
           return;
         }
-        pushUndo(cb);
+        pushUndo(cb, 'mapa');
         if (g.tool === 'rect' && combatUi.rectMode === 'sala') {
           const x0 = Math.min(g.start.x, cell.x), x1 = Math.max(g.start.x, cell.x), y0 = Math.min(g.start.y, cell.y), y1 = Math.max(g.start.y, cell.y);
           rectCells(g.start, cell).forEach(([x, y]) => setCell(cb.map, 'cells', cellIdx(cb.map, x, y), (x === x0 || x === x1 || y === y0 || y === y1) ? '1' : '0'));
@@ -10172,10 +10289,12 @@
           map.cells = map.cells.slice(0, i) + c + map.cells.slice(i + 1);
           map.revealed = map.revealed.slice(0, i) + rv + map.revealed.slice(i + 1);
         });
-        const pieces = cb.pieces.map((p) => (r.pieces.includes(p.id) ? { ...p, x: p.x + g.dx, y: p.y + g.dy } : p))
-          .map((p) => (placed(p) && (p.x < 0 || p.y < 0 || p.x >= map.w || p.y >= map.h) ? { ...p, x: null, y: null } : p));
+        const spots = new Map(cb.pieces.filter((p) => r.pieces.includes(p.id) && placed(p)).map((p) => {
+          const x = p.x + g.dx, y = p.y + g.dy;
+          return [p.id, x < 0 || y < 0 || x >= map.w || y >= map.h ? { x: null, y: null } : { x, y }];
+        }));
         combatUi.region = { ...r, x0: r.x0 + g.dx, x1: r.x1 + g.dx, y0: r.y0 + g.dy, y1: r.y1 + g.dy };
-        combatUpdate(mesaId, { map, pieces });
+        combatUpdate(mesaId, (now) => ({ map, pieces: now.pieces.map((p) => (spots.has(p.id) ? { ...p, ...spots.get(p.id) } : p)) }));
         return;
       }
       if (g.dragPieces && g.moved) {
@@ -10187,7 +10306,7 @@
           const target = { x: p.x + dx, y: p.y + dy };
           if (combatUi.reach.has(`${target.x},${target.y}`)) { await moveTurnPiece(p, target); return; }
           if (!master) { toast('Fora do movimento que sobra.'); drawCombat(mesaId); return; }
-          if (!confirm('Esse quadrado está além do movimento do turno. Mover mesmo assim, sem gastar movimento?')) { drawCombat(mesaId); return; }
+          if (!(await askConfirm('Esse quadrado está além do movimento do turno. Mover mesmo assim, sem gastar movimento?', { confirmLabel: 'Mover' }))) { drawCombat(mesaId); return; }
         }
         if (master) { if (!masterMove(g.dragPieces, dx, dy)) drawCombat(mesaId); return; }
         drawCombat(mesaId);
@@ -10215,7 +10334,7 @@
         const map = cb.map;
         const from = map.cells[cellIdx(map, cell.x, cell.y)];
         if (from === combatUi.terrain) return;
-        pushUndo(cb);
+        pushUndo(cb, 'mapa');
         const stack = [[cell.x, cell.y]];
         const seen = new Set();
         let cells = map.cells.split('');
@@ -10246,7 +10365,6 @@
       if (piece) { selectPiece(combatUi.selected === piece.id && !(combatUi.picked || []).length ? null : piece); return; }
       const sel = cb.pieces.find((p) => p.id === combatUi.selected);
       if (sel && combatUi.reach && combatUi.reach.has(`${cell.x},${cell.y}`)) { moveTurnPiece(sel, cell); return; }
-      if (sel && master && placed(sel)) { masterMove([sel.id], cell.x - sel.x, cell.y - sel.y); return; }
       if (combatUi.selected || (combatUi.picked || []).length) { combatUi.selected = ''; combatUi.picked = []; combatUi.reach = null; renderCombatAll(mesaId); }
     };
 
@@ -10461,7 +10579,7 @@
           if (t.matches('[data-cp-mp]') && p.mp) p.mp = { ...p.mp, cur: Math.min(p.mp.max, v) };
           else if (p.hp && p.hp[t.dataset.cpHp]) p.hp = { ...p.hp, [t.dataset.cpHp]: { ...p.hp[t.dataset.cpHp], cur: Math.min(p.hp[t.dataset.cpHp].max, v) } };
           const tot = hpTotals(p);
-          if (tot && tot.cur <= 0) p.down = true;
+          if (tot) p.down = tot.cur <= 0;
         });
         return;
       }
@@ -10489,7 +10607,7 @@
       const hit = (sel) => t.closest(sel);
       const cb = combatOf(mesaId);
       let el;
-      if ((el = hit('[data-combat-view-set]'))) { combatUi.view = el.dataset.combatViewSet; renderCombatStage(mesaId); fitChatHeight(); return; }
+      if ((el = hit('[data-combat-view-set]'))) { combatUi.view = el.dataset.combatViewSet; renderCombatStage(mesaId); fitChatHeight(); const lg = chatLogEl(mesaId); if (lg && combatUi.view === 'chat') lg.scrollTop = lg.scrollHeight; return; }
       if ((el = hit('[data-combat-zoom]'))) { combatUi.zoom = Math.max(8, Math.min(80, combatUi.zoom + Number(el.dataset.combatZoom) * 6)); drawCombat(mesaId); return; }
       if (hit('[data-combat-fit]')) { fitCombatZoom(mesaId, true); drawCombat(mesaId); return; }
       if (hit('[data-combat-new]')) { await createCombat(mesa); return; }
@@ -10503,8 +10621,8 @@
       if ((el = hit('[data-combat-terrain]'))) { combatUi.terrain = el.dataset.combatTerrain; renderCombatStage(mesaId); return; }
       if ((el = hit('[data-combat-rectmode]'))) { combatUi.rectMode = el.dataset.combatRectmode; renderCombatStage(mesaId); return; }
       if ((el = hit('[data-combat-fogmode]'))) { combatUi.fogMode = el.dataset.combatFogmode; renderCombatStage(mesaId); return; }
-      if (hit('[data-combat-undo]')) { const snap = combatUi.undo.pop(); if (snap) { combatUi.redo.push(combatSnapshot(cb)); restoreSnapshot(mesaId, snap); } return; }
-      if (hit('[data-combat-redo]')) { const snap = combatUi.redo.pop(); if (snap) { combatUi.undo.push(combatSnapshot(cb)); restoreSnapshot(mesaId, snap); } return; }
+      if (hit('[data-combat-undo]')) { const step = combatUi.undo.pop(); if (step) { combatUi.redo.push(step); restoreStep(mesaId, step, true); } return; }
+      if (hit('[data-combat-redo]')) { const step = combatUi.redo.pop(); if (step) { combatUi.undo.push(step); restoreStep(mesaId, step, false); } return; }
       if (hit('[data-combat-focus]')) {
         const p = currentTurnPiece(cb);
         if (p) { combatUi.tool = 'select'; selectPiece(p); scrollPieceIntoView(p); }
@@ -10520,21 +10638,18 @@
         const opt = combatActionOptions(mesa, actor).find((o) => o.id === el.dataset.actPick);
         if (!opt) return;
         act.opt = opt;
-        if (opt.combat.acao === 'livre' && act.mode !== 'oportunidade') act.mode = 'livre';
+        if (costShortage(actor, opt)) { toast(costShortage(actor, opt)); return; }
+        if (act.mode !== 'oportunidade') act.mode = opt.combat.acao === 'livre' ? 'livre' : ((cb.turn.actions ?? 1) > 0 ? 'acao' : 'extra');
         act.step = 'target';
         act.targets = []; act.preview = []; act.warn = '';
         act.halved = !!(opt.weapon && opt.combat.alcance > 1 && engagedInMelee(cb, actor));
         if (opt.combat.alvos === 'proprio' && opt.combat.forma === 'alvo') act.targets = [actor.id];
         if (opt.combat.forma === 'cena') aimAt({ x: actor.x, y: actor.y });
         if (act.fixedTarget) { const target = cb.pieces.find((p) => p.id === act.fixedTarget); if (target) aimAt({ x: target.x, y: target.y }); }
-        if (opt.cost && opt.cost.valor) {
-          const pool = opt.cost.unidade === 'MP' ? actor.mp : hpTotals(actor);
-          if (pool && pool.cur < opt.cost.valor) act.warn = `Custa ${opt.cost.valor} ${opt.cost.unidade} e ${actor.name} tem ${pool.cur}.`;
-        }
         renderCombatAll(mesaId); return;
       }
       if (act && hit('[data-act-confirm]')) {
-        if (!act.targets.length) return;
+        if (!act.targets.length || costShortage(cb.pieces.find((p) => p.id === act.actor), act.opt)) return;
         if (act.opt.combat.uso === 'ataque') performAttackRoll(cb, act);
         else {
           act.roll = null;
@@ -10609,7 +10724,7 @@
       if ((el = hit('[data-calib-step]'))) { const c = combatUi.calib; c.cell = Math.max(8, c.cell + Number(el.dataset.calibStep)); renderCombatStageCalib(); return; }
       if (hit('[data-map-recalib]') && cb.map.bg) { openCalib(cb.map.bg, cb.map.bg); return; }
       if (hit('[data-map-new]')) {
-        if (!confirm('Trocar o mapa apaga o desenho atual e tira as peças do lugar. Continuar?')) return;
+        if (!(await askConfirm('Trocar o mapa apaga o desenho atual e tira as peças do lugar.', { title: 'Trocar o mapa?', confirmLabel: 'Trocar', danger: true }))) return;
         pushUndo(cb);
         combatUpdate(mesaId, { map: { ...cb.map, cells: ' '.repeat(cb.map.w * cb.map.h), revealed: '0'.repeat(cb.map.w * cb.map.h), bg: null, started: false }, pieces: cb.pieces.map((p) => ({ ...p, x: null, y: null })) });
         return;
@@ -10629,7 +10744,7 @@
       if ((el = hit('[data-lib-use]'))) {
         const m = (combatUi.library || []).find((x) => x.id === el.dataset.libUse);
         if (!m) return;
-        if (mapStarted(cb) && /[012]/.test(cb.map.cells) && !confirm(`Usar "${m.name}" troca o mapa atual. Continuar?`)) return;
+        if (mapStarted(cb) && /[012]/.test(cb.map.cells) && !(await askConfirm(`Usar "${m.name}" troca o mapa atual.`, { confirmLabel: 'Usar este mapa' }))) return;
         pushUndo(cb);
         combatUi.fitted = '';
         const n = m.map.w * m.map.h;
@@ -10638,7 +10753,7 @@
       }
       if ((el = hit('[data-lib-del]'))) {
         const m = (combatUi.library || []).find((x) => x.id === el.dataset.libDel);
-        if (!m || !confirm(`Excluir "${m.name}" da biblioteca?`)) return;
+        if (!m || !(await askConfirm(`Excluir "${m.name}" da biblioteca?`, { confirmLabel: 'Excluir', danger: true }))) return;
         const { error } = await sb.from('combate_mapas').delete().eq('id', m.id);
         if (error) { toast(error.message); return; }
         combatUi.library = combatUi.library.filter((x) => x.id !== m.id);
@@ -10649,8 +10764,8 @@
       if ((el = hit('[data-region]')) && combatUi.region) {
         const r = combatUi.region;
         const op = el.dataset.region;
-        pushUndo(cb);
         if (['chao', 'parede', 'apagar', 'revelar'].includes(op)) {
+          pushUndo(cb, 'mapa');
           const map = { ...cb.map };
           for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
             const i = cellIdx(map, x, y);
@@ -10660,36 +10775,35 @@
           combatUpdate(mesaId, { map });
           return;
         }
-        groupOp(op, r.pieces);
-        if (op === 'tirar' || op === 'remover') combatUi.region = { ...r, pieces: [] };
+        if ((await groupOp(op, r.pieces)) && (op === 'tirar' || op === 'remover')) { combatUi.region = { ...r, pieces: [] }; renderCombatAll(mesaId); }
         return;
       }
-      if ((el = hit('[data-group]'))) { pushUndo(cb); groupOp(el.dataset.group, combatUi.picked || []); return; }
+      if ((el = hit('[data-group]'))) { groupOp(el.dataset.group, combatUi.picked || []); return; }
       // Balão da peça.
       if ((el = hit('[data-pc]'))) {
         const id = combatUi.selected;
         const op = el.dataset.pc;
         if (op === 'edit') { combatUi.popEdit = !combatUi.popEdit; drawCombat(mesaId); return; }
-        if (op === 'remove' && !confirm('Remover esta peça do combate?')) return;
-        pushUndo(cb);
-        if (op === 'remove') {
-          const turn = cb.turn || {};
-          const order = (turn.order || []).filter((x) => x !== id);
-          combatUi.selected = '';
-          combatUpdate(mesaId, { pieces: cb.pieces.filter((p) => p.id !== id), turn: { ...turn, order, index: Math.min(turn.index || 0, Math.max(0, order.length - 1)) } });
+        const piece = cb.pieces.find((x) => x.id === id);
+        if (!piece) return;
+        if (op === 'remove' && !(await askConfirm(`Remover ${piece.name} do combate?`, { confirmLabel: 'Remover', danger: true }))) return;
+        pushUndo(combatOf(mesaId) || cb, 'pecas');
+        if (op === 'remove' || op === 'unplace') {
+          combatUi.selected = ''; combatUi.reach = null;
+          combatTakeOut(mesaId, [id], op === 'remove');
+          return;
+        }
+        if (op === 'size') {
+          const next = COMBAT_SIZES[(COMBAT_SIZES.indexOf(pieceSize(piece)) + 1) % COMBAT_SIZES.length];
+          const fits = pieceFits(cb, { ...piece, size: next }, piece.x, piece.y);
+          if (!fits) toast(`Não cabe ${next}×${next} aqui.`);
+          combatSetPieces(mesaId, (list) => { const p = list.find((x) => x.id === id); if (p) p.size = fits ? next : 1; });
           return;
         }
         combatSetPieces(mesaId, (list) => {
           const p = list.find((x) => x.id === id);
           if (!p) return;
           if (op === 'hidden' || op === 'hpVisible' || op === 'down') p[op] = !p[op];
-          if (op === 'unplace') { p.x = null; p.y = null; }
-          if (op === 'size') {
-            const next = COMBAT_SIZES[(COMBAT_SIZES.indexOf(pieceSize(p)) + 1) % COMBAT_SIZES.length];
-            const trial = { ...p, size: next };
-            p.size = pieceFits({ ...cb, pieces: list }, trial, p.x, p.y) ? next : 1;
-            if (p.size === 1 && next !== 1) toast(`Não cabe ${next}×${next} aqui.`);
-          }
         });
         return;
       }
@@ -10704,17 +10818,20 @@
       if (hit('[data-combat-rounds]')) { startRounds(mesa); return; }
       if (hit('[data-combat-close]')) {
         const prep = cb.status === 'preparando';
-        if (!confirm(prep ? 'Descartar este combate? O mapa e as peças serão apagados.' : 'Encerrar o combate? O grid some para todos.')) return;
+        const sure = prep
+          ? await askConfirm('O mapa e as peças serão apagados.', { title: 'Descartar este combate?', confirmLabel: 'Descartar', danger: true })
+          : await askConfirm('O mapa some para todos.', { title: 'Encerrar o combate?', confirmLabel: 'Encerrar', danger: true });
+        if (!sure) return;
         Object.assign(combatUi, { selected: '', picked: [], reach: null, act: null, region: null, calib: null, placing: '', undo: [], redo: [] });
         if (prep) {
           const { error } = await sb.from('mesa_combates').delete().eq('id', cb.id);
           if (error) { toast(error.message); return; }
         } else {
-          if (confirm('Levar o HP e o MP de agora para as fichas e NPCs da mesa?')) await syncCombatToSheets(mesa, cb);
+          if (await askConfirm('As fichas e os NPCs ficam com a vida e a mana que têm agora no mapa.', { title: 'Levar o resultado para as fichas?', confirmLabel: 'Levar', cancelLabel: 'Não levar' })) await syncCombatToSheets(mesa, combatOf(mesaId) || cb);
           await combatUpdate(mesaId, { status: 'encerrado' });
           combatChat(mesa, null, { event: 'fim' }, 'O combate terminou.');
         }
-        MESA_COMBATS[mesaId] = null;
+        combatForget(mesaId);
         renderCombatAll(mesaId);
         return;
       }
@@ -10742,24 +10859,23 @@
       }
     });
 
-    const groupOp = (op, ids) => {
-      if (!ids.length) return;
-      if (op === 'remover') {
-        if (!confirm(`Remover ${ids.length} peça(s) do combate?`)) return;
-        const cb = combatOf(mesaId);
-        const turn = cb.turn || {};
-        const order = (turn.order || []).filter((x) => !ids.includes(x));
+    const groupOp = async (op, ids) => {
+      if (!ids.length) return false;
+      if (op === 'remover' && !(await askConfirm(`Remover ${ids.length === 1 ? 'esta peça' : `${ids.length} peças`} do combate?`, { confirmLabel: 'Remover', danger: true }))) return false;
+      const cb = combatOf(mesaId);
+      if (!cb) return false;
+      pushUndo(cb, 'pecas');
+      if (op === 'remover' || op === 'tirar') {
         combatUi.picked = []; combatUi.selected = '';
-        combatUpdate(mesaId, { pieces: cb.pieces.filter((p) => !ids.includes(p.id)), turn: { ...turn, order, index: Math.min(turn.index || 0, Math.max(0, order.length - 1)) } });
-        return;
+        combatTakeOut(mesaId, ids, op === 'remover');
+        return true;
       }
       combatSetPieces(mesaId, (list) => list.forEach((p) => {
         if (!ids.includes(p.id)) return;
         if (op === 'ocultar') p.hidden = true;
         if (op === 'mostrar') p.hidden = false;
-        if (op === 'tirar') { p.x = null; p.y = null; }
       }));
-      if (op === 'tirar') combatUi.picked = [];
+      return true;
     };
     const scrollPieceIntoView = (p) => {
       const scroll = root.querySelector('[data-combat-scroll]');
@@ -10774,7 +10890,7 @@
         const id = chatState.mesaId;
         const m = id && mesaById(id);
         const cb = id && combatOf(id);
-        if (!cb || combatUi.view !== 'grid' || !document.querySelector('[data-combat-canvas]')) return;
+        if (!cb || !document.querySelector('[data-combat-canvas]')) return;
         if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
         const isMaster = isCombatMaster(m);
         const key = e.key.toLowerCase();
@@ -10811,14 +10927,18 @@
     }
     if (!combatUi.resizeBound) {
       combatUi.resizeBound = true;
-      window.addEventListener('resize', () => { const id = chatState.mesaId; if (id && combatOf(id)) { combatUi.fitted = ''; drawCombat(id); } });
+      window.addEventListener('resize', () => { const id = chatState.mesaId; if (id && combatOf(id)) { combatUi.fitted = ''; renderCombatStage(id); } });
     }
   }
 
   /* Fim do combate: HP e MP voltam para as fichas e NPCs da mesa. */
   async function syncCombatToSheets(mesa, cb) {
     let failed = 0;
+    const seen = new Set();
     for (const p of cb.pieces) {
+      // Cópias do mesmo NPC ("Guarda 2") não mexem no cadastro dele.
+      if (seen.has(p.ref)) continue;
+      seen.add(p.ref);
       try {
         if (p.kind === 'char') {
           const c = CHARACTERS.find((x) => x.id === p.ref);
@@ -10843,20 +10963,30 @@
 
   /* Tempo real: chamado pelo canal da mesa. */
   function onCombatChange(mesaId, payload) {
+    const s = combatSync(mesaId);
+    const turnBefore = currentTurnPiece(combatOf(mesaId))?.id;
     if (payload.eventType === 'DELETE') {
-      const cur = MESA_COMBATS[mesaId];
-      if (cur && payload.old && payload.old.id === cur.id) MESA_COMBATS[mesaId] = null;
+      if (!s.server || !payload.old || payload.old.id !== s.server.id) return;
+      combatForget(mesaId);
     } else if (payload.new) {
       const row = normalizeCombatRow(payload.new);
-      MESA_COMBATS[mesaId] = row.status === 'encerrado' ? null : row;
+      // Gravação desta tela a caminho: guarda o aviso e resolve quando ela voltar.
+      if (s.writing) { if (!s.stash || combatStamp(row) >= combatStamp(s.stash)) s.stash = row; return; }
+      if (!combatAdopt(mesaId, row)) return;
     }
-    const cb = combatOf(mesaId);
-    if (cb && combatUi.selected) {
-      const p = cb.pieces.find((x) => x.id === combatUi.selected);
-      const turn = currentTurnPiece(cb);
-      combatUi.reach = (p && turn && turn.id === p.id && placed(p)) ? reachableCells(cb, p, cb.turn.moveLeft || 0) : null;
+    const turn = currentTurnPiece(combatOf(mesaId));
+    if (turn && turn.id !== turnBefore && turn.owner && turn.owner === auth.user?.id) {
+      toast(`É a vez de ${turn.name}.`);
+      if (navigator.vibrate) navigator.vibrate(60);
     }
+    refreshReach(mesaId);
     renderCombatAll(mesaId);
+  }
+  function refreshReach(mesaId) {
+    const cb = combatOf(mesaId);
+    const turn = currentTurnPiece(cb);
+    combatUi.reach = cb && turn && !combatUi.act && combatUi.selected === turn.id && placed(turn) && canControl(mesaById(mesaId), turn)
+      ? reachableCells(cb, turn, cb.turn.moveLeft || 0) : null;
   }
 
   function mesaChatPanel(mesa) {
@@ -10869,9 +10999,13 @@
     return `
       <section class="chat ${observer ? 'chat--observer' : ''}" data-chat="${escapeHtml(mesa.id)}">
         <div class="chat__main">
-          <div class="chat__presence" data-chat-presence><strong class="chat-presence__mesa">${escapeHtml(mesa.name)}</strong></div>
-          <div class="combat-viewtoggle" data-combat-view hidden></div>
+          <header class="mesa-topo">
+            <a class="mesa-topo__volta" href="#/" aria-label="Voltar para as suas mesas"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
+            <div class="chat__presence" data-chat-presence><strong class="chat-presence__mesa">${escapeHtml(mesa.name)}</strong></div>
+            <div class="combat-viewtoggle" data-combat-view hidden></div>
+          </header>
           <div class="combat-stage" data-combat-stage hidden></div>
+          <div class="chat__coluna">
           <ol class="chat__log" data-mesa-chat-log="${escapeHtml(mesa.id)}" aria-live="polite">${chatLogHTML(mesa.id)}</ol>
           <p class="chat__typing" data-chat-typing aria-live="polite"></p>
           ${observer ? '<p class="chat__observer">Observando como Platina. <a class="chat-link" href="#/Mesas">Voltar às mesas</a></p>' : `
@@ -10902,6 +11036,7 @@
               <button type="submit" class="chat-icon-button chat-icon-button--send" aria-label="Enviar">${TOOL_ICON('<path d="M4 12l16-8-6 16-2-7z"/>')}</button>
             </div>
           </form>`}
+          </div>
         </div>
         ${observer ? '' : `
         <aside class="chat-side ${tool.open ? '' : 'is-collapsed'}" data-chat-side>
@@ -11097,6 +11232,11 @@
     const total = Object.values(MESA_UNREAD).reduce((a, b) => a + b, 0);
     const base = document.title.replace(/^\(\d+\)\s*/, '');
     document.title = total ? `(${total}) ${base}` : base;
+    document.querySelectorAll('[data-novas]').forEach((el) => {
+      const n = MESA_UNREAD[el.dataset.novas] || 0;
+      el.hidden = !n;
+      el.textContent = n === 1 ? '1 mensagem nova' : `${n} mensagens novas`;
+    });
   }
 
   function clearMesaUnread(mesaId) {
@@ -11376,6 +11516,12 @@
     log.insertAdjacentHTML('beforeend', mesaMessageHTML(mesaId, row, list[list.length - 2]));
     if (row.kind === 'rolagem' && !(row.data && row.data.levelUp)) animateRollNode(log.lastElementChild);
     if (nearBottom || row.user_id === auth.user?.id) log.scrollTop = log.scrollHeight;
+    // Celular com o mapa aberto: avisa que o chat andou.
+    if (row.user_id !== auth.user?.id && isCompactChat() && log.closest('.chat.is-grid')) {
+      chatState.novas = (chatState.novas || 0) + 1;
+      const badge = document.querySelector('[data-chat-novas]');
+      if (badge) { badge.hidden = false; badge.textContent = chatState.novas > 99 ? '99+' : chatState.novas; }
+    }
   }
 
   function rerenderChatMessage(mesaId, id) {
@@ -11509,19 +11655,20 @@
     let fichaTimer = null;
     let notesTimer = null;
 
+    const master = mesa.role === 'mestre';
     const currentTool = () => activeChatTool(mesa);
     const ensureToolData = (tool) => {
       if (tool.id === 'notas' && !MESA_NOTES[`${mesaId}|all`]) {
         loadMesaNotesAll(mesaId).then(() => chatState.renderTool('notas'));
       }
-      if (tool.id === 'mestre') {
+      if (tool.id === 'notas' && master) {
         const key = notesKey(mesaId, auth.user?.id, 'mestre');
-        if (!Object.prototype.hasOwnProperty.call(MESA_NOTES, key)) loadPrivateNote(mesaId, 'mestre').then(() => chatState.renderTool('mestre'));
+        if (!Object.prototype.hasOwnProperty.call(MESA_NOTES, key)) loadPrivateNote(mesaId, 'mestre').then(() => chatState.renderTool('notas'));
       }
-      if (tool.id === 'npcs' && chatState.npcSel) {
-        const id = chatState.npcSel.split(':')[1];
+      if (tool.id === 'ficha' && master && chatState.fichaSel && chatState.fichaSub === 'sobre') {
+        const id = chatState.fichaSel.split(':')[1];
         const key = notesKey(mesaId, auth.user?.id, 'npc', id);
-        if (!Object.prototype.hasOwnProperty.call(MESA_NOTES, key)) loadPrivateNote(mesaId, 'npc', id).then(() => chatState.renderTool('npcs'));
+        if (!Object.prototype.hasOwnProperty.call(MESA_NOTES, key)) loadPrivateNote(mesaId, 'npc', id).then(() => chatState.renderTool('ficha'));
       }
     };
     const renderTool = ({ animate = false } = {}) => {
@@ -11544,7 +11691,8 @@
       storageSet(toolStoreKey, { id, open: true });
       renderTool({ animate: true });
     };
-    chatState.renderTool = (only) => {
+    chatState.renderTool = (which) => {
+      const only = TOOL_ALIAS[which] || which;
       if (document.querySelector('[data-chat]') !== root) return;
       const tool = currentTool();
       if (!tool.open) return;
@@ -11850,9 +11998,7 @@
       }
 
       /* NPCs (Mestre) */
-      const npcOpen = target.closest('[data-npc-open]');
-      if (npcOpen) { chatState.npcSel = npcOpen.dataset.npcOpen; renderTool(); return; }
-      if (target.closest('[data-npc-back]')) { chatState.npcSel = ''; renderTool(); return; }
+
       const npcVisible = target.closest('[data-npc-toggle-visible]');
       if (npcVisible) {
         const { c, n } = condTarget(npcVisible.dataset.npcToggleVisible);
@@ -12498,6 +12644,17 @@
     const createForm = document.getElementById('mesaCreateForm');
     if (createForm && !createForm.dataset.bound) {
       createForm.dataset.bound = '1';
+      const carta = createForm.querySelector('[data-criar-carta]');
+      const nomeNaCarta = () => { const alvo = carta && carta.querySelector('.carta__nome'); if (alvo) alvo.textContent = createForm.elements.name.value.trim() || 'Sua mesa'; };
+      createForm.elements.name.addEventListener('input', nomeNaCarta);
+      createForm.querySelector('[data-outra-carta]')?.addEventListener('click', () => {
+        const antes = window.ArcanoArtes.daMesa(createForm.dataset.mesaNovo);
+        let id = novoIdDeMesa();
+        while (window.ArcanoArtes.daMesa(id) === antes) id = novoIdDeMesa();
+        createForm.dataset.mesaNovo = id;
+        carta.innerHTML = mesaCartaHTML(id, 'Sua mesa', { sizes: '320px', extra: '' });
+        nomeNaCarta();
+      });
       createForm.addEventListener('submit', async (event) => {
         event.preventDefault();
         const data = new FormData(createForm);
@@ -12507,6 +12664,7 @@
         button.disabled = true;
         try {
           const mesa = await createMesa({
+            id: createForm.dataset.mesaNovo,
             name,
             description: String(data.get('description') || '').trim(),
             system: String(data.get('system') || 'arcano')
@@ -13986,6 +14144,7 @@
     }
 
     renderSidenav(tab);
+    renderTopo(tab);
 
     let html;
     if (tab === 'Index' && !entry && !action) html = viewPlatformHome();
@@ -14150,21 +14309,7 @@
   }
 
   /* ── ANIMATIONS ───────────────────────────────── */
-  function animateView() {
-    document.querySelectorAll('[data-text-reveal]').forEach((el) => {
-      if (el.dataset.revealed) return;
-      el.dataset.revealed = '1';
-      const txt = el.textContent;
-      el.innerHTML = '';
-      [...txt].forEach((ch, i) => {
-        const s = document.createElement('span');
-        s.className = 'char';
-        s.style.animationDelay = `${i * 35}ms`;
-        s.textContent = ch === ' ' ? ' ' : ch;
-        el.appendChild(s);
-      });
-    });
-  }
+  function animateView() {}
 
   /* ── CATEGORY FILTER ──────────────────────────── */
   function attachChronoscope() {
@@ -18049,7 +18194,6 @@
     appShell.classList.add('is-menu-open');
     document.body.classList.add('is-overlay-open');
     menuBtn?.setAttribute('aria-expanded', 'true');
-    scheduleSidebarAutoClose();
   }
 
   function toggleSidebar() {
@@ -18318,7 +18462,7 @@
       if (!mesa || mesa.role !== 'mestre') return;
       if (imp) { openCodexImport(mesa, imp.dataset.codexImport); return; }
       const entry = CODEX_INDEX.get(del.dataset.codexDel);
-      if (!entry || !confirm(`Apagar "${entry.title}" desta mesa?`)) return;
+      if (!entry || !(await askConfirm(`Apagar "${entry.title}" desta mesa?`, { confirmLabel: 'Apagar', danger: true }))) return;
       try { await deleteMesaCodex(mesa.id, entry.id); render(true); } catch (er) { toast(er.message); }
     });
   }
