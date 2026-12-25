@@ -12,12 +12,49 @@ test('a home da plataforma mostra mesas e sistemas, sem erro de JavaScript', asy
   await expect(page.locator('a[href="#/Mesas/criar"]').first()).toBeVisible();
 });
 
-test('o livro do Arcano mostra o índice do sistema', async ({ page }) => {
-  await page.goto('/index.html#/Arcano');
-  await expect(page.locator('.codex-home__group')).toHaveCount(4);
+test('Livros abre a estante: o Arcano entra, os outros são "em breve"', async ({ page }) => {
+  await page.goto('/index.html#/');
+  await page.locator('#topoNav').getByRole('link', { name: 'Livros' }).click();
+  await expect(page.locator('.livro')).toHaveCount(4);
+  await expect(page.locator('.livro.is-breve')).toHaveCount(3);
+  await expect(page.locator('.livro.is-breve a, a.is-breve')).toHaveCount(0);
+  await expect(page.locator('#indice')).toBeHidden();
+  await page.getByRole('link', { name: 'Abrir o livro' }).click();
+  await expect(page.locator('.sumario__parte')).toHaveCount(15);
+  await expect(page.locator('#indice')).toBeVisible();
 });
 
-for (const tab of ['Mesas', 'Mesas/criar', 'Bestiario', 'Magias', 'Itens', 'Racas', 'Sistemas', 'Eras']) {
+test('o índice fica à vista em todas as partes, leva ao Bestiário e some ao criar', async ({ page }) => {
+  await page.goto('/index.html#/Arcano');
+  await page.locator('#indice').getByRole('link', { name: /Bestiário/ }).click();
+  await expect(page.locator('.entry-card--beast')).toHaveCount(3);
+  await expect(page.locator('#indice [aria-current]')).toContainText('Bestiário');
+  await page.locator('.entry-card--beast', { hasText: 'Dragao' }).click();
+  await expect(page.locator('.breadcrumb a').first()).toHaveAttribute('href', '#/Arcano');
+  await expect(page.locator('#indice [aria-current]')).toContainText('Bestiário');
+  await page.goto('/index.html#/Bestiario/criar');
+  await expect(page.locator('#view')).not.toBeEmpty();
+  await expect(page.locator('#indice')).toBeHidden();
+});
+
+test('no celular, a parte aberta aparece na faixa do índice', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/index.html#/Racas');
+  const aberta = page.locator('#indice [aria-current]');
+  await expect(aberta).toContainText('Raças');
+  const caixa = await aberta.boundingBox();
+  expect(caixa.x).toBeGreaterThanOrEqual(0);
+  expect(caixa.x + caixa.width).toBeLessThanOrEqual(375);
+});
+
+test('parte sem conteúdo é "em breve" e não abre para quem só lê', async ({ page }) => {
+  await page.goto('/index.html#/Arcano');
+  const mapa = page.locator('#indice .indice__item', { hasText: 'Mapa' });
+  await expect(mapa).toContainText('em breve');
+  expect(await mapa.evaluate((e) => e.tagName)).toBe('SPAN');
+});
+
+for (const tab of ['Mesas', 'Mesas/criar', 'Livros', 'Arcano', 'Bestiario', 'Magias', 'Itens', 'Racas', 'Sistemas', 'Eras']) {
   test(`#/${tab} abre sem quebrar`, async ({ page }) => {
     await page.goto(`/index.html#/${tab}`);
     await expect(page.locator('#view')).not.toBeEmpty();
@@ -45,7 +82,7 @@ test('o botão de sair pede confirmação com diálogo próprio', async ({ page 
   await expect(dialog).toHaveCount(0);
 });
 
-for (const aba of ['', 'Mesas', 'Mesas/criar', 'Bestiario', 'Arcano']) {
+for (const aba of ['', 'Mesas', 'Mesas/criar', 'Livros', 'Bestiario', 'Arcano']) {
   test(`#/${aba} cabe na tela do celular`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(`/index.html#/${aba}`);
@@ -56,12 +93,10 @@ for (const aba of ['', 'Mesas', 'Mesas/criar', 'Bestiario', 'Arcano']) {
   });
 }
 
-test('a arte antiga das criaturas não aparece; a nova e a das raças, sim', async ({ page }) => {
+test('criatura e raça com imagem mostram a imagem; sem imagem, o sigilo', async ({ page }) => {
   await page.goto('/index.html#/Bestiario');
-  const antiga = page.locator('.entry-card--beast', { hasText: 'Dragao' }), nova = page.locator('.entry-card--beast', { hasText: 'Vela Nova' });
-  await expect(antiga.locator('.sigilo')).toBeVisible();
-  await expect(antiga.locator('img')).toHaveCount(0);
-  await expect(nova.locator('img')).toHaveCount(1);
+  await expect(page.locator('.entry-card--beast', { hasText: 'Dragao' }).locator('img[src*="cao-de-pavio"]')).toHaveCount(1);
+  await expect(page.locator('.entry-card--beast', { hasText: 'Sem Rosto' }).locator('.sigilo')).toBeVisible();
   await page.goto('/index.html#/Racas');
   await expect(page.locator('.entry-card', { hasText: 'Povo de Teste' }).locator('img')).toHaveCount(1);
 });
@@ -77,22 +112,17 @@ test('as cartas das mesas são dadas uma vez só', async ({ page }) => {
   await expect(page.locator('.mesas[data-chega]')).toHaveCount(0);
 });
 
-test('NPC copiado do Bestiário perde o retrato antigo; retrato enviado na mesa fica', async ({ page }) => {
-  const pedidas = []; page.on('request', (r) => { if (r.resourceType() === 'image') pedidas.push(r.url()); });
+test('NPC copiado do Bestiário mostra o retrato da criatura', async ({ page }) => {
   await page.goto('/index.html#/');
   await expect(page.locator('.mesas')).toBeVisible();
   const mesa = await page.evaluate(() => {
     const db = window.__db, base = db.mesa_npcs[0];
     db.mesa_npcs.push({ ...base, id: 'npcA', title: 'Copiado', image: 'assets/images/bestiary/cao-de-pavio.webp', image_path: '' });
-    db.mesa_npcs.push({ ...base, id: 'npcB', title: 'Enviado', image: 'assets/images/Logo.webp', image_path: 'mesas/x/npcs/retrato-1.webp' });
     return base.mesa_id;
   });
-  for (const [id, nome, imagens] of [['npcA', 'Copiado', 0], ['npcB', 'Enviado', 1]]) {
-    await page.evaluate((h) => { location.hash = h; }, `#/Mesas/${mesa}/npcs/${id}`);
-    await expect(page.locator('#view')).toContainText(nome);
-    await expect.poll(() => page.locator('#view img[src*="Logo.webp"]').count()).toBe(imagens);
-  }
-  expect(pedidas.filter((u) => u.includes('/bestiary/'))).toEqual([]);
+  await page.evaluate((h) => { location.hash = h; }, `#/Mesas/${mesa}/npcs/npcA`);
+  await expect(page.locator('#view')).toContainText('Copiado');
+  await expect(page.locator('#view img[src*="cao-de-pavio"]').first()).toBeVisible();
 });
 
 test('o baralho tem as 22 cartas, cada uma com a sua imagem', async ({ page }) => {

@@ -143,8 +143,8 @@ O Cronoscópio não inclui um catálogo fixo de eras: nomes, limites, ordem e co
 ## Backup, testes e segurança
 
 ### Backup do Codex (Mestre)
-Na home, o Mestre tem dois botões: **Backup (JSON)** baixa tudo (entradas, apresentação e fichas) em um
-arquivo restaurável, e **Exportar (Markdown)** baixa o texto do Codex, agrupado por categoria, para leitura
+No fim do sumário do livro (`#/Arcano`), quem edita tem dois botões: **Baixar backup** baixa tudo (entradas, apresentação e fichas) em um
+arquivo restaurável, e **Baixar só o texto** baixa o texto do Codex, agrupado por categoria, para leitura
 ou versionamento. Faça um backup antes de mudanças grandes no banco.
 
 ### Testes de ponta a ponta (Playwright)

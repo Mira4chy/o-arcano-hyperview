@@ -12,13 +12,11 @@
 .topbar__center { flex: 1; min-width: 0; }
 .topbar__center .search { width: min(460px, 100%); }
 .topbar__right { margin-left: auto; }
-body:not([data-area="livro"]) :is(.topbar__center, #menuBtn, #mobileSearchBtn) { display: none; }
+body:not([data-area="livro"]) :is(.topbar__center, #mobileSearchBtn) { display: none; }
 .role-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--fio-2); border-radius: var(--r9); background: none; color: var(--osso-2); box-shadow: none; font-size: var(--t2); }
 .topbar .btn-icon { width: 42px; height: 42px; border-radius: var(--r2); border: 1px solid transparent; background: none; color: var(--osso-2); box-shadow: none; }
 .barra-cel { display: none; }
 body.is-mesa-chat .topbar, body.is-mesa-chat .barra-cel { display: none; }
-.sidebar { background: var(--n1); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; border-right: 1px solid var(--fio-2); }
-.sidebar::after { display: none; }
 
 /* ── Selo de lacre: o sigilo da mesa ─────────────── */
 .lacre { display: grid; place-items: center; width: 62px; aspect-ratio: 1; padding: 7px; border-radius: 47% 53% 51% 49% / 52% 48% 54% 46%; background: var(--lacre); color: var(--lacre-tinta); }
@@ -148,9 +146,9 @@ body[data-area="mesas"] .main { overflow-x: clip; }
 .mesa-invite, .mesa-password { background: var(--n2) !important; border-color: var(--fio) !important; border-radius: var(--r2); }
 
 /* ── Livro: mesmos títulos do resto do site ──────── */
-.codex-home__copy h1, .codex-home__section-head h2, .cat-hero__title, .entry__title, .grimoire__title, .section__title, .sheet-head__name { font-family: var(--f-titulo) !important; font-weight: 600 !important; line-height: 1; letter-spacing: 0; background: none; color: var(--osso); -webkit-text-fill-color: currentColor; text-shadow: none; }
+.cat-hero__title, .entry__title, .grimoire__title, .section__title, .sheet-head__name { font-family: var(--f-titulo) !important; font-weight: 600 !important; line-height: 1; letter-spacing: 0; background: none; color: var(--osso); -webkit-text-fill-color: currentColor; text-shadow: none; }
 .cat-hero { padding: 8px 0 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
-.cat-hero::before, .cat-hero::after, .cat-hero__icon, .cat-hero__eyebrow, .codex-home__eyebrow, .codex-home__section-head > div > span:first-child { display: none; }
+.cat-hero::before, .cat-hero::after, .cat-hero__icon, .cat-hero__eyebrow{ display: none; }
 
 @media (max-width: 860px) {
   .topbar .role-pill { display: none; }

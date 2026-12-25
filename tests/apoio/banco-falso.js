@@ -18,6 +18,7 @@
       {id:'mag2',tab:'Magias',title:'Cura',summary:'',subtype:'',tags:[],created_at:now,fields:{Combate:{uso:'efeito',acao:'acao',alvos:'todos',alcance:30,forma:'alvo',dano:[{dados:'3d6',tipo:'cura'}]}}},
       {id:'mag3',tab:'Magias',title:'Sussurro',summary:'',subtype:'',tags:[],created_at:now,fields:{Combate:{uso:'efeito',acao:'livre',alvos:'todos',alcance:30,forma:'alvo',dano:[{dados:'1d2',tipo:'cura'}]}}},
       {id:'raca1',tab:'Racas',title:'Povo de Teste',summary:'',image:'assets/images/Logo.webp',subtype:'',tags:[],created_at:now,fields:{}},
+      {id:'besta3',tab:'Bestiario',title:'Sem Rosto',summary:'',image:'',subtype:'',tags:[],created_at:now,fields:{}},
       {id:'besta2',tab:'Bestiario',title:'Vela Nova',summary:'',image:'assets/images/Logo.webp?x=/stories/a-1798800000000.webp',subtype:'',tags:[],created_at:now,fields:{}},
       {id:'besta1',tab:'Bestiario',title:'Dragao',summary:'',image:'assets/images/bestiary/cao-de-pavio.webp',subtype:'',tags:[],created_at:now,fields:{PartesHP:[{name:'Corpo',hp:'200'}],Atributos:{'Força':20,Destreza:18},Habilidades:[{name:'Mordida',description:'x',combat:{uso:'ataque',alcance:1,dano:[{dados:'4d6',tipo:'fisico'}]}}]}}]
   };

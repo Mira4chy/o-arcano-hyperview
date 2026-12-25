@@ -40,12 +40,12 @@ window.ARCANO_ARCHIVE = {
     {
       id: "Magias",
       title: "Magias",
-      tone: "Poderes vivos, instáveis, sempre cobrados no corpo. Crie magias ativas e passivas."
+      tone: "Poderes vivos, instáveis, sempre cobrados no corpo."
     },
     {
       id: "Bestiario",
       title: "Bestiário",
-      tone: "Criaturas, horrores, pragas e inimigos não humanos. Crie fichas com habilidades.",
+      tone: "Criaturas, horrores, pragas e inimigos não humanos.",
       portrait: true
     },
     {
@@ -71,8 +71,8 @@ window.ARCANO_ARCHIVE = {
     },
     {
       id: "Sistemas",
-      title: "Sistemas",
-      tone: "Regras, módulos, custos e procedimentos de mesa."
+      title: "Regras",
+      tone: "Testes, defesa, efeitos, magia e combate."
     },
     {
       id: "Persona",

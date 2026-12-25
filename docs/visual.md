@@ -21,11 +21,12 @@ Tudo sai das variáveis de `assets/css/arcano.css`. Não invente cor, tamanho de
 - **Evitar:** etiquetas em maiúsculas espaçadas, numeração 01/02/03, emoji como ícone, depoimento ou número inventado.
 - **Céu:** `cosmos.js` desenha as estrelas atrás de tudo, na vitrine e na área logada. Dentro da mesa ele não aparece.
 - **Cartas:** chegam de costas e viram uma vez; o lacre bate depois. O reflexo de folha metálica é o único brilho permitido.
-- **Criaturas:** sem a arte antiga. Quem não tem imagem nova mostra o próprio sigilo.
+- **Criaturas:** quem tem imagem mostra a imagem; quem não tem mostra o próprio sigilo.
+- **Livros:** `#/Livros` é a estante, com todas as capas do mesmo tamanho. Dentro do Arcano, o índice fica sempre à vista: coluna no computador, faixa no celular. Parte vazia aparece como "em breve".
 - **Movimento:** curvas `--sai` e `--mola`. Animação só em tela acima de 860 px e se a pessoa não pediu menos movimento. No celular, só a resposta ao toque.
 - **Círculos de ritual:** `ArcanoSigilo.html('nome')` desenha sempre o mesmo círculo para o mesmo nome.
 - **Imagens:** o mínimo. Pedidos passam pelo agente `diretor-de-arte` e ficam em `docs/imagens-leonardo.md`.
 
 ## Onde fica cada parte
 
-`arcano.css` (base), `vitrine.css` (sem login), `salao.css` (área logada), `mesa.css` (chat e mapa). As cores do mapa ficam em `COMBAT_THEMES`, no `app.js`.
+`arcano.css` (base), `vitrine.css` (sem login), `salao.css` (área logada), `livro.css` (estante, índice e sumário), `mesa.css` (chat e mapa). As cores do mapa ficam em `COMBAT_THEMES`, no `app.js`.

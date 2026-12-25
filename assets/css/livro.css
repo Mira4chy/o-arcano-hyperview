@@ -1,0 +1,93 @@
+/* O Arcano — livros: estante, sumário e índice sempre à vista */
+
+/* ── Estante: todas as capas do mesmo tamanho ────── */
+.estante { width: min(1180px, 100%); margin-inline: auto; }
+.estante > header { display: grid; gap: 8px; margin-bottom: 32px; }
+.estante h1 { margin: 0; font: 600 clamp(2.4rem, 5vw, 3.8rem)/.96 var(--f-titulo); }
+.estante header p { margin: 0; color: var(--osso-2); font-size: var(--t4); }
+.estante__grade { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34px 28px; }
+.livro { display: grid; align-content: start; gap: 16px; color: var(--osso); text-align: center; text-decoration: none; }
+.livro .carta { transition: transform var(--medio) var(--sai); }
+.livro .carta__num { display: none; }
+.livro .carta__arte { aspect-ratio: 3 / 4.4; }
+.livro .carta__nome { min-height: 62px; }
+.livro .carta__arte { overflow: hidden; }
+.livro .carta--tinta { border: 1px solid var(--fio-2); color: var(--osso-2); }
+.livro .carta--tinta .carta__arte { display: grid; place-items: center; padding: 14%; color: var(--osso-3); }
+.livro__breve { display: grid; place-items: center; min-height: 42px; color: var(--osso-2); font-weight: 700; }
+
+/* ── O buraco negro do Arcano ─────────────────────── */
+.livro .buraco-negro { object-position: 51% 0; scale: 1.7; transform-origin: 50% 12%; }
+.livro-capa .buraco-negro { position: absolute; z-index: -1; top: 50%; left: 0; width: 130%; min-width: 980px; max-width: none; height: auto; translate: 0 -30%; -webkit-mask: linear-gradient(90deg, rgba(0, 0, 0, .4) 15%, #000 50%); mask: linear-gradient(90deg, rgba(0, 0, 0, .4) 15%, #000 50%); }
+
+/* ── Índice ──────────────────────────────────────── */
+.indice[hidden] { display: none; }
+.indice a, .indice span.indice__item { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 3px 10px; border-radius: var(--r2); color: var(--osso-2); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.indice svg { flex: none; width: 19px; height: 19px; }
+.indice small { margin-left: auto; color: var(--osso-3); font-size: var(--t2); font-weight: 500; }
+.indice h2 { margin: 0; padding: 0 10px 4px; color: var(--osso-3); font: 700 var(--t2)/1.2 var(--f-texto); }
+.indice a[aria-current] { background: var(--n3); color: var(--osso); }
+.indice .is-vazia { color: var(--osso-3); font-weight: 500; }
+.indice .is-vazia svg { opacity: .6; }
+
+@media (min-width: 1101px) {
+  .layout:has(> .indice:not([hidden])) { grid-template-columns: 252px minmax(0, 1fr); }
+  .indice { position: sticky; top: var(--topbar-h); display: grid; align-content: start; gap: 2px; height: calc(100vh - var(--topbar-h)); padding: 14px 14px 20px; background: var(--n0); border-right: 1px solid var(--fio); overflow-y: auto; scrollbar-width: thin; }
+  .indice section { display: grid; gap: 1px; margin-top: 12px; }
+}
+
+/* No celular e no tablet, uma faixa que desliza com o dedo. As partes vazias vão para o fim. */
+@media (max-width: 1100px) {
+  .indice { position: sticky; z-index: 30; top: var(--topbar-h); display: flex; gap: 6px; min-width: 0; padding: 8px 16px; background: var(--n0); border-bottom: 1px solid var(--fio); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .indice::-webkit-scrollbar { display: none; }
+  .indice section { display: contents; }
+  .indice h2 { display: none; }
+  .indice a, .indice span.indice__item { flex: none; min-height: 44px; padding: 4px 14px; background: var(--n2); }
+  .indice .is-vazia { order: 1; background: none !important; }
+  .indice__volta { padding-inline: 10px 14px !important; }
+  .indice:not([hidden]) ~ .main .story-reader__progress { top: calc(var(--topbar-h) + 60px); }
+}
+
+/* ── Sumário do Arcano ───────────────────────────── */
+.livro-capa { position: relative; display: grid; align-items: end; min-height: clamp(260px, 36vh, 380px); padding: clamp(20px, 3vw, 40px); border-radius: var(--r3); background: var(--n0); overflow: hidden; isolation: isolate; }
+.livro-capa h1 { margin: 0; font: 600 clamp(2.8rem, 6vw, 4.4rem)/.96 var(--f-titulo); }
+.livro-capa p { max-width: 28ch; margin: 10px 0 0; font-size: var(--t4); }
+.sumario > h2 { margin: 0 0 16px; font: 600 var(--t7)/1 var(--f-titulo); }
+.sumario > h2 + div:not(.featured, .livro-cuidar, .entry__body--rich) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 12px; }
+.sumario__parte { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; align-content: start; gap: 4px 14px; padding: 18px; border: 1px solid var(--fio); border-radius: var(--r2); background: var(--n2); color: var(--osso); text-decoration: none; transition: background var(--rapido), border-color var(--rapido); }
+.sumario__parte > svg { grid-row: span 2; width: 28px; height: 28px; color: var(--arcana); }
+.sumario__parte > span { grid-column: 2 / -1; color: var(--osso-2); }
+.sumario__parte strong { font-size: var(--t5); line-height: 1.15; }
+.sumario__parte small { color: var(--osso-2); font-size: var(--t3); font-weight: 700; }
+.sumario__parte.is-vazia { background: none; border-style: dashed; color: var(--osso-2); }
+.sumario__parte.is-vazia > svg { color: var(--osso-3); }
+.sumario__parte.is-vazia small { font-weight: 500; }
+.livro-sobre .rt-content { max-width: 68ch; }
+.livro-pilares { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 24px 36px; margin: 0; }
+.livro-pilares dt { font-weight: 800; font-size: var(--t4); }
+.livro-pilares dd { margin: 4px 0 0; color: var(--osso-2); }
+.livro-cuidar { display: flex; flex-wrap: wrap; gap: 10px; }
+.sumario .feat__media.is-fallback .feat__fallback .sigilo { width: 150px; height: 150px; }
+
+@media (hover: hover) {
+  a.livro:hover .carta { transform: translateY(-8px) rotate(-1.2deg); }
+  a.livro:hover .bt { background: var(--b-sobe); }
+  .indice a:hover { background: var(--n3); color: var(--osso); }
+  a.sumario__parte:hover { background: var(--n3); border-color: var(--fio-2); }
+}
+@media (max-width: 860px) {
+  .estante__grade { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 18px; }
+  .livro .carta__nome { min-height: 54px; padding: 6px; font-size: var(--t4); }
+  .sumario__parte { padding: 14px; }
+}
+/* Celular: o buraco negro em cima, o título embaixo. */
+@media (max-width: 700px) {
+  .livro-capa { min-height: 380px; }
+  .livro-capa .buraco-negro { top: 0; left: 50%; width: 760px; min-width: 0; translate: -50.5% 0; -webkit-mask: linear-gradient(#000 50%, rgba(0, 0, 0, .5) 70%); mask: linear-gradient(#000 50%, rgba(0, 0, 0, .5) 70%); }
+}
+/* Com o índice ao lado, a ficha da criatura fica mais estreita: atributos em duas linhas, com o nome inteiro. */
+@media (min-width: 1101px) and (max-width: 1560px) {
+  .beast-entry-attributes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .beast-entry-attributes > :nth-child(3n + 1) { border-left: 0; }
+  .beast-entry-attributes > :nth-child(n + 4) { border-top: 1px solid var(--line); }
+}

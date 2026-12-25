@@ -2169,39 +2169,16 @@
   };
 
   const NAV_GROUPS = [
-    {
-      id: 'mundo',
-      title: 'Mundo',
-      tone: 'Territórios, paisagens e lugares',
-      tabs: ['Mapa', 'Paises', 'Cenarios', 'Biomas']
-    },
-    {
-      id: 'sociedades',
-      title: 'Sociedades',
-      tone: 'Povos, culturas, poderes e crenças',
-      tabs: ['Racas', 'Culturas', 'Faccoes', 'Deuses']
-    },
-    {
-      id: 'arcano',
-      title: 'Regras & Arcano',
-      tone: 'Poder, artefatos e ameaças',
-      tabs: ['Sistemas', 'Magias', 'Itens', 'Bestiario']
-    },
-    {
-      id: 'historias',
-      title: 'Histórias',
-      tone: 'Campanhas, pessoas e memória',
-      tabs: ['Campanhas', 'Eras', 'Historias']
-    }
+    { id: 'jogar', title: 'Para jogar', tabs: ['Sistemas', 'Bestiario', 'Magias', 'Itens'] },
+    { id: 'povos', title: 'Povos e crenças', tabs: ['Racas', 'Deuses', 'Culturas', 'Faccoes'] },
+    { id: 'historias', title: 'Histórias', tabs: ['Historias', 'Eras', 'Campanhas'] },
+    { id: 'mundo', title: 'Mundo', tabs: ['Cenarios', 'Mapa', 'Paises', 'Biomas'] }
   ];
 
   /* ── DOM REFS ─────────────────────────────────── */
   const $ = (id) => document.getElementById(id);
   const view = $('view');
-  const sidenav = $('sidenav');
-  const sidebarCount = $('sidebarCount');
-  const menuBtn = $('menuBtn');
-  const appShell = $('appShell');
+  const indice = $('indice');
   const globalSearch = $('globalSearch');
   const searchResults = $('searchResults');
   const intro = $('intro');
@@ -2471,22 +2448,7 @@
   const tabFieldsLoaded = new Set();
   let searchCorpusPromise = null;
 
-  /* A arte antiga das criaturas saiu do site: vale o sigilo de cada uma até chegar imagem nova.
-     O endereço antigo fica guardado e volta igual ao salvar. Imagem enviada depois desta data aparece. */
-  const ARTE_ANTIGA_ATE = Date.UTC(2026, 11, 24, 3);
-  function arteAntiga(row) {
-    return !!row.image && canonicalTabId(row.tab) === 'Bestiario' && enderecoAntigo(row.image);
-  }
-  function enderecoAntigo(url) {
-    const envio = /-(\d{13})\.\w+(?:\?|$)/.exec(url);
-    return !envio || Number(envio[1]) < ARTE_ANTIGA_ATE;
-  }
-
-  /* Combates e conversas já gravados levam uma cópia do retrato: na hora de mostrar, a cópia antiga também sai. */
-  const retratoAtual = (url) => (url && /\/stories\/|images\/bestiary\//.test(url) && enderecoAntigo(url) ? '' : url || '');
-
   function rowToEntry(row) {
-    const antiga = arteAntiga(row);
     const hasBody = Object.prototype.hasOwnProperty.call(row, 'body_html');
     const hasFields = Object.prototype.hasOwnProperty.call(row, 'fields');
     return {
@@ -2494,8 +2456,7 @@
       tab: canonicalTabId(row.tab),
       title: row.title,
       summary: row.summary || '',
-      image: antiga ? '' : (row.image || ''),
-      imagemAntiga: antiga ? row.image : '',
+      image: row.image || '',
       imagePath: row.image_path || '',
       bodyHtml: row.body_html || '',
       tags: sanitizeTags(row.tags || []),
@@ -2687,7 +2648,7 @@
       tab: entry.tab,
       title: entry.title,
       summary: entry.summary || '',
-      image: entry.image || entry.imagemAntiga || '',
+      image: entry.image || '',
       image_path: entry.imagePath || '',
       body_html: entry.bodyHtml || '',
       tags: sanitizeTags(entry.tags),
@@ -3306,151 +3267,96 @@
     return { tab, entry: parts.slice(1).map(decodeURIComponent).join('/'), action: null };
   }
 
-  /* ── SIDEBAR NAV ──────────────────────────────── */
-  function renderSidenav(active) {
-    sidebarCount.textContent = Math.max(0, ARCHIVE.tabs.length - 1);
-    const itemMarkup = (tabId) => {
-      const tab = tabById(tabId);
-      if (!tab) return '';
-      const theme = themeOf(tab.id);
-      return `
-        <a href="#/${tab.id}" class="sidenav__item ${tab.id === active ? 'is-active' : ''}" data-tab="${tab.id}" style="--hue:${theme.hue}">
-          <span class="sidenav__icon">${iconOf(tab.id)}</span>
-          <span class="sidenav__label">${escapeHtml(tab.title)}</span>
-          <span class="sidenav__count">${tabCount(tab.id)}</span>
-        </a>`;
-    };
-
-    sidenav.innerHTML = `
-      <a href="#/" class="sidenav__item sidenav__home ${active === 'Index' ? 'is-active' : ''}" data-tab="Index" style="--hue:${themeOf('Index').hue}">
-        <span class="sidenav__icon">${iconOf('Index')}</span>
-        <span class="sidenav__label">Início</span>
-      </a>
-      <a href="#/Mesas" class="sidenav__item ${active === 'Mesas' ? 'is-active' : ''}" data-tab="Mesas" style="--hue:${themeOf('Mesas').hue}">
-        <span class="sidenav__icon">${iconOf('Mesas')}</span>
-        <span class="sidenav__label">Mesas</span>
-        <span class="sidenav__count">${MESAS.length}</span>
-      </a>
-      ${auth.isPlatina ? `
-      <a href="#/Painel" class="sidenav__item ${active === 'Painel' ? 'is-active' : ''}" data-tab="Painel" style="--hue:${themeOf('Painel').hue}">
-        <span class="sidenav__icon">${iconOf('Painel')}</span>
-        <span class="sidenav__label">Painel de contas</span>
-      </a>` : ''}
-      <span class="sidenav__section-label">Sistema Arcano</span>
-      <a href="#/Arcano" class="sidenav__item ${active === 'Arcano' ? 'is-active' : ''}" data-tab="Arcano" style="--hue:${themeOf('Arcano').hue}">
-        <span class="sidenav__icon">${iconOf('Arcano')}</span>
-        <span class="sidenav__label">Livro do Arcano</span>
-      </a>
-      <div class="sidenav__groups">
-        ${NAV_GROUPS.map((group) => {
-          const open = group.tabs.includes(active);
-          const total = group.tabs.reduce((sum, tabId) => sum + tabCount(tabId), 0);
-          return `
-            <section class="sidenav__group ${open ? 'is-open' : ''}" data-nav-group="${escapeHtml(group.id)}">
-              <button type="button" class="sidenav__group-toggle" aria-expanded="${open ? 'true' : 'false'}">
-                <span><strong>${escapeHtml(group.title)}</strong><small>${escapeHtml(group.tone)}</small></span>
-                <span class="sidenav__group-meta"><b>${total}</b><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></span>
-              </button>
-              <div class="sidenav__subnav" ${open ? '' : 'hidden'}>
-                ${group.tabs.map(itemMarkup).join('')}
-              </div>
-            </section>`;
-        }).join('')}
-      </div>`;
+  /* ── ÍNDICE DO LIVRO ──────────────────────────────
+     Coluna fixa no computador, faixa que desliza no celular. Parte sem conteúdo aparece como "em breve" e só abre para quem edita. */
+  function parteDoLivro(tabId, conteudo, classe, extra = '') {
+    const n = tabCount(tabId);
+    const classes = `${classe}${n ? '' : ' is-vazia'}`;
+    return n || auth.isAdmin
+      ? `<a href="#/${tabId}" class="${classes}" ${extra}>${conteudo(n)}</a>`
+      : `<span class="${classes}">${conteudo(n)}</span>`;
   }
 
-  /* ── HOME VIEW ────────────────────────────────── */
-  function viewHome() {
+  function renderIndice(tab, action) {
+    indice.hidden = !!action || (tab !== 'Arcano' && !NAV_GROUPS.some((group) => group.tabs.includes(tab)));
+    if (indice.hidden) return;
+    const atual = (id) => (id === tab ? 'aria-current="page"' : '');
+    indice.innerHTML = `
+      <a href="#/Livros" class="indice__volta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Livros</span></a>
+      <a href="#/Arcano" class="indice__item" ${atual('Arcano')}>${iconOf('Arcano')}<span>Sumário</span></a>
+      ${NAV_GROUPS.map((group) => `
+        <section>
+          <h2>${escapeHtml(group.title)}</h2>
+          ${group.tabs.map((id) => parteDoLivro(id, (n) => `${iconOf(id)}<span>${escapeHtml(tabById(id).title)}</span><small>${n || 'em breve'}</small>`, 'indice__item', atual(id))).join('')}
+        </section>`).join('')}`;
+    // Deixa a parte aberta à vista, sem mexer na rolagem da página.
+    const aberta = indice.querySelector('[aria-current]');
+    if (!aberta) return;
+    const caixa = indice.getBoundingClientRect(), item = aberta.getBoundingClientRect();
+    indice.scrollLeft += item.left - caixa.left - (caixa.width - item.width) / 2;
+    if (item.bottom > caixa.bottom) indice.scrollTop += item.bottom - caixa.bottom + 16;
+  }
+
+  /* ── ESTANTE (#/Livros) ───────────────────────── */
+  const BURACO_NEGRO = '<img class="buraco-negro" src="assets/images/login-cosmos-base.webp" alt="" width="1672" height="941" decoding="async" draggable="false">';
+  const LIVROS_EM_BREVE = ['D&D', 'Tormenta', 'Outros sistemas'];
+
+  function viewLivros() {
+    const carta = window.ArcanoCarta.html;
+    return `
+      <section class="estante">
+        <header><h1>Livros</h1><p>Cada livro guarda as regras e o mundo de um sistema de RPG.</p></header>
+        <div class="estante__grade">
+          <a href="#/Arcano" class="livro">
+            ${carta({ nome: 'O Arcano', img: BURACO_NEGRO })}
+            <span class="bt bt--lacre">Abrir o livro</span>
+          </a>
+          ${LIVROS_EM_BREVE.map((nome) => `
+          <div class="livro is-breve">
+            ${carta({ nome: escapeHtml(nome), img: window.ArcanoSigilo.html(nome), classe: 'carta--tinta' })}
+            <span class="livro__breve">Em breve</span>
+          </div>`).join('')}
+        </div>
+      </section>`;
+  }
+
+  /* ── SUMÁRIO DO ARCANO (#/Arcano) ─────────────── */
+  function viewArcano() {
     const idx = ARCHIVE.index;
     const featured = pickFeatured(4);
-    const directory = NAV_GROUPS.map((group) => ({
-      ...group,
-      entries: group.tabs.reduce((sum, tabId) => sum + tabCount(tabId), 0)
-    }));
-    const manifestoMarkup = idx.manifestoHtml
-      ? `<div class="rt-content">${sanitizeHtml(idx.manifestoHtml)}</div>`
+    const texto = idx.manifestoHtml
+      ? sanitizeHtml(idx.manifestoHtml)
       : (idx.paragraphs || []).map((p) => `<p>${escapeHtml(p)}</p>`).join('');
-
     return `
-      <section class="codex-home__hero" data-home-parallax>
-        <div class="codex-home__world auth-gate__world" aria-hidden="true">
-          <div class="auth-gate__layer auth-gate__base" data-auth-depth="5"></div>
-          <div class="auth-gate__layer auth-gate__nebula" data-auth-depth="18"></div>
-          <div class="auth-gate__layer auth-gate__starlight" data-auth-depth="34"></div>
-          <div class="auth-gate__layer auth-gate__foreground" data-auth-depth="52"></div>
-          <canvas class="auth-gate__fog" data-auth-fog></canvas>
-          <canvas class="auth-gate__dust" data-auth-dust></canvas>
-          <div class="auth-gate__grade"></div>
-          <div class="auth-gate__grain"></div>
-          <div class="auth-gate__vignette"></div>
-        </div>
-        <div class="codex-home__veil"></div>
-        <span class="arc-trace arc-trace--top" aria-hidden="true"></span>
-        <span class="arc-trace arc-trace--bottom" aria-hidden="true"></span>
-        ${auth.isAdmin ? `
-<div class="hero__tools">          <button type="button" class="hero__edit hero__edit--tool" data-edit-index aria-label="Editar apresentação">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 113 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
-            <span>Editar apresentação</span>
-          </button><button type="button" class="hero__edit hero__edit--tool" data-backup="json" title="Baixar tudo em JSON (restaurável)"><span>Backup (JSON)</span></button><button type="button" class="hero__edit hero__edit--tool" data-backup="markdown" title="Baixar o texto do Codex em Markdown (leitura)"><span>Exportar (Markdown)</span></button></div>
-        ` : ''}
-        <div class="codex-home__copy">
-          <div class="codex-home__eyebrow"><i></i><span>CAMPANHA DE RPG · DARK FANTASY</span></div>
-          <p class="codex-home__kicker">Conhecimento preservado contra o fim</p>
-          <h1 data-text-reveal>${escapeHtml(idx.title)}</h1>
-          <p class="codex-home__subtitle">${escapeHtml(idx.subtitle)}</p>
-          <div class="codex-home__actions">
-            <a href="#/Cenarios" class="btn btn-primary arc-energy-button">
-              <span>Abrir o Codex</span>
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
-            </a>
-          </div>
-        </div>
+      <section class="livro-capa">
+        ${BURACO_NEGRO}
+        <div><h1>${escapeHtml(idx.title)}</h1><p>${escapeHtml(idx.subtitle)}</p></div>
       </section>
-
-      <section class="codex-home__directory">
-        <header class="codex-home__section-head">
-          <div><span>ÍNDICE</span><h2>Por onde começar</h2></div>
-          <p>O mundo, seus povos, suas forças e as histórias deixadas para trás.</p>
-        </header>
-        <div class="codex-home__groups">
-          ${directory.map((group, index) => `
-            <article class="codex-home__group" style="--group-delay:${index * 90}ms">
-              <div class="codex-home__group-head"><span>0${index + 1}</span><div><h3>${escapeHtml(group.title)}</h3><p>${escapeHtml(group.tone)}</p></div><b>${group.entries}</b></div>
-              <nav aria-label="${escapeHtml(group.title)}">
-                ${group.tabs.map((tabId) => {
-                  const tab = tabById(tabId);
-                  if (!tab) return '';
-                  const total = tabCount(tab.id);
-                  return `<a href="#/${tab.id}" class="${total ? '' : 'is-empty'}" ${total ? '' : 'title="Ainda sem entradas"'} style="--hue:${themeOf(tab.id).hue}"><span>${iconOf(tab.id)}</span><strong>${escapeHtml(tab.title)}</strong><small>${total || 'vazio'}</small></a>`;
-                }).join('')}
-              </nav>
-              <span class="codex-home__group-line" aria-hidden="true"></span>
-            </article>`).join('')}
+      ${NAV_GROUPS.map((group) => `
+      <section class="sumario">
+        <h2>${escapeHtml(group.title)}</h2>
+        <div>
+          ${group.tabs.map((id) => parteDoLivro(id, (n) => `${iconOf(id)}<strong>${escapeHtml(tabById(id).title)}</strong><small>${n || 'Em breve'}</small><span>${escapeHtml(tabById(id).tone)}</span>`, 'sumario__parte')).join('')}
         </div>
-      </section>
-
-      ${featured.length ? `<section class="section codex-home__featured"><header class="codex-home__section-head"><div><span>EM DESTAQUE</span><h2>Do Codex</h2></div><p>Algumas entradas para começar a explorar.</p></header><div class="featured">${featured.map((e, i) => featuredCardHTML(e, i)).join('')}</div></section>` : ''}
-
-      ${(idx.pillars || []).length ? `<section class="section"><header class="codex-home__section-head"><div><span>PILARES</span><h2>O que sustenta este mundo</h2></div></header><div class="pillars">${idx.pillars.map((p, i) => `<article class="pillar" style="--delay:${i * 80}ms"><div class="pillar__num">0${i + 1}</div><h3 class="pillar__title">${escapeHtml(p.title)}</h3><p class="pillar__text">${escapeHtml(p.text)}</p><div class="pillar__glow"></div></article>`).join('')}</div></section>` : ''}
-
-      ${manifestoMarkup ? `
-        <section class="section codex-home__manifesto">
-          <div class="manifesto">
-            <span class="section__eyebrow">SOBRE O MUNDO</span>
-            ${manifestoMarkup}
-          </div>
-        </section>
-      ` : ''}
-    `;
+      </section>`).join('')}
+      ${featured.length ? `<section class="sumario"><h2>Páginas para começar</h2><div class="featured">${featured.map((e, i) => featuredCardHTML(e, i)).join('')}</div></section>` : ''}
+      ${texto ? `<section class="sumario livro-sobre"><h2>Sobre o mundo</h2><div class="entry__body--rich"><div class="rt-content">${texto}</div></div></section>` : ''}
+      ${(idx.pillars || []).length ? `<section class="sumario"><h2>O que sustenta este mundo</h2><dl class="livro-pilares">${idx.pillars.map((p) => `<div><dt>${escapeHtml(p.title)}</dt><dd>${escapeHtml(p.text)}</dd></div>`).join('')}</dl></section>` : ''}
+      ${auth.isAdmin ? `
+      <section class="sumario"><h2>Cuidar do livro</h2><div class="livro-cuidar">
+        <button type="button" class="bt" data-edit-index>Editar apresentação</button>
+        <button type="button" class="bt bt--vazio" data-backup="json" title="Baixar tudo em JSON (restaurável)">Baixar backup</button>
+        <button type="button" class="bt bt--vazio" data-backup="markdown" title="Baixar o texto do livro em Markdown (leitura)">Baixar só o texto</button>
+      </div></section>` : ''}`;
   }
 
   function featuredCardHTML(e, i) {
     const theme = themeOf(e.tab);
     return `
       <a href="#/${e.tab}/${e.id}" class="feat" style="--hue:${theme.hue};--delay:${i * 80}ms">
-        <div class="feat__media">
+        <div class="feat__media ${e.image ? '' : 'is-fallback'}">
           ${e.image ? `<img loading="lazy" decoding="async" src="${e.image}" alt="" onerror="this.parentElement.classList.add('is-fallback')">` : ''}
-          <div class="feat__fallback">${iconOf(e.tab)}</div>
+          <div class="feat__fallback">${e.image ? iconOf(e.tab) : window.ArcanoSigilo.html(e.title)}</div>
           <div class="feat__shade"></div>
         </div>
         <div class="feat__body">
@@ -5671,7 +5577,7 @@
         <span class="grimoire__corner grimoire__corner--br" aria-hidden="true"></span>
 
         <nav class="breadcrumb">
-          <a href="#/">Codex</a><span>/</span>
+          <a href="#/Arcano">Livro do Arcano</a><span>/</span>
           <a href="#/${tabId}">${escapeHtml(tab.title)}</a><span>/</span>
           <span class="breadcrumb__current">${escapeHtml(e.title)}</span>
         </nav>
@@ -5759,7 +5665,7 @@
         <span class="grimoire__corner grimoire__corner--br" aria-hidden="true"></span>
 
         <nav class="breadcrumb">
-          <a href="#/">Codex</a><span>/</span>
+          <a href="#/Arcano">Livro do Arcano</a><span>/</span>
           <a href="#/${tabId}">${escapeHtml(tab.title)}</a><span>/</span>
           <span class="breadcrumb__current">${escapeHtml(e.title)}</span>
         </nav>
@@ -5862,7 +5768,7 @@
         <div class="cat-hero__body">
           <span class="cat-hero__eyebrow">EDITAR · ${escapeHtml(theme.label)}</span>
           <h1 class="cat-hero__title">Editar apresentação</h1>
-          <p class="cat-hero__tone">Personalize o título, a frase de abertura e o manifesto da página inicial.</p>
+          <p class="cat-hero__tone">Personalize o título, a frase de abertura e o texto do Livro do Arcano.</p>
         </div>
       </section>
 
@@ -5883,7 +5789,7 @@
         </div>
 
         <div class="create-form__actions">
-          <a href="#/" class="btn btn-ghost">Cancelar</a>
+          <a href="#/Arcano" class="btn btn-ghost">Cancelar</a>
           <button type="submit" class="btn btn-primary">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
             <span>Salvar apresentação</span>
@@ -6347,7 +6253,7 @@
         <article class="entry beast-entry" style="--hue:${theme.hue}">
           <section class="beast-entry__shell" data-beast-entry-id="${escapeHtml(e.id)}">
             <header class="beast-entry__header">
-              ${npcCtx ? npcCtx.crumb : `<nav class="breadcrumb"><a href="#/">Codex</a><span>/</span><a href="#/Bestiario">Bestiário</a><span>/</span><span class="breadcrumb__current">${escapeHtml(e.title)}</span></nav>`}
+              ${npcCtx ? npcCtx.crumb : `<nav class="breadcrumb"><a href="#/Arcano">Livro do Arcano</a><span>/</span><a href="#/Bestiario">Bestiário</a><span>/</span><span class="breadcrumb__current">${escapeHtml(e.title)}</span></nav>`}
               <div class="beast-entry__title-row">
                 <span class="beast-entry__crest" aria-hidden="true">${iconOf('Bestiario')}</span>
                 <div class="beast-entry__identity">
@@ -6425,7 +6331,7 @@
       return `
         <article class="race-entry" style="--hue:${theme.hue}">
           <header class="race-entry__masthead">
-            <nav class="breadcrumb"><a href="#/">Codex</a><span>/</span><a href="#/Racas">Atlas das Raças</a><span>/</span><span class="breadcrumb__current">${escapeHtml(e.title)}</span></nav>
+            <nav class="breadcrumb"><a href="#/Arcano">Livro do Arcano</a><span>/</span><a href="#/Racas">Atlas das Raças</a><span>/</span><span class="breadcrumb__current">${escapeHtml(e.title)}</span></nav>
             <div class="race-entry__title-row">
               <span class="race-entry__emblem" aria-hidden="true">${raceEmblem}</span>
               <div class="race-entry__identity">
@@ -6526,7 +6432,7 @@
         ${raceEmblem ? `<div class="entry__subtype-emblem entry__subtype-emblem--race" aria-hidden="true">${raceEmblem}</div>` : ''}
         <header class="entry__portrait-header">
           <nav class="breadcrumb">
-            <a href="#/">Codex</a>
+            <a href="#/Arcano">Livro do Arcano</a>
             <span>/</span>
             <a href="#/${tabId}">${escapeHtml(tab.title)}</a>
             <span>/</span>
@@ -6563,7 +6469,7 @@
         <div class="entry__shade"></div>
         <div class="entry__hero-content">
           <nav class="breadcrumb">
-            <a href="#/">Codex</a>
+            <a href="#/Arcano">Livro do Arcano</a>
             <span>/</span>
             <a href="#/${tabId}">${escapeHtml(tab.title)}</a>
             <span>/</span>
@@ -6734,16 +6640,13 @@
   }
 
   function rowToNpc(row) {
-    // NPC trazido do Bestiário guarda uma cópia do endereço e não é dono do arquivo. Retrato enviado na mesa fica como está.
-    const antiga = !!row.image && !row.image_path && enderecoAntigo(row.image);
     return {
       id: row.id,
       tab: 'Bestiario',
       mesaId: row.mesa_id,
       title: row.title || 'NPC',
       summary: row.summary || '',
-      image: antiga ? '' : (row.image || ''),
-      imagemAntiga: antiga ? row.image : '',
+      image: row.image || '',
       imagePath: row.image_path || '',
       bodyHtml: row.body_html || '',
       tags: sanitizeTags(row.tags || []),
@@ -6874,7 +6777,7 @@
       mesa_id: mesaId,
       title: payload.title,
       summary: payload.summary || '',
-      image: payload.image || existing?.imagemAntiga || '',
+      image: payload.image || '',
       image_path: payload.imagePath || '',
       body_html: payload.bodyHtml || '',
       tags: payload.tags || [],
@@ -7142,11 +7045,11 @@
       </section>`;
   }
 
-  /* ── TOPO: Mesas, Livro e Painel ─────────────── */
-  function renderTopo(tab) {
-    const area = tab === 'Index' || tab === 'Mesas' ? 'mesas' : tab === 'Painel' ? 'painel' : 'livro';
+  /* ── TOPO: Mesas, Livros e Painel ────────────── */
+  function renderTopo(tab, action) {
+    const area = (tab === 'Index' && !action) || tab === 'Mesas' || tab === 'Persona' ? 'mesas' : tab === 'Painel' ? 'painel' : 'livro';
     document.body.dataset.area = area;
-    const itens = [['mesas', '#/', 'Mesas', iconOf('Mesas')], ['livro', '#/Arcano', 'Livro', iconOf('Arcano')]];
+    const itens = [['mesas', '#/', 'Mesas', iconOf('Mesas')], ['livro', '#/Livros', 'Livros', iconOf('Arcano')]];
     if (auth.isPlatina) itens.push(['painel', '#/Painel', 'Painel', iconOf('Painel')]);
     const html = itens.map(([id, href, nome, icone]) => `<a href="${href}" ${id === area ? 'aria-current="page"' : ''}>${icone}<span>${nome}</span></a>`).join('');
     document.getElementById('topoNav').innerHTML = html;
@@ -7290,7 +7193,7 @@
   }
 
   function chatAvatarHTML(s) {
-    const retrato = retratoAtual(s.image);
+    const retrato = s.image;
     if (retrato) return `<span class="chat-avatar"><img src="${escapeHtml(retrato)}" alt="" loading="lazy" decoding="async"></span>`;
     return `<span class="chat-avatar chat-avatar--initial" aria-hidden="true">${escapeHtml((s.name || '?').trim().charAt(0).toUpperCase())}</span>`;
   }
@@ -8888,7 +8791,7 @@
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fillStyle = T.tokenBg; ctx.fill();
     ctx.restore();
-    const img = combatImage(retratoAtual(p.image), o.redraw);
+    const img = combatImage(p.image, o.redraw);
     ctx.save();
     if (o.ghost) ctx.globalAlpha = 0.55;
     ctx.beginPath(); ctx.arc(cx, cy, r - 2, 0, Math.PI * 2); ctx.clip();
@@ -13559,7 +13462,7 @@
       <article class="entry char-sheet char-sheet--v2" id="charSheet" style="--hue:${theme.hue}"
                data-char-id="${escapeHtml(c.id)}" data-can-edit="${canEdit ? '1' : '0'}">
         <nav class="breadcrumb">
-          <a href="#/">Codex</a><span>/</span>
+          <a href="#/">Mesas</a><span>/</span>
           <a href="#/Persona">${escapeHtml(tab.title)}</a><span>/</span>
           <span class="breadcrumb__current">${escapeHtml(c.name || 'Ficha')}</span>
         </nav>
@@ -13766,7 +13669,7 @@
       <article class="entry char-sheet char-sheet--folio" id="charSheet" style="--hue:${theme.hue}" data-char-id="${escapeHtml(c.id)}" data-can-edit="${canEdit ? '1' : '0'}">
         ${c.mesaId
           ? `<nav class="breadcrumb"><a href="#/Mesas">Mesas</a><span>/</span><a href="#/Mesas/${encodeURIComponent(c.mesaId)}">${escapeHtml(mesaById(c.mesaId)?.name || 'Mesa')}</a><span>/</span><a href="${base}">Fichas</a><span>/</span><span class="breadcrumb__current">${escapeHtml(c.name || 'Ficha')}</span></nav>`
-          : `<nav class="breadcrumb"><a href="#/">Codex</a><span>/</span><a href="#/Persona">${escapeHtml(tab.title)}</a><span>/</span><span class="breadcrumb__current">${escapeHtml(c.name || 'Ficha')}</span></nav>`}
+          : `<nav class="breadcrumb"><a href="#/">Mesas</a><span>/</span><a href="#/Persona">${escapeHtml(tab.title)}</a><span>/</span><span class="breadcrumb__current">${escapeHtml(c.name || 'Ficha')}</span></nav>`}
 
         ${levelPanelHTML(c)}
 
@@ -14027,7 +13930,7 @@
   let raceAnatomyParallaxCleanup = null;
 
   function syncAmbientMode(tabId) {
-    const suspended = !!document.getElementById('authGate') || ((auth.canRead || !sb) && (tabId === 'Index' || tabId === 'Arcano' || tabId === 'Mesas'));
+    const suspended = !!document.getElementById('authGate') || ((auth.canRead || !sb) && (tabId === 'Index' || tabId === 'Livros' || tabId === 'Arcano' || tabId === 'Mesas'));
     window.dispatchEvent(new CustomEvent('arcano:ambient-mode', { detail: { suspended } }));
   }
 
@@ -14143,12 +14046,13 @@
       if (sequence !== renderSequence) return;
     }
 
-    renderSidenav(tab);
-    renderTopo(tab);
+    renderIndice(tab, action);
+    renderTopo(tab, action);
 
     let html;
     if (tab === 'Index' && !entry && !action) html = viewPlatformHome();
-    else if (tab === 'Arcano' && !entry && !action) html = viewHome();
+    else if (tab === 'Livros') html = viewLivros();
+    else if (tab === 'Arcano') html = viewArcano();
     else if (tab === 'Index' && action === 'editar') html = viewEditIndex();
     else if (mesaRoute) html = viewMesaRoute(mesaRoute);
     else if (tab === 'Painel') html = viewPanel();
@@ -14191,7 +14095,6 @@
         attachEditIndexForm();
         attachIndexEditButton();
         attachBackupButtons();
-        attachHomeParallax();
         attachSpellPageTurns();
         attachDeleteHandlers();
         attachCharacterDeleteHandlers();
@@ -18048,12 +17951,6 @@
     });
   }
 
-  function attachHomeParallax() {
-    if (sb && !auth.canRead) return;
-    const hero = document.querySelector('[data-home-parallax]');
-    if (hero) window.ArcanoAuthExperience?.mount(hero);
-  }
-
   /* ── NAVEGAÇÃO DO GRIMÓRIO ───────────────────── */
   function attachSpellPageTurns() {
     document.querySelectorAll('[data-spell-page-turn]').forEach((btn) => {
@@ -18170,79 +18067,9 @@
   }
 
   /* ── EVENT BINDINGS ───────────────────────────── */
-  let sidebarAutoCloseTimer = null;
-
-  function clearSidebarAutoClose() {
-    if (sidebarAutoCloseTimer) clearTimeout(sidebarAutoCloseTimer);
-    sidebarAutoCloseTimer = null;
-  }
-
-  function closeSidebar() {
-    clearSidebarAutoClose();
-    appShell.classList.remove('is-menu-open');
-    document.body.classList.remove('is-overlay-open');
-    menuBtn?.setAttribute('aria-expanded', 'false');
-  }
-
-  function scheduleSidebarAutoClose(delay = 7200) {
-    clearSidebarAutoClose();
-    if (!appShell.classList.contains('is-menu-open')) return;
-    sidebarAutoCloseTimer = setTimeout(closeSidebar, delay);
-  }
-
-  function openSidebar() {
-    appShell.classList.add('is-menu-open');
-    document.body.classList.add('is-overlay-open');
-    menuBtn?.setAttribute('aria-expanded', 'true');
-  }
-
-  function toggleSidebar() {
-    if (appShell.classList.contains('is-menu-open')) closeSidebar();
-    else openSidebar();
-  }
-
   function bindEvents() {
     window.addEventListener('hashchange', () => {
-      closeSidebar();
       render();
-    });
-
-    menuBtn.addEventListener('click', toggleSidebar);
-
-    const sidebarBackdrop = document.getElementById('sidebarBackdrop');
-    if (sidebarBackdrop) {
-      sidebarBackdrop.addEventListener('click', closeSidebar);
-    }
-
-    const sidenav = document.getElementById('sidenav');
-    if (sidenav) {
-      sidenav.addEventListener('click', (e) => {
-        const groupToggle = e.target.closest('.sidenav__group-toggle');
-        if (groupToggle) {
-          const group = groupToggle.closest('.sidenav__group');
-          const opening = !group.classList.contains('is-open');
-          sidenav.querySelectorAll('.sidenav__group').forEach((item) => {
-            const active = item === group && opening;
-            item.classList.toggle('is-open', active);
-            item.querySelector('.sidenav__group-toggle')?.setAttribute('aria-expanded', String(active));
-            const subnav = item.querySelector('.sidenav__subnav');
-            if (subnav) subnav.hidden = !active;
-          });
-          scheduleSidebarAutoClose();
-          return;
-        }
-
-        if (e.target.closest('.sidenav__item')) {
-          closeSidebar();
-        }
-      });
-      sidenav.addEventListener('pointerenter', () => scheduleSidebarAutoClose(11000));
-      sidenav.addEventListener('pointerleave', () => scheduleSidebarAutoClose(4200));
-      sidenav.addEventListener('focusin', () => scheduleSidebarAutoClose(10000));
-    }
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && appShell.classList.contains('is-menu-open')) closeSidebar();
     });
 
     const mobileSearchBtn = document.getElementById('mobileSearchBtn');
