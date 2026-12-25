@@ -7,7 +7,7 @@
   const M='11111111-1111-1111-1111-111111111111';
   const now = new Date().toISOString();
   const db = window.__db = {
-    access_requests:[{user_id:uid,email:'t@t.test',display_name:'Teste',status:'approved',tier:'bronze'}],
+    access_requests:[{user_id:uid,email:'t@t.test',display_name:'Teste',status:'approved',tier:window.__TIER||'bronze'}],
     mesas:[{id:M,name:'Mesa de teste',system:'arcano',owner_id:MASTER,invite_code:'x',created_at:now}],
     mesa_members:[{mesa_id:M,user_id:MASTER,role:'mestre',display_name:'Mestre',joined_at:now},{mesa_id:M,user_id:PLAYER,role:'jogador',display_name:'Jogador',joined_at:now}],
     mesa_npcs:[{id:'npc1',mesa_id:M,title:'Guarda',visible:true,fields:{},combat:{cur:3,max:10,conds:['Sangrando']},created_at:now}],
@@ -22,6 +22,7 @@
       {id:'besta2',tab:'Bestiario',title:'Vela Nova',summary:'',image:'assets/images/Logo.webp?x=/stories/a-1798800000000.webp',subtype:'',tags:[],created_at:now,fields:{}},
       {id:'besta1',tab:'Bestiario',title:'Dragao',summary:'',image:'assets/images/bestiary/cao-de-pavio.webp',subtype:'',tags:[],created_at:now,fields:{PartesHP:[{name:'Corpo',hp:'200'}],Atributos:{'Força':20,Destreza:18},Habilidades:[{name:'Mordida',description:'x',combat:{uso:'ataque',alcance:1,dano:[{dados:'4d6',tipo:'fisico'}]}}]}}]
   };
+  db.stories.push(...(window.__EXTRA || []));
   // Como o gatilho do banco: toda gravação do combate recebe um carimbo novo.
   let tick0=Date.now(); const stamp=window.__stamp=(r)=>{r.updated_at=new Date(++tick0).toISOString();return r;};
   const log = window.__log = []; const listeners = []; window.__echo = 120; window.__lat = 40;

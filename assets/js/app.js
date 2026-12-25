@@ -7,6 +7,7 @@
 
   const ARCHIVE = window.ARCANO_ARCHIVE;
   if (!ARCHIVE) return;
+  const ARCANO = window.ArcanoSistemas.arcano;
 
   const TAB_ALIASES = { Grupos: 'Historias' };
   const canonicalTabId = (id) => TAB_ALIASES[id] || id;
@@ -151,11 +152,9 @@
   const SPELL_TYPE_KEYS = Object.keys(SPELL_TYPES);
   const isSpellType = (t) => SPELL_TYPE_KEYS.includes(t);
 
-  const DURATION_OPTIONS = ['1 turno', '2 turnos', '3 turnos', '4 turnos', '5 turnos', '6 turnos', '7 turnos', '8 turnos', '9 turnos', '10 turnos', 'instantâneo', 'concentração'];
-  const ACTIVATION_OPTIONS = ['Sempre ativa', 'Ao receber dano', 'Ao iniciar combate', 'Quando HP < X%', 'Manual (custo MP)'];
-  const SPELL_CLASSIFICATIONS = ['Ancestral', 'T\u00e9cnica', 'Codificada', 'Fragmentada'];
-  const SPELL_CONTROL_LEVELS = ['Selvagem', 'Inst\u00e1vel', 'Moldada', 'Refinada', 'Codificada', 'Degradada'];
-  const SPELL_USE_FORMS = ['Instinto', 'Tradi\u00e7\u00e3o', 'T\u00e9cnica', 'Tecnologia', 'Anomalia'];
+  const SPELL_CLASSIFICATIONS = ARCANO.magias.classificacoes;
+  const SPELL_CONTROL_LEVELS = ARCANO.magias.controles;
+  const SPELL_USE_FORMS = ARCANO.magias.formasDeUso;
 
   /* Afinidades: cada uma carrega seu tema visual arcano. */
   const SPELL_AFFINITIES = {
@@ -164,61 +163,21 @@
     'Druídico': { label: 'Druídico', hue: 140, accent: '#4ade80', glow: '#22c55e', icon: '🌿', rune: 'M12 22c0-6 0-10 3-13M12 22c0-6 0-10-3-13M12 9c0-4 2-6 5-7M12 9c0-4-2-6-5-7' },
     Celestial: { label: 'Celestial', hue: 46,  accent: '#fcd34d', glow: '#fbbf24', icon: '✧', rune: 'M12 2l2.4 6.5L21 11l-6.6 2.5L12 20l-2.4-6.5L3 11l6.6-2.5L12 2z' }
   };
-  const SPELL_AFFINITY_KEYS = Object.keys(SPELL_AFFINITIES);
   const affinityMeta = (name) => SPELL_AFFINITIES[name] || { label: name || '—', hue: 268, accent: 'var(--primary-2)', glow: 'var(--primary)', icon: '✦', rune: '' };
 
-  const SPELL_SCOPES = {
-    Dano:      '#f43f5e',
-    Cura:      '#10b981',
-    Buff:      '#3b82f6',
-    Debuff:    '#f59e0b',
-    Controle:  '#a855f7',
-    Utilidade: '#9ca3af'
-  };
-  const SPELL_SCOPE_KEYS = Object.keys(SPELL_SCOPES);
-  const scopeColor = (s) => SPELL_SCOPES[s] || '#9ca3af';
-  const scopeIcon = (s) => ({ Dano: '⚔', Cura: '✚', Buff: '▲', Debuff: '▼', Controle: '✦', Utilidade: '◈' }[s] || '◆');
-  const SCOPE_PLACEHOLDERS = {
-    Dano:      'Ex.: 2d6 de dano de fogo na área',
-    Cura:      'Ex.: cura 1d8 + modificador de Sabedoria',
-    Buff:      'Ex.: +2 em Destreza por 3 turnos',
-    Debuff:    'Ex.: -2 na Defesa do alvo até o fim do combate',
-    Controle:  'Ex.: empurra 2 quadrados / atordoa por 1 turno',
-    Utilidade: 'Ex.: ilumina 5q de raio / revela o invisível'
-  };
-
   /* Unidades de custo — a magia não cobra necessariamente MP. */
-  const COST_UNITS = ['MP', 'HP'];
+  const COST_UNITS = ARCANO.magias.custos;
 
   /* ── USO EM COMBATE ─────────────────────────────
      Um formato só para magias, itens e habilidades de bestas. O grid de combate
      lê estes campos; o texto livre continua sendo a regra escrita para a mesa.
      Guardado em fields.Combate (magias e itens) e em ability.combat (bestas). */
   /* COMBATE:PARSER:START */
-  const COMBAT_ATTRS = ['Força', 'Destreza', 'Resistência', 'Inteligência', 'Sabedoria', 'Carisma'];
-  const COMBAT_USES = { ataque: 'Ataque contra a DA', efeito: 'Efeito sem rolagem', nenhum: 'Não usa no grid' };
-  const COMBAT_ACTIONS = { acao: 'Gasta a ação', livre: 'Livre', movimento: 'Gasta o movimento' };
-  const COMBAT_TARGETS = { inimigos: 'Inimigos', aliados: 'Aliados', todos: 'Qualquer criatura', proprio: 'Só o próprio' };
-  const COMBAT_SHAPES = {
-    alvo: 'Alvo único', quadrado: 'Quadrado', raio: 'Raio', cone: 'Cone', linha: 'Linha', cena: 'Toda a cena'
-  };
-  const COMBAT_DAMAGE_TYPES = { fisico: 'Físico', magico: 'Mágico', cura: 'Cura' };
-  const COMBAT_MOD_STATS = [
-    'Força', 'Destreza', 'Resistência', 'Inteligência', 'Sabedoria', 'Carisma',
-    'Movimento', 'DA', 'Iniciativa', 'Resultado Final', 'Ataques extras', 'Ações extras'
-  ];
-  const COMBAT_EFFECTS = [
-    'Atordoamento', 'Cegueira', 'Condutividade', 'Corte de Cura', 'Dano por Tempo', 'Iluminação',
-    'Escurecimento', 'Marcar Alvo', 'Desorientação', 'Pânico', 'Consumo de Mana', 'Propagação',
-    'Imobilização', 'Silêncio', 'Veneno', 'Queimadura', 'Combustão Direta', 'Dano de Fogo Arcano'
-  ];
-  const COMBAT_LEVELS = ['', 'I', 'II', 'III', 'IV', 'V'];
+  const {
+    atributos: COMBAT_ATTRS, usos: COMBAT_USES, acoes: COMBAT_ACTIONS, alvos: COMBAT_TARGETS, formas: COMBAT_SHAPES, danos: COMBAT_DAMAGE_TYPES,
+    muda: COMBAT_MOD_STATS, efeitos: COMBAT_EFFECTS, niveis: COMBAT_LEVELS, atributoDaForma: COMBAT_USEFORM_ATTR
+  } = ARCANO.combate;
   const COMBAT_COST_UNITS = ['MP', 'HP', 'Carga'];
-  /* Atributo do ataque mágico, pela Forma de Uso (regra Combate em Grid). */
-  const COMBAT_USEFORM_ATTR = {
-    'Técnica': 'Inteligência', 'Tecnologia': 'Inteligência',
-    'Instinto': 'Sabedoria', 'Tradição': 'Sabedoria', 'Anomalia': 'Carisma'
-  };
 
   const cbNorm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const cbInt = (v, min = 0, max = 999) => {
@@ -409,7 +368,8 @@
       const c = combatParseDamage(cureScope.detalhe, 'cura');
       c.dano.forEach((x) => { x.tipo = 'cura'; cb.dano.push(x); });
     }
-    cb.efeitos = combatParseEffects(allText);
+    /* A descrição é narrativa ("em silêncio" não é o efeito Silêncio): efeito sai só da regra. */
+    cb.efeitos = combatParseEffects([scopeText, f['Efeito Contínuo'], f['Efeito Adicional']].filter(Boolean).join(' \n'));
     const extra = cbNorm(scopeText).match(/ate (duas|tres|quatro|cinco|\d+) conjurac/);
     if (extra) {
       const n = { duas: 2, tres: 3, quatro: 4, cinco: 5 }[extra[1]] || parseInt(extra[1], 10) || 1;
@@ -742,7 +702,7 @@
     if (Array.isArray(f.Escopos)) {
       return f.Escopos
         .map((s) => (s && typeof s === 'object')
-          ? { tipo: s.tipo, detalhe: s.detalhe || '' }
+          ? { tipo: s.tipo, detalhe: s.detalhe || '', ...(s.auto ? { auto: true } : {}) }
           : { tipo: String(s), detalhe: '' })
         .filter((s) => s.tipo);
     }
@@ -755,12 +715,6 @@
     }
     return names.map((n) => String(n).trim()).filter(Boolean).map((tipo) => ({ tipo, detalhe: '' }));
   }
-  const spellScopeNames = (fields) => spellScopeEntries(fields).map((s) => s.tipo);
-  function spellScopePills(names, extraClass = '') {
-    return (names || []).map((s) =>
-      `<span class="scope-pill ${extraClass}" style="--pill:${scopeColor(s)}">${escapeHtml(s)}</span>`
-    ).join('');
-  }
   /* "12 MP", "5 HP" ou "—" quando sem custo. */
   function formatCusto(fields) {
     const f = fields || {};
@@ -771,8 +725,8 @@
   }
   const SPELL_EFFECT_SYMBOLS = ['✦', '✧', '✶', '✷', '☉', '☽', '☿', '⬡', '◆', '◇', '▲', '▼', '⚔', '✚', '!', '+'];
   const SPELL_EFFECT_COLORS = ['#22d3ee', '#f5b84b', '#f05264', '#a78bfa', '#4ade80', '#fb923c'];
-  const SPELL_EFFECT_TYPES = ['Gatilho', 'Dano', 'Cura', 'Buff', 'Debuff', 'Controle', 'Condição', 'Complicação', 'Especial'];
-  const SPELL_EFFECT_DURATIONS = ['Instantâneo', '1 turno', '2 turnos', '3 turnos', 'Cena', 'Até dissipar', 'Permanente'];
+  const SPELL_EFFECT_TYPES = ARCANO.magias.notas;
+  const SPELL_EFFECT_DURATIONS = ARCANO.magias.notasDuram;
 
   function safeSpellEffectColor(value, fallback = SPELL_EFFECT_COLORS[0]) {
     const color = String(value || '').trim();
@@ -843,86 +797,6 @@
     return normalized;
   }
 
-  function spellEffectFormRowHTML(effect = {}, index = 0) {
-    const draft = spellEffectDraft(effect, index);
-    const symbolButtons = SPELL_EFFECT_SYMBOLS.map((symbol) => `
-      <button type="button" class="spell-effect-symbol ${symbol === draft.symbol ? 'is-active' : ''}" data-effect-symbol="${escapeHtml(symbol)}" aria-pressed="${symbol === draft.symbol}">
-        ${escapeHtml(symbol)}
-      </button>`).join('');
-    const colorButtons = SPELL_EFFECT_COLORS.map((color) => `
-      <button type="button" class="spell-effect-color ${color === draft.color ? 'is-active' : ''}" data-effect-color="${escapeHtml(color)}" style="--swatch:${escapeHtml(color)}" aria-pressed="${color === draft.color}"></button>`).join('');
-    const typeOptions = SPELL_EFFECT_TYPES.map((type) => `<option value="${escapeHtml(type)}" ${type === draft.type ? 'selected' : ''}>${escapeHtml(type)}</option>`).join('');
-    const durationOptions = SPELL_EFFECT_DURATIONS.map((duration) => `<option value="${escapeHtml(duration)}" ${duration === draft.duration ? 'selected' : ''}>${escapeHtml(duration)}</option>`).join('');
-    return `
-      <article class="spell-effect-form-row" data-effect-row style="--effect:${escapeHtml(draft.color)}">
-        <input type="hidden" data-effect-symbol-value value="${escapeHtml(draft.symbol)}">
-        <input type="hidden" data-effect-color-value value="${escapeHtml(draft.color)}">
-        <div class="spell-effect-form-row__top">
-          <div class="spell-effect-preview" aria-hidden="true">
-            <span class="spell-effect-preview__symbol">${escapeHtml(draft.symbol)}</span>
-            <span class="spell-effect-preview__label">Nota ${index + 1}</span>
-          </div>
-          <button type="button" class="spell-effect-remove" data-effect-remove aria-label="Remover efeito">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-          </button>
-        </div>
-        <div class="spell-effect-form-row__grid">
-          <label class="spell-effect-field spell-effect-field--title">
-            <span>Título da nota</span>
-            <input type="text" class="create-form__input" data-effect-title maxlength="80" placeholder="Ex.: Chamas persistentes" value="${escapeHtml(draft.title)}">
-          </label>
-          <label class="spell-effect-field spell-effect-field--select">
-            <span>Tipo</span>
-            <select class="create-form__input" data-effect-type>
-              <option value="">Livre</option>
-              ${typeOptions}
-            </select>
-          </label>
-          <label class="spell-effect-field spell-effect-field--select">
-            <span>Duração</span>
-            <select class="create-form__input" data-effect-duration>
-              <option value="">Sem duração</option>
-              ${durationOptions}
-            </select>
-          </label>
-        </div>
-        <label class="spell-effect-field spell-effect-field--text">
-          <span>O que acontece</span>
-          <textarea class="create-form__input spell-textarea" data-effect-text rows="3" placeholder="Descreva a condição, benefício, penalidade, evolução ou variação desse efeito.">${escapeHtml(draft.text)}</textarea>
-        </label>
-        <div class="spell-effect-customize">
-          <div>
-            <span class="spell-effect-customize__label">Símbolo</span>
-            <div class="spell-effect-symbols">${symbolButtons}</div>
-          </div>
-          <div>
-            <span class="spell-effect-customize__label">Cor</span>
-            <div class="spell-effect-colors">${colorButtons}</div>
-          </div>
-        </div>
-      </article>`;
-  }
-
-  function spellEffectCardHTML(effect = {}, index = 0) {
-    const draft = spellEffectDraft(effect, index);
-    if (!draft.title && !draft.text) return '';
-    const title = draft.title || `Efeito ${index + 1}`;
-    const meta = [draft.type, draft.duration].filter(Boolean);
-    return `
-      <article class="spell-effect-card" style="--effect:${escapeHtml(draft.color)}">
-        <div class="spell-effect-card__sigil" aria-hidden="true"><span>${escapeHtml(draft.symbol)}</span></div>
-        <div class="spell-effect-card__body">
-          <div class="spell-effect-card__head">
-            <h3>${escapeHtml(title)}</h3>
-            ${meta.length ? `<div class="spell-effect-card__meta">${meta.map((item) => `<span>${escapeHtml(item)}</span>`).join('')}</div>` : ''}
-          </div>
-          ${draft.text ? `<p>${escapeHtml(draft.text)}</p>` : ''}
-        </div>
-      </article>`;
-  }
-
-  const isMagiasTab = (id) => canonicalTabId(id) === 'Magias';
-
   function spellField(fields, ...keys) {
     const source = fields || {};
     for (const key of keys) {
@@ -942,93 +816,6 @@
       control: SPELL_CONTROL_LEVELS.includes(controlRaw) ? controlRaw : '',
       useForm: SPELL_USE_FORMS.includes(useRaw) ? useRaw : ''
     };
-  }
-
-  const EMPTY_SPELL_FILTERS = { type: '', affinity: '', classification: '' };
-  function normalizeSpellFilters(filters) {
-    const src = filters || {};
-    const type = isSpellType(src.type) ? src.type : '';
-    const affinity = SPELL_AFFINITY_KEYS.includes(src.affinity) ? src.affinity : '';
-    const classification = SPELL_CLASSIFICATIONS.includes(src.classification) ? src.classification : '';
-    return { type, affinity, classification };
-  }
-  function hasSpellFilters(filters) {
-    const f = normalizeSpellFilters(filters);
-    return !!(f.type || f.affinity || f.classification);
-  }
-  function spellFilterStats(entries) {
-    const types = SPELL_TYPE_KEYS.map((key) => ({ key, label: SPELL_TYPES[key].label, count: 0 }));
-    const affinities = SPELL_AFFINITY_KEYS.map((key) => ({ key, label: SPELL_AFFINITIES[key].label, count: 0, meta: SPELL_AFFINITIES[key] }));
-    const classifications = SPELL_CLASSIFICATIONS.map((key) => ({ key, label: key, count: 0 }));
-    const byType = Object.fromEntries(types.map((row) => [row.key, row]));
-    const byAffinity = Object.fromEntries(affinities.map((row) => [row.key, row]));
-    const byClassification = Object.fromEntries(classifications.map((row) => [row.key, row]));
-
-    entries.forEach((entry) => {
-      const fields = entry.fields || {};
-      const type = isSpellType(entry.subtype) ? entry.subtype : 'ativa';
-      const arcane = normalizeSpellArcaneFields(fields);
-      if (byType[type]) byType[type].count += 1;
-      if (byAffinity[fields['Afinidade']]) byAffinity[fields['Afinidade']].count += 1;
-      if (byClassification[arcane.classificacao]) byClassification[arcane.classificacao].count += 1;
-    });
-
-    return {
-      types: types.filter((row) => row.count > 0),
-      affinities: affinities.filter((row) => row.count > 0),
-      classifications: classifications.filter((row) => row.count > 0)
-    };
-  }
-  function spellFilterLabel(key, value) {
-    if (!value) return '';
-    if (key === 'type') return SPELL_TYPES[value]?.label || value;
-    if (key === 'affinity') return SPELL_AFFINITIES[value]?.label || value;
-    if (key === 'classification') return value;
-    return value;
-  }
-
-  function spellActiveFilterLabels(filters) {
-    const active = normalizeSpellFilters(filters);
-    return Object.entries(active)
-      .filter(([, value]) => !!value)
-      .map(([key, value]) => spellFilterLabel(key, value))
-      .filter(Boolean);
-  }
-
-  function spellCategoryFiltersHTML(entries, filters, open = false) {
-    const active = normalizeSpellFilters(filters);
-    const stats = spellFilterStats(entries);
-    if (!stats.types.length && !stats.affinities.length && !stats.classifications.length) return '';
-
-    const group = (label, key, rows, renderLabel) => rows.length ? `
-      <div class="spell-filter-group" aria-label="${escapeHtml(label)}">
-        <span class="spell-filter-group__label">${escapeHtml(label)}</span>
-        <div class="spell-filter-group__chips">
-          <button type="button" class="spell-filter-chip ${!active[key] ? 'is-active' : ''}" data-spell-filter="${key}" data-spell-filter-value="">
-            Todas
-          </button>
-          ${rows.map((row) => `
-            <button type="button" class="spell-filter-chip ${active[key] === row.key ? 'is-active' : ''}"
-                    data-spell-filter="${key}" data-spell-filter-value="${escapeHtml(row.key)}"
-                    ${row.meta ? `style="--chip-hue:${row.meta.hue};--chip-color:${row.meta.accent}"` : ''}>
-              ${renderLabel(row)}
-              <small>${row.count}</small>
-            </button>
-          `).join('')}
-        </div>
-      </div>` : '';
-
-    return `
-      <section class="spell-filter-panel ${open ? 'is-open' : ''}" aria-label="Filtros de magia" ${open ? '' : 'hidden'}>
-        <div class="spell-filter-panel__head">
-          <span>Filtros do grim\u00f3rio</span>
-          ${hasSpellFilters(active) ? '<button type="button" class="spell-filter-reset" data-spell-filter-reset>Limpar filtros</button>' : ''}
-        </div>
-        ${group('Tipo', 'type', stats.types, (row) => `<span>${escapeHtml(SPELL_TYPES[row.key].badge)}</span>`)}
-        ${group('Afinidade', 'affinity', stats.affinities, (row) => `<span class="spell-filter-chip__icon">${row.meta.icon}</span><span>${escapeHtml(row.label)}</span>`)}
-        ${group('Classifica\u00e7\u00e3o', 'classification', stats.classifications, (row) => `<span>${escapeHtml(row.label)}</span>`)}
-      </section>
-    `;
   }
 
   /* Raridades possiveis em ordem crescente. As classes CSS batem com .rarity-chip--<x>. */
@@ -3489,19 +3276,18 @@
   }
 
   /* ── CATEGORY VIEW ────────────────────────────── */
-  function viewCategory(tabId, query, selectedTag, spellFilters) {
+  function viewCategory(tabId, query, selectedTag) {
     if (tabId === 'Eras') return viewChronoscope();
     if (tabId === 'Itens') return viewItensCategory();
+    if (LIVRO_EM_BLOCOS[tabId]) return viewAcervo(tabId);
     const tab = tabById(tabId);
     if (!tab) return viewNotFound(tabId);
     const theme = themeOf(tabId);
     const all = entriesIn(tabId);
     const q = normalize(query || '');
-    const spellTab = isMagiasTab(tabId);
     const beastTab = tabId === 'Bestiario';
     const raceTab = tabId === 'Racas';
-    const tag = spellTab ? '' : tagKey(selectedTag || '');
-    const spellFilter = normalizeSpellFilters(spellFilters);
+    const tag = tagKey(selectedTag || '');
     const beastFilter = normalizeBeastFilters(categoryState[tabId]?.beast || EMPTY_BEAST_FILTERS);
     const raceFilter = normalizeRaceFilters(categoryState[tabId]?.race || EMPTY_RACE_FILTERS);
     const tagStats = categoryTagStats(all);
@@ -3509,14 +3295,6 @@
       const entryTags = sanitizeTags(e.tags);
       const matchesTag = !tag || entryTags.some((t) => tagKey(t.label) === tag);
       if (!matchesTag) return false;
-      if (spellTab) {
-        const fields = e.fields || {};
-        const type = isSpellType(e.subtype) ? e.subtype : 'ativa';
-        const arcane = normalizeSpellArcaneFields(fields);
-        if (spellFilter.type && type !== spellFilter.type) return false;
-        if (spellFilter.affinity && fields['Afinidade'] !== spellFilter.affinity) return false;
-        if (spellFilter.classification && arcane.classificacao !== spellFilter.classification) return false;
-      }
       if (beastTab) {
         const fields = e.fields || {};
         if (beastFilter.threat && normalize(fields.Perigo) !== normalize(beastFilter.threat)) return false;
@@ -3537,31 +3315,25 @@
     });
 
     const showCreate = isCreatable(tabId) && auth.isAdmin;
-    const totalCards = list.length + (showCreate && !spellTab && !beastTab && !raceTab ? 1 : 0);
-    const activeTagLabel = !spellTab ? (tagStats.find((t) => t.key === tag)?.label || '') : '';
-    const spellFiltersOpen = spellTab && !!(categoryState[tabId]?.spellFiltersOpen);
+    const totalCards = list.length + (showCreate && !beastTab && !raceTab ? 1 : 0);
+    const activeTagLabel = tagStats.find((t) => t.key === tag)?.label || '';
     const beastFiltersOpen = beastTab && !!(categoryState[tabId]?.beastFiltersOpen);
     const raceFiltersOpen = raceTab && !!(categoryState[tabId]?.raceFiltersOpen);
-    const spellFilterLabels = spellActiveFilterLabels(spellFilter);
     const beastFilterLabels = Object.values(beastFilter).filter(Boolean);
     const raceFilterLabels = Object.values(raceFilter).filter(Boolean);
-    const totalLabel = spellTab
-      ? (all.length === 1 ? 'magia' : 'magias')
-      : beastTab
+    const totalLabel = beastTab
         ? (all.length === 1 ? 'criatura' : 'criaturas')
         : raceTab
           ? (all.length === 1 ? 'raça' : 'raças')
         : (all.length === 1 ? 'registro' : 'registros');
-    const visibleCountLabel = spellTab
-      ? `${list.length} ${list.length === 1 ? 'magia vis\u00edvel' : 'magias vis\u00edveis'}`
-      : beastTab
+    const visibleCountLabel = beastTab
         ? `${list.length} ${list.length === 1 ? 'criatura visível' : 'criaturas visíveis'}`
         : raceTab
           ? `${list.length} ${list.length === 1 ? 'raça visível' : 'raças visíveis'}`
         : `${totalCards} ${totalCards === 1 ? 'item' : 'itens'}`;
 
     return `
-      <section class="cat-hero ${spellTab ? 'cat-hero--magias' : ''} ${beastTab ? 'cat-hero--bestiario' : ''} ${raceTab ? 'cat-hero--racas' : ''}" style="--hue:${theme.hue}">
+      <section class="cat-hero ${beastTab ? 'cat-hero--bestiario' : ''} ${raceTab ? 'cat-hero--racas' : ''}" style="--hue:${theme.hue}">
         <div class="cat-hero__icon">${iconOf(tabId)}</div>
         <div class="cat-hero__body">
           <span class="cat-hero__eyebrow">${escapeHtml(theme.label)}</span>
@@ -3569,28 +3341,23 @@
           <p class="cat-hero__tone">${escapeHtml(tab.tone || '')}</p>
           <div class="cat-hero__meta">
             <span class="badge"><strong>${all.length}</strong> ${totalLabel}</span>
-            ${!spellTab && showCreate ? '<span class="badge badge-soft">Cria\u00e7\u00e3o aberta</span>' : ''}
+            ${showCreate ? '<span class="badge badge-soft">Cria\u00e7\u00e3o aberta</span>' : ''}
           </div>
         </div>
-        ${(spellTab || beastTab || raceTab) && showCreate ? `
-          <a href="#/${tabId}/criar" class="spell-primary-action ${beastTab ? 'beast-primary-action' : ''} ${raceTab ? 'race-primary-action' : ''}" aria-label="Criar nova ${beastTab ? 'criatura' : (raceTab ? 'raça' : 'magia')}">
+        ${(beastTab || raceTab) && showCreate ? `
+          <a href="#/${tabId}/criar" class="spell-primary-action ${beastTab ? 'beast-primary-action' : ''} ${raceTab ? 'race-primary-action' : ''}" aria-label="Criar nova ${beastTab ? 'criatura' : 'raça'}">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-            <span>Nova ${beastTab ? 'criatura' : (raceTab ? 'raça' : 'magia')}</span>
+            <span>Nova ${beastTab ? 'criatura' : 'raça'}</span>
           </a>` : ''}
       </section>
 
-      <section class="filter-bar ${spellTab ? 'filter-bar--magias' : ''} ${beastTab ? 'filter-bar--bestiario' : ''} ${raceTab ? 'filter-bar--racas' : ''}">
+      <section class="filter-bar ${beastTab ? 'filter-bar--bestiario' : ''} ${raceTab ? 'filter-bar--racas' : ''}">
         <label class="filter-search">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-          <input id="catSearch" type="search" placeholder="${spellTab ? 'Buscar magia, afinidade, efeito...' : (beastTab ? 'Buscar criatura, habitat, habilidade...' : (raceTab ? 'Buscar raça, origem ou aptidão...' : `Filtrar em ${escapeHtml(tab.title)}...`))}" value="${escapeHtml(query || '')}" autocomplete="off">
+          <input id="catSearch" type="search" placeholder="${beastTab ? 'Buscar criatura, habitat, habilidade...' : (raceTab ? 'Buscar raça, origem ou aptidão...' : `Filtrar em ${escapeHtml(tab.title)}...`)}" value="${escapeHtml(query || '')}" autocomplete="off">
         </label>
         <span class="filter-count">${escapeHtml(visibleCountLabel)}</span>
-        ${spellTab ? `
-          <button type="button" class="spell-filter-toggle ${spellFiltersOpen ? 'is-open' : ''}" data-spell-filter-toggle aria-expanded="${spellFiltersOpen ? 'true' : 'false'}">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
-            <span>Filtros</span>
-            ${spellFilterLabels.length ? `<b>${spellFilterLabels.length}</b>` : ''}
-          </button>` : beastTab && all.length ? `
+        ${beastTab && all.length ? `
           <button type="button" class="beast-filter-toggle ${beastFiltersOpen ? 'is-open' : ''}" data-beast-filter-toggle aria-expanded="${beastFiltersOpen ? 'true' : 'false'}">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
             <span>Filtros</span>
@@ -3603,18 +3370,11 @@
           </button>` : ''}
       </section>
 
-      ${spellTab && spellFilterLabels.length ? `
-        <div class="spell-active-filters">
-          ${spellFilterLabels.map((label) => `<span>${escapeHtml(label)}</span>`).join('')}
-        </div>` : ''}
-
-      ${spellTab ? spellCategoryFiltersHTML(all, spellFilter, spellFiltersOpen) : ''}
-
       ${beastTab ? beastCategoryFiltersHTML(all, beastFilter, beastFiltersOpen) : ''}
 
       ${raceTab ? raceCategoryFiltersHTML(all, raceFilter, raceFiltersOpen) : ''}
 
-      ${(!spellTab && tagStats.length) ? `
+      ${(tagStats.length) ? `
         <section class="tag-filter" aria-label="Filtrar por tag">
           <button type="button" class="tag-filter__chip ${!tag ? 'is-active' : ''}" data-tag-filter="">
             Todas
@@ -3634,10 +3394,10 @@
         </div>
       ` : ''}
 
-      ${(list.length === 0 && (!showCreate || spellTab || beastTab || raceTab)) ? emptyStateHTML(tab) : `
-        <section class="entry-grid ${spellTab ? 'entry-grid--magias' : ''} ${beastTab ? 'entry-grid--bestiario' : ''} ${raceTab ? 'entry-grid--racas' : ''}">
-          ${showCreate && !spellTab && !beastTab && !raceTab ? createCardHTML(tabId) : ''}
-          ${list.map((e, i) => entryCardHTML(e, i + ((showCreate && !spellTab && !beastTab && !raceTab) ? 1 : 0))).join('')}
+      ${(list.length === 0 && (!showCreate || beastTab || raceTab)) ? emptyStateHTML(tab) : `
+        <section class="entry-grid ${beastTab ? 'entry-grid--bestiario' : ''} ${raceTab ? 'entry-grid--racas' : ''}">
+          ${showCreate && !beastTab && !raceTab ? createCardHTML(tabId) : ''}
+          ${list.map((e, i) => entryCardHTML(e, i + ((showCreate && !beastTab && !raceTab) ? 1 : 0))).join('')}
         </section>
       `}
     `;
@@ -3645,7 +3405,7 @@
 
   function createCardHTML(tabId) {
     const theme = themeOf(tabId);
-    const noun = isMagiasTab(tabId) ? 'magia' : (tabId === 'Itens' ? 'item' : (tabId === 'Racas' ? 'raça' : (tabId === 'Bestiario' ? 'criatura' : 'história')));
+    const noun = tabId === 'Itens' ? 'item' : (tabId === 'Racas' ? 'raça' : (tabId === 'Bestiario' ? 'criatura' : 'história'));
     const title = tabById(tabId)?.title || tabId;
     return `
       <a href="#/${tabId}/criar" class="entry-card create-card" style="--hue:${theme.hue};--delay:0ms" aria-label="Criar nova ${noun} em ${escapeHtml(title)}">
@@ -3732,7 +3492,6 @@
   }
 
   function entryCardHTML(e, i) {
-    if (isMagiasTab(e.tab)) return spellCardHTML(e, i);
     if (e.tab === 'Bestiario') return beastCardHTML(e, i);
     if (e.tab === 'Racas') return raceCardHTML(e, i);
     const theme = themeOf(e.tab);
@@ -4573,7 +4332,7 @@
       return viewNotFound(entryId);
     }
 
-    if (isMagiasTab(tabId)) return spellCreateView(tabId, entryId, editing, existingEntry);
+    if (LIVRO_EM_BLOCOS[tabId]) return viewOficina(tabId, { entry: editing ? existingEntry : null });
 
     const theme = themeOf(tabId);
     const portrait = isPortrait(tabId);
@@ -4827,934 +4586,98 @@
   }
 
   /* ── MAGIAS: criação / edição ─────────────────── */
-  function spellSelectHTML(id, options, selected, placeholder) {
-    return `
-      <div class="spell-select">
-        <select id="${id}" class="spell-input">
-          <option value="" disabled ${selected ? '' : 'selected'}>${escapeHtml(placeholder || '—')}</option>
-          ${options.map((o) => `<option value="${escapeHtml(o)}" ${o === selected ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}
-        </select>
-        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
-      </div>`;
+  /* ── PARTES EM BLOCOS ─────────────────────────────
+     Criar, lista e página saem de assets/js/blocos.js; as regras, de assets/js/sistemas/arcano.js. */
+  const LIVRO_EM_BLOCOS = { Magias: ARCANO.partes.magia };
+  const valorDoLivro = (e) => LIVRO_EM_BLOCOS[canonicalTabId(e.tab)].ler(e, {
+    combate: combatOfEntry(e).combat, notas: normalizeSpellEffects(e.fields), escopos: spellScopeEntries(e.fields)
+  });
+
+  function viewOficina(tabId, { entry = null, mesaId = '', voltar = `#/${tabId}`, voltarNome = tabById(tabId).title } = {}) {
+    const def = LIVRO_EM_BLOCOS[tabId];
+    const lido = entry ? combatOfEntry(entry) : null;
+    return ArcanoBlocos.form({
+      def, valor: entry ? valorDoLivro(entry) : ArcanoBlocos.novo(def),
+      titulo: entry ? `Editar ${entry.title}` : `Nova ${def.nome}`,
+      voltar, voltarNome, avisos: lido?.derived ? lido.doubts : [],
+      dados: `data-tab="${escapeHtml(tabId)}" data-edit-id="${escapeHtml(entry?.id || '')}" data-codex-mesa="${escapeHtml(mesaId)}"`
+    });
   }
 
-  function spellCreateView(tabId, entryId, editing, existingEntry) {
-    const theme = themeOf(tabId);
-    const f = (editing && existingEntry.fields) ? existingEntry.fields : {};
-    const type = (editing && isSpellType(existingEntry.subtype)) ? existingEntry.subtype : 'ativa';
-    const affinity = f['Afinidade'] || '';
-    const aff = affinityMeta(affinity);
-    const scopeEntries = spellScopeEntries(f);
-    const effectEntries = normalizeSpellEffects(f);
-    const v = (x) => escapeHtml(x ?? '');
-    const arcane = normalizeSpellArcaneFields(f);
-    const heroEyebrow = editing ? `EDITAR · ${theme.label}` : `CRIAR · ${theme.label}`;
-    const heroH1 = editing ? `Editar magia · ${existingEntry.title}` : 'Nova magia em Magias';
-    const heroTone = 'Defina os atributos arcanos e os efeitos desta magia.';
-
-    return `
-      <section class="cat-hero" style="--hue:${theme.hue}">
-        <div class="cat-hero__icon">${iconOf(tabId)}</div>
-        <div class="cat-hero__body">
-          <span class="cat-hero__eyebrow">${escapeHtml(heroEyebrow)}</span>
-          <h1 class="cat-hero__title">${escapeHtml(heroH1)}</h1>
-          <p class="cat-hero__tone">${escapeHtml(heroTone)}</p>
-        </div>
-      </section>
-
-      <form class="create-form spell-form" id="spellCreateForm"
-            data-tab="${escapeHtml(tabId)}"
-            ${editing ? `data-edit-id="${escapeHtml(entryId)}"` : ''}
-            data-affinity="${v(affinity)}"
-            style="--hue:${aff.hue};--accent:${aff.accent};--glow:${aff.glow}" novalidate>
-
-        <div class="create-form__field">
-          <label class="create-form__label">Tipo</label>
-          <div class="spell-type-tabs" id="spellTypeTabs" role="tablist">
-            ${SPELL_TYPE_KEYS.map((key) => `
-              <button type="button" class="spell-type-tab ${key === type ? 'is-active' : ''}" data-spell-type="${key}" role="tab" aria-selected="${key === type}">
-                <span class="spell-type-tab__icon">${SPELL_TYPES[key].icon}</span>
-                <span class="spell-type-tab__label">${escapeHtml(SPELL_TYPES[key].label)}</span>
-              </button>
-            `).join('')}
-          </div>
-        </div>
-
-        <div class="create-form__field">
-          <label class="create-form__label" for="spellName">Nome</label>
-          <input type="text" id="spellName" class="create-form__input" placeholder="Nome da magia" maxlength="120" required value="${editing ? v(existingEntry.title) : ''}">
-        </div>
-
-        <div class="create-form__field">
-          <label class="create-form__label">Imagem <span class="spell-opt">(opcional)</span></label>
-          <div class="banner-drop banner-drop--spell" id="bannerDrop" tabindex="0" role="button" aria-label="Selecionar imagem da magia">
-            <input type="file" accept="image/*" id="bannerInput" hidden>
-            <div class="banner-drop__preview" id="bannerPreview" ${editing && existingEntry.image ? '' : 'hidden'} style="${editing && existingEntry.image ? `background-image:url('${existingEntry.image}')` : ''}"></div>
-            <div class="banner-drop__placeholder" id="bannerPlaceholder" ${editing && existingEntry.image ? 'hidden' : ''}>
-              <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 17l-5-5-9 9"/></svg>
-              <strong>Clique ou arraste</strong>
-              <span>Sigilo ou ilustração da magia</span>
-            </div>
-            <button type="button" class="banner-drop__clear" id="bannerClear" ${editing && existingEntry.image ? '' : 'hidden'} aria-label="Remover imagem">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-            </button>
-          </div>
-        </div>
-
-        <div class="create-form__field">
-          <label class="create-form__label">Afinidade</label>
-          <div class="affinity-picker" id="affinityPicker">
-            ${SPELL_AFFINITY_KEYS.map((key) => {
-              const a = SPELL_AFFINITIES[key];
-              return `
-                <button type="button" class="affinity-chip ${key === affinity ? 'is-active' : ''}" data-affinity="${escapeHtml(key)}"
-                        style="--a-hue:${a.hue};--a-accent:${a.accent};--a-glow:${a.glow}" aria-pressed="${key === affinity}">
-                  <span class="affinity-chip__icon">${a.icon}</span>
-                  <span class="affinity-chip__label">${escapeHtml(a.label)}</span>
-                </button>`;
-            }).join('')}
-          </div>
-          <input type="hidden" id="spellAffinity" value="${v(affinity)}">
-        </div>
-
-        <section class="spell-history-form" aria-label="Características arcanas">
-          <div class="spell-history-form__head">
-            <span>Características arcanas</span>
-            <p>Defina a classificação, o grau de controle e a forma de uso.</p>
-          </div>
-          <div class="create-form__row create-form__row--history">
-            <div class="create-form__field">
-              <label class="create-form__label" for="spClassification">Classificação Arcana</label>
-              ${spellSelectHTML('spClassification', SPELL_CLASSIFICATIONS, arcane.classificacao, '—')}
-            </div>
-            <div class="create-form__field">
-              <label class="create-form__label" for="spControlLevel">Grau de Controle</label>
-              ${spellSelectHTML('spControlLevel', SPELL_CONTROL_LEVELS, arcane.control, '—')}
-            </div>
-            <div class="create-form__field">
-              <label class="create-form__label" for="spUseForm">Forma de Uso</label>
-              ${spellSelectHTML('spUseForm', SPELL_USE_FORMS, arcane.useForm, '—')}
-            </div>
-          </div>
-        </section>
-
-        <div class="create-form__field">
-          <label class="create-form__label" for="spCusto">Custo <span class="spell-opt" id="spCustoHint" ${type === 'passiva' ? '' : 'hidden'}>(opcional)</span></label>
-          <div class="cost-input">
-            <input type="number" id="spCusto" class="create-form__input" min="0" placeholder="Valor" value="${v(f['Custo'])}">
-            <div class="spell-select cost-input__unit">
-              <select id="spCustoUnidade" class="create-form__input">
-                ${COST_UNITS.map((u) => `<option value="${u}" ${safeCostUnit(f['CustoUnidade'] || 'MP') === u ? 'selected' : ''}>${u}</option>`).join('')}
-              </select>
-              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
-            </div>
-          </div>
-        </div>
-
-        <div class="create-form__field">
-          <label class="create-form__label">Escopo <span class="spell-opt">— marque cada escopo e descreva seu efeito</span></label>
-          <div class="scope-builder" id="scopeBuilder">
-            ${SPELL_SCOPE_KEYS.map((s) => {
-              const found = scopeEntries.find((x) => x.tipo === s);
-              const on = !!found;
-              return `
-                <div class="scope-item ${on ? 'is-on' : ''}" data-scope="${escapeHtml(s)}" style="--pill:${scopeColor(s)}">
-                  <button type="button" class="scope-toggle" aria-pressed="${on}">
-                    <span class="scope-toggle__ic">${scopeIcon(s)}</span>
-                    <span class="scope-toggle__label">${escapeHtml(s)}</span>
-                    <span class="scope-toggle__check" aria-hidden="true"></span>
-                  </button>
-                  <input type="text" class="create-form__input scope-detail" maxlength="200"
-                         placeholder="${escapeHtml(SCOPE_PLACEHOLDERS[s] || 'Descreva o efeito')}"
-                         value="${found ? v(found.detalhe) : ''}" ${on ? '' : 'disabled'}>
-                </div>`;
-            }).join('')}
-          </div>
-        </div>
-
-        <!-- ATIVA -->
-        <div data-spell-group="ativa" ${type === 'ativa' ? '' : 'hidden'}>
-          <div class="create-form__row">
-            <div class="create-form__field">
-              <label class="create-form__label" for="spAlcance">Alcance</label>
-              <input type="number" id="spAlcance" class="create-form__input" min="0" placeholder="Quadrados (1q = 1m)" value="${v(f['Alcance'])}">
-            </div>
-            <div class="create-form__field">
-              <label class="create-form__label">Área</label>
-              <div class="spell-area">
-                <input type="number" id="spAreaL" class="create-form__input" min="0" placeholder="X" value="${v(f['AreaLargura'])}">
-                <span class="spell-area__x">×</span>
-                <input type="number" id="spAreaA" class="create-form__input" min="0" placeholder="X q" value="${v(f['AreaAltura'])}">
-              </div>
-            </div>
-          </div>
-          <div class="create-form__field">
-            <label class="create-form__label" for="spDuracao">Duração</label>
-            ${spellSelectHTML('spDuracao', DURATION_OPTIONS, f['Duração'] || '', '—')}
-          </div>
-          <div class="create-form__field">
-            <label class="create-form__label" for="spDescricao">Descrição</label>
-            <textarea id="spDescricao" class="create-form__input spell-textarea" rows="3" placeholder="Descreva a magia...">${v(f['Descrição'])}</textarea>
-          </div>
-        </div>
-
-        <!-- PASSIVA -->
-        <div data-spell-group="passiva" ${type === 'passiva' ? '' : 'hidden'}>
-          <div class="create-form__field">
-            <label class="create-form__label" for="spAtivacao">Condição de Ativação</label>
-            ${spellSelectHTML('spAtivacao', ACTIVATION_OPTIONS, f['Condição de Ativação'] || '', '—')}
-          </div>
-          <div class="create-form__field">
-            <label class="create-form__label" for="spEfeitoContinuo">Efeito Contínuo</label>
-            <textarea id="spEfeitoContinuo" class="create-form__input spell-textarea" rows="3" placeholder="O que a passiva faz permanentemente...">${v(f['Efeito Contínuo'])}</textarea>
-          </div>
-          <div class="create-form__field">
-            <label class="create-form__label" for="spManutencao">Manutenção <span class="spell-opt">(opcional · por turno)</span></label>
-            <input type="number" id="spManutencao" class="create-form__input" min="0" placeholder="Custo recorrente por turno" value="${v(f['Manutenção'])}">
-          </div>
-        </div>
-
-        ${combatFormHTML(f.Combate || (editing ? combatFromSpell(f, type).combat : null), 'magia')}
-
-        <div class="create-form__field">
-          <div class="spell-effects-builder" id="spellEffectsBuilder">
-            <div class="spell-effects-builder__head">
-              <div>
-                <label class="create-form__label">Efeitos adicionais</label>
-                <p>Notas opcionais para variações, gatilhos, upgrades, penalidades e exceções da magia.</p>
-              </div>
-              <span class="spell-effects-builder__badge">modular</span>
-            </div>
-            <div class="spell-effect-form-list" data-effect-list>
-              ${(effectEntries.length ? effectEntries : [{}]).map((effect, index) => spellEffectFormRowHTML(effect, index)).join('')}
-            </div>
-            <button type="button" class="btn btn-ghost spell-effect-add" data-effect-add>
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-              <span>Adicionar efeito</span>
-            </button>
-          </div>
-        </div>
-
-        <p class="create-form__error" id="spellError" hidden></p>
-
-        <div class="create-form__actions">
-          <a href="${editing ? `#/${tabId}/${entryId}` : `#/${tabId}`}" class="btn btn-ghost">Cancelar</a>
-          <button type="submit" class="btn btn-primary" id="spellSave">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-            <span>${editing ? 'Salvar alterações' : 'Salvar magia'}</span>
-          </button>
-        </div>
-      </form>
-    `;
-  }
-
-  function attachSpellForm() {
-    const form = document.getElementById('spellCreateForm');
+  function attachOficina() {
+    const form = document.querySelector('[data-oficina][data-tab]');
     if (!form || form.dataset.bound) return;
     form.dataset.bound = '1';
-
-    const tabId = form.dataset.tab;
-    const editId = form.dataset.editId || '';
-    const editing = !!editId;
-    const codexMesa = form.dataset.codexMesa || '';
-    const existing = editing ? (codexMesa ? CODEX_INDEX.get(editId) : entryById(editId)) : null;
-
-    const $f = (id) => document.getElementById(id);
-    const errorBox = $f('spellError');
-    const submitBtn = $f('spellSave');
-    const banner = bindBannerDrop({ initialUrl: existing?.image || '' });
-    let type = (existing && isSpellType(existing.subtype)) ? existing.subtype : 'ativa';
-
-    const custoHint = $f('spCustoHint');
-    const showGroups = () => {
-      form.querySelectorAll('[data-spell-group]').forEach((el) => {
-        el.hidden = el.dataset.spellGroup !== type;
-      });
-      if (custoHint) custoHint.hidden = (type !== 'passiva');
-    };
-
-    // Toggle tipo
-    form.querySelector('#spellTypeTabs').addEventListener('click', (e) => {
-      const btn = e.target.closest('.spell-type-tab');
-      if (!btn) return;
-      type = btn.dataset.spellType;
-      form.querySelectorAll('.spell-type-tab').forEach((b) => {
-        const on = b === btn;
-        b.classList.toggle('is-active', on);
-        b.setAttribute('aria-selected', on ? 'true' : 'false');
-      });
-      showGroups();
-    });
-
-    // Afinidade
-    const affHidden = $f('spellAffinity');
-    form.querySelector('#affinityPicker').addEventListener('click', (e) => {
-      const btn = e.target.closest('.affinity-chip');
-      if (!btn) return;
-      const key = btn.dataset.affinity;
-      affHidden.value = key;
-      form.querySelectorAll('.affinity-chip').forEach((b) => {
-        const on = b === btn;
-        b.classList.toggle('is-active', on);
-        b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      });
-      const a = affinityMeta(key);
-      form.style.setProperty('--hue', a.hue);
-      form.style.setProperty('--accent', a.accent);
-      form.style.setProperty('--glow', a.glow);
-      form.dataset.affinity = key;
-    });
-
-    // Escopos dinâmicos: ligar/desligar e habilitar o campo de detalhe
-    form.querySelector('#scopeBuilder').addEventListener('click', (e) => {
-      const toggle = e.target.closest('.scope-toggle');
-      if (!toggle) return;
-      const item = toggle.closest('.scope-item');
-      const on = !item.classList.contains('is-on');
-      item.classList.toggle('is-on', on);
-      toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
-      const detail = item.querySelector('.scope-detail');
-      detail.disabled = !on;
-      form.querySelector('#scopeBuilder').classList.remove('is-invalid');
-      if (on) detail.focus(); else { detail.value = ''; detail.classList.remove('is-invalid'); }
-    });
-
-    const getScopeEntries = () =>
-      [...form.querySelectorAll('#scopeBuilder .scope-item.is-on')].map((item) => ({
-        tipo: item.dataset.scope,
-        detalhe: item.querySelector('.scope-detail').value.trim()
-      }));
-
-    const effectsBuilder = form.querySelector('#spellEffectsBuilder');
-    const effectList = effectsBuilder ? effectsBuilder.querySelector('[data-effect-list]') : null;
-    const refreshEffectRows = () => {
-      if (!effectList) return;
-      [...effectList.querySelectorAll('[data-effect-row]')].forEach((row, index) => {
-        const label = row.querySelector('.spell-effect-preview__label');
-        if (label) label.textContent = `Nota ${index + 1}`;
-      });
-    };
-    if (effectsBuilder && effectList) {
-      effectsBuilder.addEventListener('click', (evt) => {
-        const add = evt.target.closest('[data-effect-add]');
-        if (add) {
-          const index = effectList.querySelectorAll('[data-effect-row]').length;
-          effectList.insertAdjacentHTML('beforeend', spellEffectFormRowHTML({}, index));
-          refreshEffectRows();
-          const row = effectList.querySelector('[data-effect-row]:last-child');
-          row?.querySelector('[data-effect-title]')?.focus();
-          return;
-        }
-
-        const remove = evt.target.closest('[data-effect-remove]');
-        if (remove) {
-          remove.closest('[data-effect-row]')?.remove();
-          if (!effectList.querySelector('[data-effect-row]')) {
-            effectList.insertAdjacentHTML('beforeend', spellEffectFormRowHTML({}, 0));
-          }
-          refreshEffectRows();
-          return;
-        }
-
-        const symbol = evt.target.closest('[data-effect-symbol]');
-        if (symbol) {
-          const row = symbol.closest('[data-effect-row]');
-          row?.querySelectorAll('[data-effect-symbol]').forEach((btn) => {
-            const on = btn === symbol;
-            btn.classList.toggle('is-active', on);
-            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-          });
-          const hidden = row?.querySelector('[data-effect-symbol-value]');
-          if (hidden) hidden.value = symbol.dataset.effectSymbol || '';
-          const preview = row?.querySelector('.spell-effect-preview__symbol');
-          if (preview) preview.textContent = symbol.dataset.effectSymbol || '';
-          return;
-        }
-
-        const color = evt.target.closest('[data-effect-color]');
-        if (color) {
-          const row = color.closest('[data-effect-row]');
-          const value = safeSpellEffectColor(color.dataset.effectColor);
-          row?.querySelectorAll('[data-effect-color]').forEach((btn) => {
-            const on = btn === color;
-            btn.classList.toggle('is-active', on);
-            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-          });
-          row?.style.setProperty('--effect', value);
-          const hidden = row?.querySelector('[data-effect-color-value]');
-          if (hidden) hidden.value = value;
-        }
-      });
-    }
-
-    const readSpellEffects = () => {
-      if (!effectList) return [];
-      return [...effectList.querySelectorAll('[data-effect-row]')]
-        .map((row, index) => {
-          const title = row.querySelector('[data-effect-title]')?.value.trim() || '';
-          const text = row.querySelector('[data-effect-text]')?.value.trim() || '';
-          if (!title && !text) return null;
-          return {
-            title: title || `Efeito ${index + 1}`,
-            text,
-            symbol: row.querySelector('[data-effect-symbol-value]')?.value || SPELL_EFFECT_SYMBOLS[index % SPELL_EFFECT_SYMBOLS.length],
-            color: safeSpellEffectColor(row.querySelector('[data-effect-color-value]')?.value, SPELL_EFFECT_COLORS[index % SPELL_EFFECT_COLORS.length]),
-            type: row.querySelector('[data-effect-type]')?.value || '',
-            duration: row.querySelector('[data-effect-duration]')?.value || ''
-          };
-        })
-        .filter(Boolean);
-    };
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!sb) {
-        toast('Supabase não configurado. Edite assets/js/config.js com sua URL e anon key.');
-        return;
-      }
-
-      const val = (id) => ($f(id) ? $f(id).value.trim() : '');
-      const name = val('spellName');
-      const affinity = affHidden.value;
-      const classification = val('spClassification');
-      const controlLevel = val('spControlLevel');
-      const useForm = val('spUseForm');
-      const custo = val('spCusto');
-      const custoUnidade = safeCostUnit($f('spCustoUnidade') ? $f('spCustoUnidade').value : 'MP');
-      const scopeEntries = getScopeEntries();
-      const spellEffects = readSpellEffects();
-      const legacyEffectText = spellEffects.map((effect) => effect.text).filter(Boolean).join('\n');
-
-      const missing = [];
-      const clearInvalid = () => form.querySelectorAll('.is-invalid').forEach((el) => el.classList.remove('is-invalid'));
-      const mark = (id) => { const el = $f(id); if (el) el.classList.add('is-invalid'); };
-      clearInvalid();
-
-      if (!name) { missing.push('Nome'); mark('spellName'); }
-      if (!affinity) { missing.push('Afinidade'); form.querySelector('#affinityPicker').classList.add('is-invalid'); }
-      if (!classification) { missing.push('Classifica\u00e7\u00e3o Arcana'); mark('spClassification'); }
-      if (!controlLevel) { missing.push('Grau de Controle'); mark('spControlLevel'); }
-      if (!useForm) { missing.push('Forma de Uso'); mark('spUseForm'); }
-      // Custo é obrigatório nas ativas; opcional nas passivas
-      if (type === 'ativa' && !custo) { missing.push('Custo'); mark('spCusto'); }
-      // Escopos: ao menos um, e cada um precisa do detalhe escrito
-      if (!scopeEntries.length) {
-        missing.push('Escopo');
-        form.querySelector('#scopeBuilder').classList.add('is-invalid');
-      } else {
-        scopeEntries.forEach((s) => {
-          if (!s.detalhe) {
-            missing.push('detalhe de ' + s.tipo);
-            const item = form.querySelector(`.scope-item[data-scope="${s.tipo}"]`);
-            if (item) item.querySelector('.scope-detail').classList.add('is-invalid');
-          }
-        });
-      }
-
-      const arcaneFields = {
-        'Classifica\u00e7\u00e3o Arcana': classification,
-        'Grau de Controle': controlLevel,
-        'Forma de Uso': useForm
-      };
-
-      let fields, summary;
-      if (type === 'ativa') {
-        const alcance = val('spAlcance');
-        const areaL = val('spAreaL'), areaA = val('spAreaA');
-        const duracao = val('spDuracao'), descricao = val('spDescricao');
-        if (!alcance) { missing.push('Alcance'); mark('spAlcance'); }
-        if (!areaL) { missing.push('Área'); mark('spAreaL'); }
-        if (!areaA) { missing.push('Área'); mark('spAreaA'); }
-        if (!duracao) { missing.push('Duração'); mark('spDuracao'); }
-        if (!descricao) { missing.push('Descrição'); mark('spDescricao'); }
-        fields = {
-          ...arcaneFields,
-          Custo: custo, CustoUnidade: custoUnidade, Alcance: alcance,
-          AreaLargura: areaL, AreaAltura: areaA,
-          'Duração': duracao, Afinidade: affinity,
-          Escopos: scopeEntries, 'Descrição': descricao,
-          'Efeitos Adicionais': spellEffects,
-          'Efeito Adicional': legacyEffectText
-        };
-        summary = descricao;
-      } else {
-        const ativacao = val('spAtivacao'), efeito = val('spEfeitoContinuo');
-        if (!ativacao) { missing.push('Condição de Ativação'); mark('spAtivacao'); }
-        if (!efeito) { missing.push('Efeito Contínuo'); mark('spEfeitoContinuo'); }
-        fields = {
-          ...arcaneFields,
-          Custo: custo, CustoUnidade: custoUnidade,
-          'Condição de Ativação': ativacao, Afinidade: affinity,
-          Escopos: scopeEntries, 'Efeito Contínuo': efeito,
-          'Manutenção': val('spManutencao')
-        };
-        fields['Efeitos Adicionais'] = spellEffects;
-        fields['Efeito Adicional'] = legacyEffectText;
-        summary = efeito;
-      }
-
-      const combatRoot = form.querySelector('[data-combat-form]');
-      if (combatFormErrors(combatRoot).length) missing.push('dados de dano no formato 3d6');
-      fields.Combate = readCombatForm(combatRoot);
-      if (editing && existing && existing.fields) {
-        /* Mantém campos que este formulário não edita (Era, Linhagem…). */
-        fields = { ...existing.fields, ...fields };
-      }
-
-      if (missing.length) {
-        errorBox.textContent = 'Preencha os campos obrigatórios: ' + [...new Set(missing)].join(', ') + '.';
-        errorBox.hidden = false;
-        const firstBad = form.querySelector('.is-invalid');
-        if (firstBad && firstBad.focus) firstBad.focus();
-        return;
-      }
-      errorBox.hidden = true;
-
-      submitBtn.disabled = true;
-      const originalLabel = submitBtn.innerHTML;
-      submitBtn.innerHTML = '<span>Salvando…</span>';
-
-      try {
+    const { tab, editId, codexMesa } = form.dataset;
+    const def = LIVRO_EM_BLOCOS[tab];
+    const existing = editId ? (codexMesa ? CODEX_INDEX.get(editId) : entryById(editId)) : null;
+    const antes = existing ? valorDoLivro(existing) : null;
+    ArcanoBlocos.ligar(form, {
+      def, valor: existing ? valorDoLivro(existing) : ArcanoBlocos.novo(def),
+      imagemOk: async (file) => {
+        if (!file.type.startsWith('image/')) { toast('Selecione um arquivo de imagem.'); return false; }
+        return file.size <= 5 * 1024 * 1024 || askConfirm(`A imagem é grande (${Math.round(file.size / 1024)} KB). Continuar?`, { confirmLabel: 'Continuar' });
+      },
+      salvar: async (v, file) => {
+        if (!sb) throw new Error('sem ligação com o banco.');
+        const out = def.gravar(v, antes);
+        out.fields.Combate = normalizeCombat(out.fields.Combate);
+        /* Mantém campos que o formulário não edita (Era, Linhagem…). */
+        const entry = { ...(existing || {}), ...out, tab, tags: [], bodyHtml: '', fields: { ...(existing?.fields || {}), ...out.fields } };
+        const ficaImagem = v.blocos.includes('imagem') && v.imagem.url;
+        const novoId = existing ? existing.id : uniqueId(slugify(out.title));
+        let sobra = '';
+        if (file && ficaImagem) {
+          const up = await uploadBanner(file, codexMesa ? `mesas/${codexMesa}/magias/magia` : `${def.pasta}/${novoId}`);
+          sobra = existing?.imagePath || '';
+          entry.image = up.url; entry.imagePath = up.path;
+        } else if (!ficaImagem) { sobra = existing?.imagePath || ''; entry.image = ''; entry.imagePath = ''; }
         if (codexMesa) {
-          let image = existing?.image || '', imagePath = existing?.imagePath || '';
-          const file = banner.getFile();
-          if (file) { const up = await uploadBanner(file, `mesas/${codexMesa}/magias/magia`); image = up.url; imagePath = up.path; }
-          else if (!banner.getDataUrl() && image) { image = ''; imagePath = ''; }
-          await saveMesaCodex(codexMesa, 'magia', {
-            ...(existing || {}), title: name, summary: (summary || '').slice(0, 200), subtype: type, image, imagePath, fields, bodyHtml: ''
-          }, editing);
+          await saveMesaCodex(codexMesa, def.nome, entry, !!existing);
           location.hash = `#/Mesas/${encodeURIComponent(codexMesa)}/magias`;
           return;
         }
-        if (editing) {
-          const file = banner.getFile();
-          const currentDataUrl = banner.getDataUrl();
-          let nextImage = existing.image || '';
-          let nextImagePath = existing.imagePath || '';
-          const toRemove = [];
-          if (file) {
-            const up = await uploadBanner(file, `spells/${existing.id}`);
-            if (existing.imagePath) toRemove.push(existing.imagePath);
-            nextImage = up.url; nextImagePath = up.path;
-          } else if (!currentDataUrl && existing.image) {
-            if (existing.imagePath) toRemove.push(existing.imagePath);
-            nextImage = ''; nextImagePath = '';
-          }
-          const updated = {
-            ...existing, tab: tabId, subtype: type,
-            title: name, summary: (summary || '').slice(0, 200),
-            image: nextImage, imagePath: nextImagePath,
-            fields, bodyHtml: '', tags: []
-          };
-          await updateUserEntry(updated);
+        if (existing) {
+          await updateUserEntry(entry);
           const i = ARCHIVE.entries.indexOf(existing);
-          if (i >= 0) ARCHIVE.entries[i] = updated;
-          for (const p of toRemove) await removeBanner(p);
-          location.hash = `#/${tabId}/${updated.id}`;
+          if (i >= 0) ARCHIVE.entries[i] = entry;
+          if (sobra) await removeBanner(sobra);
         } else {
-          const id = uniqueId(slugify(name));
-          let imageUrl = '', imagePath = '';
-          const file = banner.getFile();
-          if (file) {
-            const up = await uploadBanner(file, `spells/${id}`);
-            imageUrl = up.url; imagePath = up.path;
-          }
-          const newEntry = {
-            id, tab: tabId, subtype: type,
-            title: name, summary: (summary || '').slice(0, 200),
-            image: imageUrl, imagePath, bodyHtml: '', tags: [],
-            fields, createdAt: Date.now(), isUserCreated: true
-          };
-          try {
-            await persistUserEntry(newEntry);
-          } catch (err) {
-            if (imagePath) await removeBanner(imagePath);
-            throw err;
-          }
-          ARCHIVE.entries.push(newEntry);
-          location.hash = `#/${tabId}/${id}`;
+          Object.assign(entry, { id: novoId, createdAt: Date.now(), isUserCreated: true });
+          try { await persistUserEntry(entry); }
+          catch (err) { if (entry.imagePath) await removeBanner(entry.imagePath); throw err; }
+          ARCHIVE.entries.push(entry);
         }
-      } catch (err) {
-        console.error(err);
-        toast('Erro ao salvar: ' + (err.message || err));
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = originalLabel;
+        location.hash = `#/${tab}/${encodeURIComponent(entry.id)}`;
       }
     });
-
-    showGroups();
   }
 
-  /* ── MAGIAS: ficha detalhada (viewEntry) ──────── */
-  function spellEntryView(tabId, e) {
-    const tab = tabById(tabId);
-    const f = e.fields || {};
-    const type = isSpellType(e.subtype) ? e.subtype : 'ativa';
-    const typeMeta = SPELL_TYPES[type];
-    const aff = affinityMeta(f['Afinidade']);
-    const scopeEntries = spellScopeEntries(f);
-    const arcane = normalizeSpellArcaneFields(f);
-    const unit = safeCostUnit(f['CustoUnidade'] || 'MP');
+  const emOrdem = (tabId) => entriesIn(tabId).slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || String(a.title || '').localeCompare(String(b.title || ''), 'pt-BR'));
 
-    const area = (f['AreaLargura'] && f['AreaAltura'])
-      ? `${escapeHtml(f['AreaLargura'])} × ${escapeHtml(f['AreaAltura'])} <i>q</i>` : '—';
-
-    const stone = (label, value, cls) => `
-      <div class="runestone ${cls || ''}">
-        <span class="runestone__v">${value}</span>
-        <span class="runestone__l">${escapeHtml(label)}</span>
-      </div>`;
-
-    const stones = type === 'ativa' ? [
-      stone('Custo', formatCusto(f), 'is-cost'),
-      stone('Classifica\u00e7\u00e3o', escapeHtml(arcane.classificacao || '—'), 'is-classification'),
-      stone('Alcance', f['Alcance'] ? `${escapeHtml(f['Alcance'])} <i>q</i>` : '—'),
-      stone('Área', area),
-      stone('Duração', escapeHtml(f['Duração'] || '—'), 'is-duration')
-    ].join('') : [
-      stone('Custo', formatCusto(f), 'is-cost'),
-      stone('Classifica\u00e7\u00e3o', escapeHtml(arcane.classificacao || '—'), 'is-classification'),
-      stone('Ativação', escapeHtml(f['Condição de Ativação'] || '—')),
-      stone('Manutenção', f['Manutenção'] ? `${escapeHtml(f['Manutenção'])} <i>${escapeHtml(unit)}/t</i>` : '—', 'is-duration')
-    ].join('');
-
-    const sectionHead = (title) => `
-      <h2 class="grimoire-sec__h"><span class="grimoire-sec__rule"></span>${escapeHtml(title)}<span class="grimoire-sec__rule"></span></h2>`;
-
-    const inscriptions = scopeEntries.length ? `
-      <section class="grimoire-sec">
-        ${sectionHead('Escopos')}
-        <div class="inscriptions">
-          ${scopeEntries.map((s) => `
-            <div class="inscription" style="--pill:${scopeColor(s.tipo)}">
-              <span class="inscription__sigil" aria-hidden="true">${scopeIcon(s.tipo)}</span>
-              <div class="inscription__b">
-                <span class="inscription__name">${escapeHtml(s.tipo)}</span>
-                <p>${s.detalhe ? escapeHtml(s.detalhe) : '—'}</p>
-              </div>
-            </div>`).join('')}
-        </div>
-      </section>` : '';
-
-    const proseSec = (title, html, cls = '', lead = false) => html ? `
-      <section class="grimoire-sec ${cls}">
-        ${sectionHead(title)}
-        <p class="grimoire-prose ${lead ? 'grimoire-prose--lead' : ''}">${html}</p>
-      </section>` : '';
-
-    const mainText = type === 'ativa'
-      ? proseSec('Descrição', escapeHtml(f['Descrição'] || ''), '', true)
-      : proseSec('Efeito Contínuo', escapeHtml(f['Efeito Contínuo'] || ''), '', true);
-
-    const extraText = (type === 'ativa' && f['Efeito Adicional'])
-      ? proseSec('Efeito Adicional', escapeHtml(f['Efeito Adicional']), 'grimoire-sec--quote')
-      : '';
-
-    let howWorks = '';
-    if (type === 'passiva') {
-      const cond = (f['Condição de Ativação'] || 'Sempre ativa').toLowerCase();
-      const condTxt = cond === 'sempre ativa'
-        ? 'Esta passiva fica sempre ativa assim que a magia é aprendida.'
-        : `Esta passiva entra em efeito: ${escapeHtml(cond)}.`;
-      const upkeep = f['Manutenção']
-        ? ` O custo de manutenção de <b>${escapeHtml(f['Manutenção'])} ${escapeHtml(unit)}/turno</b> é pago no início de cada turno; sem recurso suficiente, o efeito se encerra até voltar a ser pago.`
-        : (f['Custo'] ? ` Custa <b>${escapeHtml(formatCusto(f))}</b> para ativar.` : '');
-      howWorks = proseSec('Como funciona', condTxt + upkeep, 'grimoire-sec--note');
-    }
-
-    const editButton = (e.isUserCreated && auth.isAdmin) ? `
-      <a class="back-link back-link--edit" href="#/${tabId}/${encodeURIComponent(e.id)}/editar">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
-        Editar magia
-      </a>` : '';
-    const deleteButton = (e.isUserCreated && auth.isAdmin) ? `
-      <button type="button" class="back-link back-link--danger" data-delete-entry="${escapeHtml(e.id)}">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
-        Apagar magia
-      </button>` : '';
-
-    const runeSvg = aff.rune
-      ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="${aff.rune}"/></svg>`
-      : aff.icon;
-
-    const readSpellField = (...keys) => {
-      const key = keys.find((candidate) => f[candidate] != null && String(f[candidate]).trim() !== '');
-      return key ? f[key] : '';
-    };
-    const effectEntries = normalizeSpellEffects(f);
-    const bookDescription = type === 'ativa'
-      ? readSpellField('Descrição')
-      : readSpellField('Efeito Contínuo');
-    const bookSummary = e.summary || bookDescription || '';
-    const bookActivation = readSpellField('Condição de Ativação') || 'Sempre ativa';
-    const bookMaintenance = readSpellField('Manutenção');
-    const bookStat = (label, value, cls = '') => `
-      <div class="spell-book-rule ${cls}">
-        <span>${escapeHtml(label)}</span>
-        <strong>${value}</strong>
-      </div>`;
-    const bookStats = type === 'ativa' ? [
-      bookStat('Custo', escapeHtml(formatCusto(f)), 'is-cost'),
-      bookStat('Classifica\u00e7\u00e3o', escapeHtml(arcane.classificacao || '\u2014'), 'is-classification'),
-      bookStat('Alcance', f['Alcance'] ? `${escapeHtml(f['Alcance'])} <i>q</i>` : '—'),
-      bookStat('Área', area),
-      bookStat('Duração', escapeHtml(readSpellField('Duração') || '—'), 'is-duration')
-    ].join('') : [
-      bookStat('Custo', escapeHtml(formatCusto(f)), 'is-cost'),
-      bookStat('Classifica\u00e7\u00e3o', escapeHtml(arcane.classificacao || '\u2014'), 'is-classification'),
-      bookStat('Ativação', escapeHtml(bookActivation)),
-      bookStat('Controle', escapeHtml(arcane.control || '\u2014'), 'is-duration'),
-      bookStat('Manutenção', bookMaintenance ? `${escapeHtml(bookMaintenance)} <i>${escapeHtml(unit)}/t</i>` : '—', 'is-duration')
-    ].join('');
-    const bookScopeNotes = scopeEntries.length ? `
-      <div class="spell-book-scope-list">
-        ${scopeEntries.map((s) => `
-          <article class="spell-book-scope" style="--pill:${scopeColor(s.tipo)}">
-            <span class="spell-book-scope__icon">${scopeIcon(s.tipo)}</span>
-            <div>
-              <strong>${escapeHtml(s.tipo)}</strong>
-              <p>${s.detalhe ? escapeHtml(s.detalhe) : '—'}</p>
-            </div>
-          </article>`).join('')}
-      </div>` : '<p class="spell-empty-text">Nenhum escopo definido.</p>';
-    const bookEffects = effectEntries.length
-      ? `<div class="spell-effect-list">${effectEntries.map((effect, index) => spellEffectCardHTML(effect, index)).join('')}</div>`
-      : '<p class="spell-empty-text">Nenhum efeito adicional cadastrado.</p>';
-    const bookHowWorks = type === 'passiva' ? `
-      <section class="spell-book-section spell-book-section--note">
-        <h2>Como ativa</h2>
-        <p>${escapeHtml(bookActivation === 'Sempre ativa'
-          ? 'Esta passiva permanece ativa assim que a magia é aprendida.'
-          : `Esta passiva entra em efeito: ${bookActivation}.`)}</p>
-        ${bookMaintenance ? `<p>Manutenção: <b>${escapeHtml(bookMaintenance)} ${escapeHtml(unit)}/turno</b>.</p>` : ''}
-      </section>` : '';
-    const spellBookEntries = entriesIn(tabId)
-      .filter((entry) => isMagiasTab(entry.tab))
-      .slice()
-      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || String(a.title || '').localeCompare(String(b.title || ''), 'pt-BR'));
-    const bookIndex = spellBookEntries.findIndex((entry) => entry.id === e.id);
-    const hasPageTurns = spellBookEntries.length > 1 && bookIndex >= 0;
-    const prevSpell = hasPageTurns ? spellBookEntries[(bookIndex - 1 + spellBookEntries.length) % spellBookEntries.length] : null;
-    const nextSpell = hasPageTurns ? spellBookEntries[(bookIndex + 1) % spellBookEntries.length] : null;
-    const bookPageStart = Math.max(0, bookIndex) * 2 + 1;
-    const toRoman = (value) => {
-      const numerals = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
-      let remaining = Math.max(1, value);
-      return numerals.map(([amount, symbol]) => {
-        const count = Math.floor(remaining / amount);
-        remaining %= amount;
-        return symbol.repeat(count);
-      }).join('');
-    };
-    const bookKicker = `INSCRIÇÃO ${aff.label.toUpperCase()} · ${typeMeta.label.toUpperCase()}`;
-    let arrivingTurn = '';
-    try {
-      arrivingTurn = sessionStorage.getItem('arcanoSpellPageTurn') || '';
-      sessionStorage.removeItem('arcanoSpellPageTurn');
-    } catch {}
-    const arrivingClass = ['next', 'prev'].includes(arrivingTurn) ? ` is-page-arriving is-page-arriving--${arrivingTurn}` : '';
-    const pageTurnButton = (target, dir, label) => target ? `
-      <button type="button" class="spell-page-button spell-page-button--${dir}" data-spell-page-turn="${dir}" data-target-hash="#/${tabId}/${encodeURIComponent(target.id)}" aria-label="${escapeHtml(label)}: ${escapeHtml(target.title)}">
-        <span class="spell-page-button__k">${dir === 'prev' ? 'Anterior' : 'Pr\u00f3xima'}</span>
-        <strong>${escapeHtml(target.title)}</strong>
-      </button>` : '';
-    const pageTurnEdge = (target, dir) => target ? `
-      <button type="button" class="spell-page-edge spell-page-edge--${dir}" data-spell-page-turn="${dir}" data-target-hash="#/${tabId}/${encodeURIComponent(target.id)}" title="${escapeHtml(dir === 'prev' ? 'Magia anterior' : 'Pr\u00f3xima magia')}: ${escapeHtml(target.title)}" aria-label="${escapeHtml(dir === 'prev' ? 'Magia anterior' : 'Pr\u00f3xima magia')}: ${escapeHtml(target.title)}">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${dir === 'prev' ? 'M15 18l-6-6 6-6' : 'M9 6l6 6-6 6'}"/></svg>
-      </button>` : '';
-    const pageTurnControls = hasPageTurns ? `
-      <div class="spell-page-controls" aria-label="Virar p\u00e1ginas do grim\u00f3rio">
-        ${pageTurnButton(prevSpell, 'prev', 'Magia anterior')}
-        <span class="spell-page-counter">${bookIndex + 1}<i>/</i>${spellBookEntries.length}</span>
-        ${pageTurnButton(nextSpell, 'next', 'Pr\u00f3xima magia')}
-      </div>` : '';
-
-    return `
-      <article class="entry grimoire spell-book-open grimoire--${type}${arrivingClass}" style="--hue:${aff.hue};--accent:${aff.accent};--glow:${aff.glow}">
-        <span class="grimoire__corner grimoire__corner--tl" aria-hidden="true"></span>
-        <span class="grimoire__corner grimoire__corner--tr" aria-hidden="true"></span>
-        <span class="grimoire__corner grimoire__corner--bl" aria-hidden="true"></span>
-        <span class="grimoire__corner grimoire__corner--br" aria-hidden="true"></span>
-
-        <nav class="breadcrumb">
-          <a href="#/Arcano">Livro do Arcano</a><span>/</span>
-          <a href="#/${tabId}">${escapeHtml(tab.title)}</a><span>/</span>
-          <span class="breadcrumb__current">${escapeHtml(e.title)}</span>
-        </nav>
-
-        ${pageTurnControls}
-
-        <div class="spell-book-shell">
-          <span class="spell-book-frame" aria-hidden="true"></span>
-          <div class="spell-book">
-          <span class="spell-book__page-stack spell-book__page-stack--left" aria-hidden="true"></span>
-          <span class="spell-book__page-stack spell-book__page-stack--right" aria-hidden="true"></span>
-          <span class="spell-book__corner spell-book__corner--tl" aria-hidden="true"></span>
-          <span class="spell-book__corner spell-book__corner--tr" aria-hidden="true"></span>
-          <span class="spell-book__corner spell-book__corner--br" aria-hidden="true"></span>
-          <span class="spell-book__corner spell-book__corner--bl" aria-hidden="true"></span>
-          <span class="spell-book__bookmark" aria-hidden="true"></span>
-          ${hasPageTurns ? `${pageTurnEdge(prevSpell, 'prev')}${pageTurnEdge(nextSpell, 'next')}` : ''}
-          <section class="spell-book__page spell-book__page--identity">
-            <span class="spell-book__margin-runes spell-book__margin-runes--left" aria-hidden="true">✦ ◇ ✶ ☽ ◆ ✧ ⬡ ✦ ◇ ✶</span>
-            <div class="spell-book__watermark" aria-hidden="true">${aff.icon}</div>
-            <span class="spell-book__kicker">${escapeHtml(bookKicker)}</span>
-            <div class="spell-book__media ${e.image ? 'has-img' : ''}" aria-hidden="true">
-              <span class="spell-book__media-ring spell-book__media-ring--outer"></span>
-              <span class="spell-book__media-ring"></span>
-              <span class="spell-book__media-ring spell-book__media-ring--inner"></span>
-              ${e.image ? `<img src="${e.image}" alt="" onerror="this.closest('.spell-book__media').classList.add('is-fallback')">` : ''}
-              <span class="spell-book__media-rune">${runeSvg}</span>
-            </div>
-            <div class="spell-book__badges">
-              <span class="spell-type-badge spell-type-badge--${type}">${escapeHtml(typeMeta.badge)}</span>
-              <span class="spell-affinity-badge"><span class="spell-affinity-badge__ic">${aff.icon}</span>${escapeHtml(aff.label)}</span>
-              <span class="spell-classification-badge">${escapeHtml(arcane.classificacao || 'Sem classifica\u00e7\u00e3o')}</span>
-            </div>
-            <h1 class="spell-book__title">${escapeHtml(e.title)}</h1>
-            ${bookSummary ? `
-              <div class="spell-book__summary">
-                <span>Resumo</span>
-                <p>${escapeHtml(bookSummary)}</p>
-              </div>` : ''}
-            ${scopeEntries.length ? `<div class="spell-book__pills">${spellScopePills(scopeEntries.map((s) => s.tipo))}</div>` : ''}
-            <div class="spell-book-rules">${bookStats}</div>
-            <span class="spell-book__folio spell-book__folio--left">${toRoman(bookPageStart)}</span>
-          </section>
-
-          <section class="spell-book__page spell-book__page--notes">
-            <span class="spell-book__margin-runes spell-book__margin-runes--right" aria-hidden="true">✦ ◇ ✶ ☽ ◆ ✧ ⬡ ✦ ◇ ✶</span>
-            <section class="spell-book-section spell-book-section--lead">
-              <h2>${type === 'ativa' ? 'Descrição' : 'Efeito contínuo'}</h2>
-              ${bookDescription ? `<p>${escapeHtml(bookDescription)}</p>` : '<p class="spell-empty-text">Sem descrição.</p>'}
-            </section>
-            <section class="spell-book-section">
-              <h2>Efeito mecânico</h2>
-              ${bookScopeNotes}
-              ${combatSectionHTML(e, { useForm: arcane.useForm })}
-            </section>
-            ${bookHowWorks}
-            <section class="spell-book-section">
-              <div class="spell-book-section__head">
-                <h2>Notas de efeito</h2>
-                <span>${effectEntries.length}</span>
-              </div>
-              ${bookEffects}
-            </section>
-            <span class="spell-book__folio spell-book__folio--right">${toRoman(bookPageStart + 1)}</span>
-          </section>
-          </div>
-        </div>
-
-        <div class="entry__actions-row">
-          ${editButton}
-          ${deleteButton}
-          <a href="#/${tabId}" class="back-link">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-            Voltar a ${escapeHtml(tab.title)}
-          </a>
-        </div>
-      </article>
-    `;
-
-    return `
-      <article class="entry grimoire grimoire--${type}" style="--hue:${aff.hue};--accent:${aff.accent};--glow:${aff.glow}">
-        <span class="grimoire__corner grimoire__corner--tl" aria-hidden="true"></span>
-        <span class="grimoire__corner grimoire__corner--tr" aria-hidden="true"></span>
-        <span class="grimoire__corner grimoire__corner--bl" aria-hidden="true"></span>
-        <span class="grimoire__corner grimoire__corner--br" aria-hidden="true"></span>
-
-        <nav class="breadcrumb">
-          <a href="#/Arcano">Livro do Arcano</a><span>/</span>
-          <a href="#/${tabId}">${escapeHtml(tab.title)}</a><span>/</span>
-          <span class="breadcrumb__current">${escapeHtml(e.title)}</span>
-        </nav>
-
-        <header class="grimoire__hero">
-          ${e.image ? `<div class="grimoire__bg" style="background-image:url('${e.image}')" aria-hidden="true"></div>` : ''}
-          <div class="arcane-circle ${e.image ? 'has-img' : ''}" aria-hidden="true">
-            <span class="arcane-circle__halo"></span>
-            <span class="arcane-circle__ring arcane-circle__ring--out"></span>
-            <span class="arcane-circle__ring arcane-circle__ring--mid"></span>
-            <span class="arcane-circle__ring arcane-circle__ring--in"></span>
-            <span class="arcane-core">
-              ${e.image ? `<img class="arcane-core__img" src="${e.image}" alt="" onerror="this.closest('.arcane-circle').classList.add('is-fallback')">` : ''}
-              <span class="arcane-core__rune">${runeSvg}</span>
-            </span>
-          </div>
-          <div class="grimoire__id">
-            <div class="grimoire__badges">
-              <span class="spell-type-badge spell-type-badge--${type}">${escapeHtml(typeMeta.badge)}</span>
-              <span class="spell-affinity-badge"><span class="spell-affinity-badge__ic">${aff.icon}</span>${escapeHtml(aff.label)}</span>
-            </div>
-            <h1 class="grimoire__title" data-text-reveal>${escapeHtml(e.title)}</h1>
-            <div class="grimoire__flourish" aria-hidden="true">
-              <svg viewBox="0 0 240 12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="M4 6h86M236 6h-86"/><path d="M98 6l9-4M98 6l9 4M142 6l-9-4M142 6l-9 4"/></svg>
-              <span class="grimoire__flourish-gem">${aff.icon}</span>
-            </div>
-            ${e.summary ? `<p class="grimoire__summary">${escapeHtml(e.summary)}</p>` : ''}
-            ${scopeEntries.length ? `<div class="grimoire__scopes">${spellScopePills(scopeEntries.map((s) => s.tipo))}</div>` : ''}
-          </div>
-        </header>
-
-        <div class="runestones">${stones}</div>
-
-        <div class="grimoire__body">
-          ${mainText}
-          ${inscriptions}
-          ${extraText}
-          ${howWorks}
-          ${(!mainText && !inscriptions) ? '<p class="spell-empty-text">Sem descrição.</p>' : ''}
-        </div>
-
-        <div class="entry__actions-row">
-          ${editButton}
-          ${deleteButton}
-          <a href="#/${tabId}" class="back-link">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-            Voltar a ${escapeHtml(tab.title)}
-          </a>
-        </div>
-      </article>
-    `;
+  function viewAcervo(tabId) {
+    const def = LIVRO_EM_BLOCOS[tabId], titulo = tabById(tabId).title;
+    return ArcanoBlocos.lista({
+      id: tabId, titulo, filtros: def.filtros,
+      criar: isCreatable(tabId) && auth.isAdmin ? `#/${tabId}/criar` : '', criarNome: `Nova ${def.nome}`,
+      vazio: `Nenhuma ${def.nome} no livro ainda.`,
+      pecas: emOrdem(tabId).map((e) => {
+        const v = valorDoLivro(e), carta = def.carta(v);
+        return { href: `#/${tabId}/${encodeURIComponent(e.id)}`, carta, filtros: v.base, busca: [e.title, e.summary, carta.frase, ...def.marcas(v), ...fieldSearchValues(e.fields || {})].join(' ') };
+      })
+    });
   }
 
-  /* ── MAGIAS: card na grade da categoria (token arcano) ─ */
-  function spellCardHTML(e, i) {
-    const f = e.fields || {};
-    const type = isSpellType(e.subtype) ? e.subtype : 'ativa';
-    const aff = affinityMeta(f['Afinidade']);
-    const arcane = normalizeSpellArcaneFields(f);
-    const names = spellScopeNames(f);
-    const hasCusto = String(f['Custo'] ?? '').trim() !== '';
-    const runeSvg = aff.rune
-      ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="${aff.rune}"/></svg>`
-      : aff.icon;
-    return `
-      <a href="#/${e.tab}/${e.id}" class="tome-card grimoire--${type}" style="--accent:${aff.accent};--glow:${aff.glow};--hue:${aff.hue};--delay:${i * 45}ms">
-        <span class="tome-card__bg-rune" aria-hidden="true">${aff.icon}</span>
-        <div class="tome-card__top">
-          <span class="spell-type-badge spell-type-badge--${type} tome-card__type">${escapeHtml(SPELL_TYPES[type].badge)}</span>
-          ${hasCusto ? `<span class="tome-card__orb"><b>${escapeHtml(String(f['Custo']))}</b><small>${escapeHtml(safeCostUnit(f['CustoUnidade'] || 'MP'))}</small></span>` : ''}
-        </div>
-        <div class="tome-card__medal ${e.image ? 'has-img' : ''}" aria-hidden="true">
-          <span class="tome-card__medal-ring"></span>
-          ${e.image ? `<img class="tome-card__img" loading="lazy" decoding="async" src="${e.image}" alt="" onerror="this.closest('.tome-card__medal').classList.add('is-fallback')">` : ''}
-          <span class="tome-card__medal-rune">${runeSvg}</span>
-        </div>
-        <div class="tome-card__body">
-          <h3 class="tome-card__name">${escapeHtml(e.title)}</h3>
-        </div>
-        <div class="tome-card__meta">
-          <span class="tome-card__classification">${escapeHtml(arcane.classificacao || 'Sem classifica\u00e7\u00e3o')}</span>
-          <span class="tome-card__aff"><span>${aff.icon}</span>${escapeHtml(aff.label)}</span>
-        </div>
-        <div class="tome-card__footer">
-          ${names.length ? `<div class="tome-card__runes">${names.slice(0, 5).map((s) => `<span class="rune-chip" style="--pill:${scopeColor(s)}" title="${escapeHtml(s)}">${scopeIcon(s)}</span>`).join('')}</div>` : '<span></span>'}
-          <span class="tome-card__open">Abrir grim\u00f3rio</span>
-        </div>
-      </a>
-    `;
+  function viewFolha(tabId, e) {
+    const def = LIVRO_EM_BLOCOS[tabId], v = valorDoLivro(e), mestre = e.isUserCreated && auth.isAdmin;
+    const todas = emOrdem(tabId), i = todas.findIndex((x) => x.id === e.id);
+    const vizinha = (passo) => { const x = todas.length > 1 && i >= 0 ? todas[(i + passo + todas.length) % todas.length] : null; return x && { href: `#/${tabId}/${encodeURIComponent(x.id)}`, nome: x.title }; };
+    return ArcanoBlocos.pagina({
+      c: def.carta(v), marcas: def.marcas(v), partes: def.partes(v),
+      voltar: `#/${tabId}`, voltarNome: tabById(tabId).title, antes: vizinha(-1), depois: vizinha(1),
+      nota: mestre && combatOfEntry(e).derived ? 'Esta regra foi lida do texto antigo. Edite, confira e salve para confirmar.' : '',
+      acoes: mestre ? `<a class="bt" href="#/${tabId}/${encodeURIComponent(e.id)}/editar">Editar ${escapeHtml(def.nome)}</a><button type="button" class="bt bt--vazio" data-delete-entry="${escapeHtml(e.id)}">Apagar</button>` : ''
+    });
   }
 
   /* ── EDIT INDEX VIEW ──────────────────────────── */
@@ -5852,7 +4775,7 @@
     const e = npcCtx ? npcCtx.entry : entryById(entryId);
     if (!e || e.tab !== tabId) return viewNotFound(entryId);
     if (tabId === 'Itens' && !npcCtx) return viewItemEntry(e);
-    if (isMagiasTab(tabId)) return spellEntryView(tabId, e);
+    if (LIVRO_EM_BLOCOS[tabId]) return viewFolha(tabId, e);
     if (tabId === 'Historias') return storyReaderView(e);
     const theme = themeOf(tabId);
     const tab = tabById(tabId);
@@ -6906,9 +5829,7 @@
       if (route.itemId && !entry) return viewNotFound(route.itemId);
       const base = `#/Mesas/${encodeURIComponent(mesa.id)}/${route.view === 'codex-itens' ? 'itens' : 'magias'}`;
       if (route.view === 'codex-itens') return viewItemForm({ kind: 'mesa', mesaId: mesa.id, entry, back: base });
-      return spellCreateView('Magias', entry ? entry.id : null, !!entry, entry)
-        .replace('id="spellCreateForm"', `id="spellCreateForm" data-codex-mesa="${escapeHtml(mesa.id)}"`)
-        .replaceAll('href="#/Magias', `href="${base}`);
+      return viewOficina('Magias', { entry, mesaId: mesa.id, voltar: base, voltarNome: 'Magias da mesa' });
     }
     if (route.view === 'npc') {
       const npcChar = characterById(route.itemId);
@@ -14069,7 +12990,7 @@
     else if (entry) html = viewEntry(tab, entry);
     else {
       const state = categoryState[tab] || {};
-      html = viewCategory(tab, state.query || '', state.tag || '', state.spell || EMPTY_SPELL_FILTERS);
+      html = viewCategory(tab, state.query || '', state.tag || '');
     }
 
     view.classList.add('is-leaving');
@@ -14088,14 +13009,14 @@
         attachChronoscope();
         attachStoryReader();
         attachCreateForm();
-        attachSpellForm();
+        attachOficina();
+        document.querySelectorAll('[data-acervo]').forEach(ArcanoBlocos.ligarLista);
         attachItemForm();
         attachItemShelves();
         attachCharacterForm();
         attachEditIndexForm();
         attachIndexEditButton();
         attachBackupButtons();
-        attachSpellPageTurns();
         attachDeleteHandlers();
         attachCharacterDeleteHandlers();
         attachCharacterSheet();
@@ -14341,21 +13262,18 @@
   function attachCategoryFilter() {
     const input = document.getElementById('catSearch');
     const tagButtons = document.querySelectorAll('[data-tag-filter]');
-    const spellFilterButtons = document.querySelectorAll('[data-spell-filter]');
-    const spellResetButtons = document.querySelectorAll('[data-spell-filter-reset]');
-    const spellFilterToggle = document.querySelector('[data-spell-filter-toggle]');
     const beastFilterButtons = document.querySelectorAll('[data-beast-filter]');
     const beastFilterReset = document.querySelector('[data-beast-filter-reset]');
     const beastFilterToggle = document.querySelector('[data-beast-filter-toggle]');
     const raceFilterButtons = document.querySelectorAll('[data-race-filter]');
     const raceFilterReset = document.querySelector('[data-race-filter-reset]');
     const raceFilterToggle = document.querySelector('[data-race-filter-toggle]');
-    if (!input && !tagButtons.length && !spellFilterButtons.length && !spellResetButtons.length && !spellFilterToggle && !beastFilterButtons.length && !beastFilterReset && !beastFilterToggle && !raceFilterButtons.length && !raceFilterReset && !raceFilterToggle) return;
+    if (!input && !tagButtons.length && !beastFilterButtons.length && !beastFilterReset && !beastFilterToggle && !raceFilterButtons.length && !raceFilterReset && !raceFilterToggle) return;
 
     const refreshCategory = ({ keepFocus = false, cursor = null } = {}) => {
       const { tab } = parseHash();
       const state = categoryState[tab] || {};
-      view.innerHTML = viewCategory(tab, state.query || '', state.tag || '', state.spell || EMPTY_SPELL_FILTERS);
+      view.innerHTML = viewCategory(tab, state.query || '', state.tag || '');
       animateView();
       attachCategoryFilter();
       if (keepFocus) {
@@ -14474,54 +13392,6 @@
         const { tab } = parseHash();
         const state = categoryState[tab] || {};
         categoryState[tab] = { ...state, raceFiltersOpen: !state.raceFiltersOpen };
-        refreshCategory();
-      });
-    }
-
-    spellFilterButtons.forEach((btn) => {
-      if (btn.dataset.bound) return;
-      btn.dataset.bound = '1';
-      btn.addEventListener('click', () => {
-        const { tab } = parseHash();
-        const state = categoryState[tab] || {};
-        const current = normalizeSpellFilters(state.spell);
-        const key = btn.dataset.spellFilter;
-        if (!Object.prototype.hasOwnProperty.call(current, key)) return;
-        categoryState[tab] = {
-          ...state,
-          spellFiltersOpen: btn.closest('.spell-filter-panel') ? true : !!state.spellFiltersOpen,
-          spell: {
-            ...current,
-            [key]: btn.dataset.spellFilterValue || ''
-          }
-        };
-        refreshCategory();
-      });
-    });
-
-    spellResetButtons.forEach((spellReset) => {
-      if (spellReset.dataset.bound) return;
-      spellReset.dataset.bound = '1';
-      spellReset.addEventListener('click', () => {
-        const { tab } = parseHash();
-        categoryState[tab] = {
-          ...(categoryState[tab] || {}),
-          spellFiltersOpen: true,
-          spell: { ...EMPTY_SPELL_FILTERS }
-        };
-        refreshCategory();
-      });
-    });
-
-    if (spellFilterToggle && !spellFilterToggle.dataset.bound) {
-      spellFilterToggle.dataset.bound = '1';
-      spellFilterToggle.addEventListener('click', () => {
-        const { tab } = parseHash();
-        const state = categoryState[tab] || {};
-        categoryState[tab] = {
-          ...state,
-          spellFiltersOpen: !state.spellFiltersOpen
-        };
         refreshCategory();
       });
     }
@@ -17952,40 +16822,6 @@
   }
 
   /* ── NAVEGAÇÃO DO GRIMÓRIO ───────────────────── */
-  function attachSpellPageTurns() {
-    document.querySelectorAll('[data-spell-page-turn]').forEach((btn) => {
-      if (btn.dataset.bound) return;
-      btn.dataset.bound = '1';
-      btn.addEventListener('click', () => {
-        const targetHash = btn.dataset.targetHash;
-        const dir = btn.dataset.spellPageTurn === 'prev' ? 'prev' : 'next';
-        const book = btn.closest('.spell-book-open');
-        if (!targetHash || !book) return;
-        if (book.classList.contains('is-page-turning')) return;
-        book.classList.add('is-page-turning', `is-page-turning--${dir}`);
-        try { sessionStorage.setItem('arcanoSpellPageTurn', dir); } catch {}
-        setTimeout(() => { location.hash = targetHash; }, 520);
-      });
-    });
-
-    if (document.body.dataset.spellPageKeysBound) return;
-    document.body.dataset.spellPageKeysBound = '1';
-    document.addEventListener('keydown', (event) => {
-      const tag = String(event.target?.tagName || '').toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select' || event.target?.isContentEditable) return;
-      const book = document.querySelector('.spell-book-open');
-      if (!book || book.classList.contains('is-page-turning')) return;
-      const selector = event.key === 'ArrowRight'
-        ? '[data-spell-page-turn="next"]'
-        : (event.key === 'ArrowLeft' ? '[data-spell-page-turn="prev"]' : '');
-      if (!selector) return;
-      const btn = book.querySelector(selector);
-      if (!btn) return;
-      event.preventDefault();
-      btn.click();
-    });
-  }
-
   function attachDeleteHandlers() {
     document.querySelectorAll('[data-delete-entry]').forEach((btn) => {
       if (btn.dataset.bound) return;

@@ -29,4 +29,4 @@ Tudo sai das variáveis de `assets/css/arcano.css`. Não invente cor, tamanho de
 
 ## Onde fica cada parte
 
-`arcano.css` (base), `vitrine.css` (sem login), `salao.css` (área logada), `livro.css` (estante, índice e sumário), `mesa.css` (chat e mapa). As cores do mapa ficam em `COMBAT_THEMES`, no `app.js`.
+`arcano.css` (base), `vitrine.css` (sem login), `salao.css` (área logada), `livro.css` (estante, índice, sumário e as telas em blocos: `.oficina` cria, `.acervo` lista, `.folha` mostra), `mesa.css` (chat e mapa). As cores do mapa ficam em `COMBAT_THEMES`, no `app.js`.

@@ -146,7 +146,7 @@ body[data-area="mesas"] .main { overflow-x: clip; }
 .mesa-invite, .mesa-password { background: var(--n2) !important; border-color: var(--fio) !important; border-radius: var(--r2); }
 
 /* ── Livro: mesmos títulos do resto do site ──────── */
-.cat-hero__title, .entry__title, .grimoire__title, .section__title, .sheet-head__name { font-family: var(--f-titulo) !important; font-weight: 600 !important; line-height: 1; letter-spacing: 0; background: none; color: var(--osso); -webkit-text-fill-color: currentColor; text-shadow: none; }
+.cat-hero__title, .entry__title, .section__title, .sheet-head__name { font-family: var(--f-titulo) !important; font-weight: 600 !important; line-height: 1; letter-spacing: 0; background: none; color: var(--osso); -webkit-text-fill-color: currentColor; text-shadow: none; }
 .cat-hero { padding: 8px 0 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .cat-hero::before, .cat-hero::after, .cat-hero__icon, .cat-hero__eyebrow{ display: none; }
 
