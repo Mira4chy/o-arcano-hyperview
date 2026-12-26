@@ -5443,7 +5443,7 @@
         ${mine ? `<div class="combat-hud__mine">
           <span class="combat-stat" title="Movimento que sobra"><b>${cb.turn.moveLeft}q</b><small>mover</small></span>
           <span class="combat-stat ${actions > 0 ? '' : 'is-used'}"><b>${actions}</b><small>${actions === 1 ? 'ação' : 'ações'}</small></span>
-          <button type="button" class="cbtn cbtn--sm" data-combat-focus>${COMBAT_ICONS.fit}<span>Ver peça</span></button>
+          <button type="button" class="cbtn cbtn--sm" data-combat-focus aria-label="Ver peça" title="Ver peça">${COMBAT_ICONS.fit}<span>Ver peça</span></button>
           <button type="button" class="cbtn cbtn--primary cbtn--sm" data-combat-endturn>${COMBAT_ICONS.flag}<span>Passar a vez</span></button>
         </div>` : ''}
         ${master && cb.status === 'preparando' ? `<button type="button" class="cbtn cbtn--primary cbtn--sm" data-combat-call ${cb.pieces.some(placed) ? '' : 'disabled'}>${COMBAT_ICONS.dice}<span>Chamar iniciativa</span></button>` : ''}

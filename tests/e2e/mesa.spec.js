@@ -159,4 +159,15 @@ test.describe('celular', () => {
     await expect(page.locator('.chat__log')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
+  for (const width of [320, 360, 390, 430]) {
+    test(`na sua vez, a barra do combate cabe em ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const m = await abrirMesa(page); await m.novoMapa();
+      await m.por(...LIA, 4, 4); await m.por(...GUARDA, 7, 4); await m.lutar(); await m.darVez('Lia');
+      await m.mudar((c) => { c.turn.moveLeft = 12; c.turn.actions = 2; c.pieces.find((p) => p.name === 'Lia').name = 'Lia das Marés Compridas do Sul'; });
+      await expect(page.locator('.combat-hud__mine')).toContainText('12q');
+      for (const b of ['[data-combat-focus]', '[data-combat-endturn]']) await expect(page.locator(b)).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => { const c = document.querySelector('.chat__main'); return [c.scrollLeft, c.scrollWidth - c.clientWidth]; })).toEqual([0, 0]);
+    });
+  }
 });

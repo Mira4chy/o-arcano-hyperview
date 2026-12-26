@@ -399,6 +399,14 @@ body.is-mesa-chat .mesa-panel { margin: 0; min-width: 0; }
 .combat-tools__main:not(:has(:nth-child(3))) { max-width: max-content; }
 @media (max-width: 980px) { .combat-tools__main:not(:has(:nth-child(3))) { margin: 0 0 10px 10px; border: 0; border-radius: var(--r2); } .combat-tools__main:not(:has(:nth-child(3))) .ctool { width: 44px; } }
 @media (max-width: 380px) { .chat-rail__btn { width: auto; } }
+/* A sua vez cabe na tela: "Ver peça" vira só o ícone e, no celular bem estreito, o botão desce. */
+@media (max-width: 480px) {
+  .combat-hud { grid-template-columns: minmax(0, 1fr); }
+  .combat-hud__mine { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; }
+  .combat-hud__mine [data-combat-focus] { margin-left: auto; }
+  .combat-hud__mine [data-combat-focus] span { display: none; }
+}
+@media (max-width: 345px) { .combat-hud__mine [data-combat-endturn] { flex: 1 1 100%; } }
 
 @media (min-width: 861px) and (prefers-reduced-motion: no-preference) {
   .dice-stage__sigilo { animation: mesa-gira 90s linear infinite; }

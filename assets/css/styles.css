@@ -7688,9 +7688,6 @@ body.is-mesa-chat .main { padding: 14px 18px 0; }
 /* Celular: o grid ocupa a tela; botões só com ícone onde aperta. */
 @media (max-width: 640px) {
   .combat-hud { padding: 8px; gap: 6px; }
-  .combat-hud__turn .cbtn span { display: none; }
-  .combat-hud__turn .cbtn { padding: 8px 10px; }
-  .combat-hud__turn .cbtn--primary span { display: inline; }
   .combat-stat { min-width: 46px; }
   .combat-sheet { left: 0; right: 0; bottom: 0; max-height: 72%; border-radius: var(--r3) var(--r3) 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
   .combat-hint { font-size: var(--t1); }
