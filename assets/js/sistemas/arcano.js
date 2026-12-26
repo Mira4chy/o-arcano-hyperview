@@ -89,6 +89,13 @@
     }
     return out.join(' ');
   }
+  /* A área para o grid de exemplo. Sem o bloco de alcance, vale o corpo a corpo de quem age no mapa. */
+  function areaDe(v) {
+    const u = usa(v), age = u.tem('acerto') && v.acerto.uso !== 'nenhum';
+    if (!u.tem('alcance') && !age) return null;
+    return { ...(u.tem('alcance') ? v.alcance : { alcance: 1, forma: 'alvo' }), alvos: age ? v.acerto.alvos : 'todos' };
+  }
+  const areaTxt = (a) => `Exemplo no grid${onde(a)}`;
   function numeros(v) {
     const u = usa(v), out = [];
     if (u.tem('custo') && n(v.custo.valor)) out.push([`${n(v.custo.valor)} ${v.custo.unidade}`, 'custo']);
@@ -109,7 +116,8 @@
       { id: 'alcance', nome: 'Alcance', tipo: 'numero', max: 200, inicial: 1 },
       { id: 'forma', nome: 'Área', tipo: 'lista', ops: combate.formas, inicial: 'alvo' },
       { id: 'tamanho', nome: 'Tamanho', tipo: 'numero', min: 1, max: 200, inicial: 1, quando: (v, l) => comArea(l) },
-      { id: 'largura', nome: 'Largura', tipo: 'numero', min: 1, max: 200, inicial: 1, quando: (v, l) => ['quadrado', 'linha'].includes(l.forma) }] },
+      { id: 'largura', nome: 'Largura', tipo: 'numero', min: 1, max: 200, inicial: 1, quando: (v, l) => ['quadrado', 'linha'].includes(l.forma) }],
+      desenho: (v) => { const a = areaDe(v); return ArcanoGrid.desenho(a, a && areaTxt(a)); } },
     acerto: { nome: 'Como acerta', fixo: true,
       dica: (v) => ({ ataque: `Dados de ${atributoDe(v) || 'atributo'} + 1d12 contra a DA do alvo.`, efeito: 'Funciona sem rolar.', nenhum: 'O mapa não usa: fica só na narrativa.' }[v.acerto.uso]), campos: [
       { id: 'uso', nome: 'Teste', tipo: 'opcoes', ops: { ataque: 'Ataque contra a DA', efeito: 'Sempre acerta', nenhum: 'Só na narrativa' }, inicial: 'ataque' },
@@ -203,11 +211,12 @@
       { id: 'tipo', nome: 'Tipo', ops: magias.tipos },
       { id: 'afinidade', nome: 'Afinidade', ops: Object.keys(magias.afinidades) },
       { id: 'classificacao', nome: 'Classificação', ops: magias.classificacoes }],
-    carta: (v) => ({ nome: v.base.nome.trim(), img: v.blocos.includes('imagem') ? v.imagem.url : '', cor: magias.afinidades[v.base.afinidade] || 'var(--arcana)', numeros: numeros(v), frase: regra(v) }),
+    carta: (v) => ({ nome: v.base.nome.trim(), img: v.blocos.includes('imagem') ? v.imagem.url : '', cor: magias.afinidades[v.base.afinidade] || 'var(--arcana)', numeros: numeros(v), frase: regra(v), desenho: ArcanoGrid.mini(areaDe(v)) }),
     marcas: (v) => [magias.tipos[v.base.tipo], v.base.afinidade, v.base.classificacao, v.base.controle, v.base.uso].filter(Boolean),
     partes: (v) => {
       const u = usa(v);
       return [
+        { titulo: 'No grid', desenho: ArcanoGrid.vivo(areaDe(v)) },
         { titulo: 'Descrição', texto: v.texto.texto },
         { titulo: 'Regra escrita', itens: u.escopos.map((s) => ({ nome: s.tipo, texto: s.detalhe })) },
         { titulo: 'Efeitos adicionais', itens: u.notas.map((x) => ({ nome: x.title || 'Efeito', meta: [x.type, x.duration].filter(Boolean).join(', '), texto: x.text })) },
@@ -335,7 +344,7 @@
       v.texto = { efeito: a.effect || '', limite: a.limit || '', resumo: a.summary || '' };
       const cheio = { ...lerCombate(v, v.base.magia ? null : c), gatilho: a.trigger, custo, tempo: a.duration || v.tempo.acao !== 'acao' };
       v.blocos = v.base.magia ? [] : ativos(habilidade, v, cheio);
-      v.cru = { a, bruto, v: JSON.parse(JSON.stringify(v)) };
+      v.cru = { a, bruto, c, v: JSON.parse(JSON.stringify(v)) };
       return v;
     },
     /* O que não mudou volta como estava escrito ("Linha de 4q", "10 HP"). */
@@ -356,8 +365,10 @@
     },
     /* Para a página: o texto escrito e, quando a regra foi confirmada, a frase do mapa. */
     mostrar(v) {
-      const a = v.cru.a, u = usa(v);
-      return { nome: habilidade.resumo(v)[0], href: v.base.magia ? `#/Magias/${encodeURIComponent(v.base.magia)}` : '',
+      const { a, c } = v.cru, u = usa(v), nome = habilidade.resumo(v)[0];
+      /* Sem alcance escrito nem regra confirmada, o grid seria um palpite. */
+      const luta = c && c.uso !== 'nenhum' && !parada(v) && (v.base.magia || v.cru.bruto.combat || a.range) ? c : null;
+      return { nome, acao: ArcanoGrid.botao(nome, luta), href: v.base.magia ? `#/Magias/${encodeURIComponent(v.base.magia)}` : '',
         meta: [a.kind, a.cost, a.range, a.duration].filter(Boolean).join(' · '),
         texto: [a.trigger && `Quando: ${a.trigger}.`.replace(/\.\.$/, '.'), a.effect || a.summary, a.limit && `Limite: ${a.limit}`].filter(Boolean).join('\n'),
         regra: v.cru.bruto.combat && u.tem('acerto') && v.acerto.uso !== 'nenhum' ? `No mapa: ${regra(v)}` : '' };
@@ -643,7 +654,7 @@
       if (!nums.length && b.valor) nums.push([b.valor, 'valor']);
       const texto = semNada(v.texto.efeito) ? '' : v.texto.efeito.trim();
       return { nome: b.nome.trim(), img: u.tem('imagem') ? v.imagem.url : '', cor: itens.raridades[b.raridade] || 'var(--osso-2)', numeros: nums.slice(0, 3),
-        frase: frase || texto || (u.tem('equipar') ? v.equipar.passivo : '') };
+        frase: frase || texto || (u.tem('equipar') ? v.equipar.passivo : ''), desenho: ArcanoGrid.mini(areaDe(v)) };
     },
     marcas: (v) => [itens.tipos[v.base.tipo], v.base.raridade, v.base.peso, v.base.valor].filter(Boolean),
     partes(v) {
@@ -656,6 +667,7 @@
         ...(u.tem('gasto') ? [['Usos', v.gasto.usos && String(v.gasto.usos)], ['Para usar', v.gasto.acao !== 'acao' && combate.acoes[v.gasto.acao]]] : []),
         ['De onde vem', v.base.origem]].filter(([, x]) => x);
       return [
+        { titulo: 'No grid', desenho: ArcanoGrid.vivo(areaDe(v)) },
         { titulo: 'Efeito', texto: semNada(v.texto.efeito) ? '' : dif(v.texto.efeito) },
         { titulo: 'Detalhes', itens: fatos.map(([nome, texto]) => ({ nome, texto })) },
         { titulo: 'Descrição', texto: v.texto.texto },

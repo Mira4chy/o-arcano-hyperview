@@ -3,10 +3,11 @@
 
    Definição de uma parte:
      nome, artigo, plural   'item', 'o', 'itens'  (sem artigo vale 'a'; sem plural, soma um s)
-     blocos            { id: { nome, campos: [...], linhas?, fixo?, dica?, quando? } } na ordem da tela; 'base' é o primeiro
+     blocos            { id: { nome, campos: [...], linhas?, fixo?, dica?, quando?, desenho? } } na ordem da tela; 'base' é o primeiro
+                       desenho(v) = um desenho pronto embaixo dos campos, que acompanha o que se escreve
      moldes            { tipo: [ids] }  com que blocos cada tipo começa (o tipo é base.tipo; sem tipos, use '')
      partida           { tipo: { bloco: {...} } }  valores iniciais que fogem do padrão
-     carta(v)          { nome, img, cor, numeros: [[valor, rótulo]], frase }
+     carta(v)          { nome, img, cor, numeros: [[valor, rótulo]], frase, desenho? }
    Um bloco em linhas pode ter outra definição dentro (dentro: habilidade): cada linha é um painel completo,
    com resumo(v) = [nome, detalhe] na linha fechada.
 
@@ -82,12 +83,13 @@
   }
 
   /* ── Carta ───────────────────────────────────── */
-  function carta(c, { titulo = 'strong', frase = true } = {}) {
+  function carta(c, { titulo = 'strong', frase = true, desenho = true } = {}) {
     return `<div class="carta carta--regra"><div class="carta__folha">
       <div class="carta__arte" ${c.cor ? `style="color:${esc(c.cor)}"` : ''}>${window.ArcanoSigilo ? ArcanoSigilo.html(c.nome || '?') : ''}${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}</div>
       <${titulo} class="carta__nome">${esc(c.nome || 'Sem nome')}</${titulo}>
-      ${c.numeros.length || (frase && c.frase) ? `<div class="carta__regra">
+      ${c.numeros.length || (frase && c.frase) || (desenho && c.desenho) ? `<div class="carta__regra">
         ${c.numeros.length ? `<div class="carta__nums">${c.numeros.map(([n, r]) => `<span><b>${esc(n)}</b><small>${esc(r)}</small></span>`).join('')}</div>` : ''}
+        ${desenho && c.desenho ? c.desenho : ''}
         ${frase && c.frase ? `<p>${esc(c.frase)}</p>` : ''}
       </div>` : ''}
     </div></div>`;
@@ -145,6 +147,7 @@
       ${dica ? `<p class="bloco__dica">${esc(dica)}</p>` : ''}
       ${b.linhas ? `${linhas()}<button type="button" class="bt bt--p bt--vazio bloco__mais" data-mais-linha="${chave}">${icone(MAIS, 16)}${esc(b.linhas)}</button>`
         : `<div class="bloco__campos">${campos(v[id], chave)}</div>`}
+      ${b.desenho ? `<div data-desenho="${chave}">${b.desenho(v)}</div>` : ''}
     </section>`;
   }
 
@@ -183,6 +186,7 @@
     const verCarta = () => { raiz.querySelector('[data-carta]').innerHTML = carta(def.carta(v)); };
     const mudou = () => {
       corpo.querySelectorAll('[data-linha] > summary').forEach((s) => { const a = achar(def, v, s.parentNode.dataset.linha); s.innerHTML = resumoHTML(a.b.dentro, a.dono); });
+      corpo.querySelectorAll('[data-desenho]').forEach((el) => { const a = achar(def, v, el.dataset.desenho); el.innerHTML = a.b.desenho(a.v); });
       verCarta(); erros();
     };
     const refaz = (foco) => {
@@ -332,33 +336,45 @@
   }
 
   /* ── Página ──────────────────────────────────── */
-  /* partes, na ordem: { titulo, e um de: texto | itens: [{ nome, meta, texto, regra, href }] | numeros: [[valor, rótulo]] | html (já limpo) }
+  /* partes, na ordem: { titulo, e um de: texto | itens: [{ nome, meta, texto, regra, href, acao }] | numeros: [[valor, rótulo]] | html (já limpo) | desenho }
      leitura: texto corrido no lugar da carta, para regras, histórias e lugares. */
   function pagina({ c, marcas, partes, voltar, voltarNome, antes, depois, acoes = '', nota = '', artigo = 'a', leitura = false }) {
     const lado = (p, dir) => (p ? `<a class="bt bt--p" href="${esc(p.href)}" data-vizinho="${dir}" aria-label="${dir === 'antes' ? 'Anterior' : `Próxim${artigo}`}: ${esc(p.nome)}" title="${esc(p.nome)}">${icone(dir === 'antes' ? VOLTA : VAI)}</a>` : '');
     const texto = (t) => String(t).split(/\n+/).filter((x) => x.trim()).map((x) => `<p>${esc(x)}</p>`).join('');
     const nome = (i) => (i.href ? `<a href="${esc(i.href)}">${esc(i.nome)}</a>` : esc(i.nome));
-    const parte = (p) => (p.texto ? texto(p.texto) : p.html ? `<div class="rt-content">${p.html}</div>`
+    const parte = (p) => (p.desenho || (p.texto ? texto(p.texto) : p.html ? `<div class="rt-content">${p.html}</div>`
       : p.numeros ? `<div class="folha__nums">${p.numeros.map(([n, r]) => `<span><b>${esc(n)}</b><small>${esc(r)}</small></span>`).join('')}</div>`
-      : `<dl>${p.itens.map((i) => `<div><dt>${nome(i)}${i.meta ? ` <small>${esc(i.meta)}</small>` : ''}</dt><dd>${texto(i.texto || '')}${i.regra ? `<p class="folha__regra">${esc(i.regra)}</p>` : ''}</dd></div>`).join('')}</dl>`);
+      : `<dl>${p.itens.map((i) => `<div><dt>${nome(i)}${i.meta ? ` <small>${esc(i.meta)}</small>` : ''}</dt><dd>${texto(i.texto || '')}${i.regra ? `<p class="folha__regra">${esc(i.regra)}</p>` : ''}${i.acao || ''}</dd></div>`).join('')}</dl>`));
     return `<article class="folha ${leitura ? 'folha--leitura' : ''}">
       <nav class="folha__topo"><a class="bt bt--p" href="${esc(voltar)}">${icone(VOLTA, 16)}${esc(voltarNome)}</a><span>${lado(antes, 'antes')}${lado(depois, 'depois')}</span></nav>
-      ${leitura ? '' : `<div class="folha__carta">${carta(c, { titulo: 'h1', frase: false })}</div>`}
+      ${leitura ? '' : `<div class="folha__carta">${carta(c, { titulo: 'h1', frase: false, desenho: false })}</div>`}
       <div class="folha__texto">
         ${leitura ? `${c.img ? `<img class="folha__capa" src="${esc(c.img)}" alt="" decoding="async" onerror="this.remove()">` : ''}<h1>${esc(c.nome)}</h1>` : ''}
         ${marcas.length ? `<p class="folha__marcas">${marcas.map(esc).join(' · ')}</p>` : ''}
         ${c.frase ? `<p class="folha__frase">${esc(c.frase)}</p>` : ''}
         ${nota ? `<p class="folha__nota">${esc(nota)}</p>` : ''}
-        ${partes.filter((p) => p.texto || p.html || p.numeros?.length || p.itens?.length).map((p) => `<section>${p.titulo ? `<h2>${esc(p.titulo)}</h2>` : ''}${parte(p)}</section>`).join('')}
+        ${partes.filter((p) => p.texto || p.html || p.desenho || p.numeros?.length || p.itens?.length).map((p) => `<section>${p.titulo ? `<h2>${esc(p.titulo)}</h2>` : ''}${parte(p)}</section>`).join('')}
         ${acoes ? `<div class="folha__acoes">${acoes}</div>` : ''}
       </div>
     </article>`;
   }
   document.addEventListener('keydown', (e) => {
-    if (!/^Arrow(Left|Right)$/.test(e.key) || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (!/^Arrow(Left|Right)$/.test(e.key) || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, select, [contenteditable], [role="application"]')) return;
     document.querySelector(`.folha [data-vizinho="${e.key === 'ArrowLeft' ? 'antes' : 'depois'}"]`)?.click();
   });
 
+  /* ── Janela ──────────────────────────────────── */
+  function janela(titulo, corpo) {
+    const d = document.createElement('dialog');
+    d.className = 'janela';
+    d.innerHTML = `<header><h2>${esc(titulo)}</h2><button type="button" class="bt bt--p bt--vazio" data-fecha>Fechar</button></header>${corpo}`;
+    d.addEventListener('click', (e) => { if (e.target.closest('[data-fecha]')) d.close(); });
+    d.addEventListener('close', () => d.remove());
+    document.body.append(d);
+    d.showModal();
+    return d;
+  }
+
   window.ArcanoSistemas = window.ArcanoSistemas || {};
-  window.ArcanoBlocos = { novo, faltas, carta, form, ligar, lista, ligarLista, pagina, temLinha, pares, cabe, linhaVazia, trocarTipo, vazioDe, ganchos, esc, norm, copia };
+  window.ArcanoBlocos = { novo, faltas, carta, form, ligar, lista, ligarLista, pagina, janela, temLinha, pares, cabe, linhaVazia, trocarTipo, vazioDe, ganchos, esc, norm, copia };
 })();

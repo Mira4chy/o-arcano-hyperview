@@ -10,6 +10,7 @@ Situação: **todas as partes prontas** (lista, página, criação, edição e J
 |---|---|
 | `assets/js/blocos.js` | As telas: criar, carta, lista e página. Não sabe nenhuma regra de jogo |
 | `assets/js/sistemas/arcano.js` | As regras do Arcano em listas: atributos, efeitos, blocos, moldes e a frase da carta. O combate lê daqui também |
+| `assets/js/grid.js` | Desenha alcance e área: parado ao criar, vivo na página, pequeno nas cartas. O mapa da mesa usa a mesma conta (`celulas`), então os dois sempre batem |
 | `assets/js/blocos-json.js` | Importar e exportar em JSON. Lê a mesma definição, então serve a qualquer parte |
 | `assets/js/app.js`, "PARTES EM BLOCOS" | Liga as telas ao banco. Uma parte nova do livro é uma linha em `partes`, no `arcano.js` |
 

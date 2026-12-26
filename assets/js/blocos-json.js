@@ -1,7 +1,7 @@
 /* O Arcano — importar e exportar qualquer parte em blocos como JSON, para editar com ajuda de IA.
    Usa a mesma definição das telas (assets/js/blocos.js): o arquivo leva um guia com os campos e as opções. */
 (() => {
-  const { novo, faltas, pares, cabe, linhaVazia, trocarTipo, temLinha, vazioDe, ganchos, esc, norm, copia } = window.ArcanoBlocos;
+  const { novo, faltas, pares, cabe, linhaVazia, trocarTipo, temLinha, vazioDe, ganchos, janela, esc, norm, copia } = window.ArcanoBlocos;
   const FORMATO = 'arcano-livro';
   const vazio = (x) => x === '' || x === null || x === undefined || (Array.isArray(x) && !x.length);
   const temTipo = (def) => def.blocos.base.campos.some((c) => c.id === 'tipo');
@@ -139,16 +139,6 @@
   }
 
   /* ── Janelas ── */
-  function janela(titulo, corpo) {
-    const d = document.createElement('dialog');
-    d.className = 'janela';
-    d.innerHTML = `<header><h2>${esc(titulo)}</h2><button type="button" class="bt bt--p bt--vazio" data-fecha>Fechar</button></header>${corpo}`;
-    d.addEventListener('click', (e) => { if (e.target.closest('[data-fecha]')) d.close(); });
-    d.addEventListener('close', () => d.remove());
-    document.body.append(d);
-    d.showModal();
-    return d;
-  }
   function baixar(nome, texto) {
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([texto], { type: 'application/json' })), download: nome });
     document.body.append(a); a.click(); a.remove();

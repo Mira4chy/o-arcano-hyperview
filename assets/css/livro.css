@@ -241,3 +241,39 @@
 .janela__lista [data-estado="nova"], .janela__lista [data-estado="muda"] { color: var(--arcana); }
 .janela__lista [data-estado="erro"] { color: #ff9aa9; }
 .janela__lista small { display: block; color: var(--osso-2); }
+
+/* ── Grid de exemplo (assets/js/grid.js) ─────────── */
+.grid { display: block; width: 100%; height: auto; border-radius: var(--r1); background: var(--n0); color: var(--osso); }
+.grid path, .grid circle { vector-effect: non-scaling-stroke; }
+.grid__linhas { fill: none; stroke: var(--fio); stroke-width: 1; }
+.grid__alcance { fill: rgba(125, 184, 247, .16); }
+.grid__area { fill: var(--lacre); fill-opacity: .55; }
+.grid__mira { fill: none; stroke: var(--osso); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.grid__eu { fill: var(--arcana); stroke: var(--n0); stroke-width: 1.5; }
+.grid__inimigo { fill: var(--corte); stroke: var(--n0); stroke-width: 1.5; }
+.grid__aliado { fill: var(--seiva); stroke: var(--n0); stroke-width: 1.5; }
+.grid__pego { stroke: var(--osso); stroke-width: 3; }
+.grid--vivo { cursor: crosshair; touch-action: pan-y; user-select: none; }
+.grid-caixa { display: grid; gap: 10px; max-width: 560px; }
+.grid-caixa p { margin: 0; font-weight: 700; }
+.grid-caixa small { color: var(--osso-2); font-size: var(--t2); }
+.grid__legenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: var(--t2); }
+.grid__legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.grid__sinal { width: 18px; height: 18px; }
+.grid__sinal * { stroke: none; }
+.grid--mini .grid__eu { stroke: none; }
+/* Na carta clara, o mesmo desenho em tinta. */
+.carta .grid--mini { background: none; }
+.carta .grid--mini .grid__linhas { stroke: rgba(26, 16, 48, .2); }
+.carta .grid--mini .grid__alcance { fill: rgba(26, 16, 48, .08); }
+.carta .grid--mini .grid__area { fill-opacity: .85; }
+.carta .grid--mini .grid__mira { stroke: var(--tinta); }
+.carta .grid--mini .grid__eu { fill: var(--tinta); stroke: none; }
+.folha dd .bt { margin-top: 8px; }
+/* Na mesa: ao lado de cada opção de ação e nos botões da ficha. */
+.combat-option:has(.grid--mini) { grid-template-columns: minmax(0, 1fr) 84px; column-gap: 12px; }
+.combat-option .grid--mini { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.combat-option .combat-option__name, .combat-option .combat-option__meta { grid-column: 1; }
+.ver-grid { align-self: start; min-height: 32px; background: none; color: inherit; cursor: pointer; }
+.eq-slot .ver-grid { align-self: center; }
+.inv-row__main .ver-grid { margin-top: 6px; }

@@ -4500,12 +4500,7 @@
     return Math.max(0, b.x - (a.x + as), a.x - (b.x + bs), b.y - (a.y + as), a.y - (b.y + bs));
   }
   /* Distância em quadrados de uma peça até um quadrado (1 = encostado). */
-  function pieceDistToCell(p, x, y) {
-    const s = pieceSize(p);
-    const dx = Math.max(0, p.x - x, x - (p.x + s - 1));
-    const dy = Math.max(0, p.y - y, y - (p.y + s - 1));
-    return Math.max(dx, dy);
-  }
+  const pieceDistToCell = (p, x, y) => ArcanoGrid.dist({ x: p.x, y: p.y, s: pieceSize(p) }, x, y);
   function pieceAtCell(cb, x, y, filter) {
     for (let i = cb.pieces.length - 1; i >= 0; i--) {
       const p = cb.pieces[i];
@@ -4834,49 +4829,15 @@
     return c.atributo || (opt.useForm ? COMBAT_USEFORM_ATTR[opt.useForm] : '') || (c.alcance > 1 ? 'Destreza' : 'Força');
   }
 
-  /* Quadrados da área, a partir da peça que age e do quadrado escolhido. */
+  /* Quadrados da área, a partir da peça que age e do quadrado escolhido. A conta é a do grid de exemplo
+     (assets/js/grid.js); aqui entram as bordas do mapa e as paredes. */
   function areaCells(cb, actor, combat, cx, cy) {
     const map = cb.map;
-    const cells = [];
-    const add = (x, y) => { if (x >= 0 && y >= 0 && x < map.w && y < map.h && map.cells[cellIdx(map, x, y)] !== ' ') cells.push([x, y]); };
-    const o = pieceCenter(actor);
-    const n = Math.max(1, combat.tamanho), wdt = Math.max(1, combat.largura);
-    if (combat.forma === 'cena') {
-      for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) add(x, y);
-      return cells;
-    }
-    if (combat.forma === 'quadrado') {
-      const x0 = cx - Math.floor((n - 1) / 2), y0 = cy - Math.floor((wdt - 1) / 2);
-      for (let y = y0; y < y0 + wdt; y++) for (let x = x0; x < x0 + n; x++) add(x, y);
-      return cells;
-    }
-    if (combat.forma === 'raio') {
-      const c = combat.alcance === 0 ? o : { x: cx, y: cy };
-      for (let y = Math.floor(c.y - n); y <= Math.ceil(c.y + n); y++) {
-        for (let x = Math.floor(c.x - n); x <= Math.ceil(c.x + n); x++) {
-          if ((x - c.x) ** 2 + (y - c.y) ** 2 <= n * n + 0.01 && lineOfSight(map, Math.round(c.x), Math.round(c.y), x, y)) add(x, y);
-        }
-      }
-      return cells.filter(([x, y]) => combat.alcance > 0 || !pieceCovers(actor, x, y));
-    }
-    const dx = cx - o.x, dy = cy - o.y;
-    const len = Math.hypot(dx, dy) || 1;
-    const ux = dx / len, uy = dy / len;
-    const s = pieceSize(actor);
-    for (let y = actor.y - n - s; y <= actor.y + n + s; y++) {
-      for (let x = actor.x - n - s; x <= actor.x + n + s; x++) {
-        if (pieceCovers(actor, x, y)) continue;
-        const vx = x - o.x, vy = y - o.y;
-        const along = vx * ux + vy * uy;
-        const across = Math.abs(-vx * uy + vy * ux);
-        const reach = along - (s - 1) / 2;
-        let inside = false;
-        if (combat.forma === 'cone') inside = reach > 0 && reach <= n + 0.01 && across <= along + 0.01;
-        if (combat.forma === 'linha') inside = reach > 0 && reach <= n + 0.01 && across <= wdt / 2;
-        if (inside && lineOfSight(map, Math.round(o.x), Math.round(o.y), x, y)) add(x, y);
-      }
-    }
-    return cells;
+    const noMapa = ([x, y]) => x >= 0 && y >= 0 && x < map.w && y < map.h && map.cells[cellIdx(map, x, y)] !== ' ';
+    if (combat.forma === 'cena') return Array.from({ length: map.w * map.h }, (_, i) => [i % map.w, Math.floor(i / map.w)]).filter(noMapa);
+    const o = combat.forma === 'raio' && combat.alcance > 0 ? { x: cx, y: cy } : pieceCenter(actor);
+    return ArcanoGrid.celulas({ x: actor.x, y: actor.y, s: pieceSize(actor) }, combat, cx, cy)
+      .filter((c) => noMapa(c) && (combat.forma === 'quadrado' || lineOfSight(map, Math.round(o.x), Math.round(o.y), c[0], c[1])));
   }
   function targetAllowed(actor, target, combat) {
     if (target.down && combat.uso === 'ataque') return false;
@@ -5875,6 +5836,7 @@
                 const short = costShortage(actor, o);
                 return `<button type="button" class="combat-option ${short ? 'is-short' : ''}" data-act-pick="${escapeHtml(o.id)}" ${short ? 'disabled' : ''}>
                   <span class="combat-option__name">${escapeHtml(o.name)}${cost ? `<em>${escapeHtml(cost)}</em>` : ''}</span>
+                  ${ArcanoGrid.mini(o.combat)}
                   <span class="combat-option__meta">${short ? `<i>${escapeHtml(short)}</i>` : parts.map((x) => `<i>${escapeHtml(x)}</i>`).join('')}</span>
                 </button>`;
               }).join('')}
@@ -9703,6 +9665,12 @@
     return `<optgroup label="${kind === 'magia' ? 'Grimório da mesa' : 'Itens da mesa'}">${list.map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.title)}</option>`).join('')}</optgroup>`;
   }
 
+  /* O que está na ficha, no grid: só quando vem do livro ou da mesa e age no mapa. */
+  function fichaGridHTML(it, classe) {
+    const entry = it.refId ? entryById(it.refId) : null, luta = entry ? combatOfEntry(entry).combat : null;
+    return luta && luta.uso !== 'nenhum' ? ArcanoGrid.botao(it.name || entry.title, luta, classe) : '';
+  }
+
   function charCodexListInner(c, canEdit, kind) {
     const list = Array.isArray(c.spells) ? c.spells : [];
     const codex = entriesIn('Magias');
@@ -9736,6 +9704,7 @@
         </div>
         ${it.summary ? `<p class="spell-card__d">${escapeHtml(it.summary)}</p>` : ''}
         ${spellRuntimeMetaHTML(it, canEdit, i, v)}
+        ${fichaGridHTML(it, 'inv-act ver-grid')}
       </article>`).join('')}</div>` : `<p class="char-empty">Nenhuma magia registrada.</p>`;
 
     const adder = canEdit ? `
@@ -9764,6 +9733,7 @@
         <span class="eq-slot__name">${escapeHtml(it.name || '')}</span>
         ${df ? `<span class="eq-slot__def">${INV_SHIELD_ICON}DF ${df}</span>` : ''}
         ${dm ? `<span class="eq-slot__def">${INV_SHIELD_ICON}DM ${dm}</span>` : ''}
+        ${fichaGridHTML(it, 'inv-act ver-grid')}
         ${canEdit ? `<button type="button" class="eq-slot__x" data-inv-unequip aria-label="Desequipar ${escapeHtml(it.name || '')}">×</button>` : ''}
       </div>`;
   }
@@ -9782,6 +9752,7 @@
         <div class="inv-row__main">
           ${nameHTML}
           ${it.summary ? `<span class="inv-row__sum">${escapeHtml(it.summary)}</span>` : ''}
+          ${fichaGridHTML(it, 'inv-act ver-grid')}
         </div>
         <span class="inv-row__qty">
           ${canEdit ? `<button type="button" class="qty-btn" data-inv-qty="-1" aria-label="Menos">−</button>` : ''}
