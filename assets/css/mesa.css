@@ -272,9 +272,13 @@ body.is-mesa-chat .mesa-panel { margin: 0; min-width: 0; }
 .combat-pop__edit :is(input, select) { border-color: rgba(26, 16, 48, .3); border-radius: var(--r1); background: #fffaf0; color: var(--tinta); }
 .combat-pop .combat-order__fx i, .combat-pop .combat-chips span { background: #dfd3bd; color: var(--tinta); font-size: var(--t1); font-weight: 600; }
 .combat-pop .combat-sec__label { margin: 0; color: #57496f; }
+.combat-pop__vital { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 0; color: #57496f; font-size: var(--t1); font-weight: 600; font-variant-numeric: tabular-nums; }
+.combat-pop__vital span { flex-basis: 100%; }
+.combat-pop__vital i { font-style: normal; color: var(--tinta); }
+.combat-pop__vital i.is-low { color: #b3203f; }
 
 /* Folha de ação */
-.combat-sheet { border: 1px solid var(--fio-2); border-radius: var(--r3); background: var(--n2); box-shadow: 0 20px 50px rgba(6, 3, 14, .65); }
+.combat-sheet { z-index: 5; border: 1px solid var(--fio-2); border-radius: var(--r3); background: var(--n2); box-shadow: 0 20px 50px rgba(6, 3, 14, .65); }
 .combat-sheet__head { border-bottom: 1px solid var(--fio); }
 .combat-sheet__head strong { font: 600 var(--t5)/1.1 var(--f-titulo); }
 .combat-sheet__head small, .combat-sheet__lead, .combat-sheet__empty, .combat-sheet__group { font-size: var(--t2); color: var(--osso-2); }
@@ -287,6 +291,9 @@ body.is-mesa-chat .mesa-panel { margin: 0; min-width: 0; }
 .combat-option.is-short { opacity: .62; cursor: not-allowed; }
 .combat-option.is-short .combat-option__meta i { color: #ff8aa0; }
 .combat-sheet__warn { background: rgba(255, 79, 112, .16); color: #ffb3c1; font-size: var(--t2); }
+.combat-sheet__note { margin: 0; padding: 8px 10px; border-radius: var(--r1); background: var(--n2); color: var(--osso); font-size: var(--t2); }
+.combat-sheet__sweep { display: grid; gap: 6px; }
+.combat-result__name small { color: var(--osso-2); font-weight: 400; }
 .combat-chips span { background: var(--n3); color: var(--osso); font-size: var(--t2); }
 .combat-roll { border: 0; border-radius: var(--r2); background: var(--n0); }
 .combat-roll__dice i { border-color: var(--fio-2); border-radius: var(--r1); background: var(--n3); color: var(--osso); }

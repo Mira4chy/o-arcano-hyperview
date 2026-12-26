@@ -367,3 +367,15 @@ for (const parte of ['Racas', 'Bestiario', 'Sistemas', 'Historias', 'Itens']) te
   expect(await largura(page)).toBeLessThanOrEqual(0);
   expect(page.erros).toEqual([]);
 });
+
+test('Sistemas: imagem anexada no texto fica no texto e não troca a capa', async ({ page }) => {
+  await abrir(page, 'Sistemas/nota/editar', 'mestre', [{ id: 'nota', tab: 'Sistemas', title: 'Nota', subtype: null, summary: 's', tags: [], fields: {}, image: 'https://exemplo.test/capa.webp', image_path: 'capa.webp', body_html: '<p>Texto.</p>', created_at: '2026-01-01' }]);
+  await page.locator('#rtImageInput').setInputFiles('assets/images/armas/lanca.webp');
+  await expect(page.locator('#rtEditor .rt-figure img')).toHaveCount(1);
+  await page.click('.oficina__lado [type="submit"]');
+  await expect(page.locator('.rt-content .rt-figure img, .folha .rt-figure img').first()).toBeAttached();
+  const nota = await page.evaluate(() => window.__db.stories.find((x) => x.id === 'nota'));
+  expect(nota.image).toBe('https://exemplo.test/capa.webp');
+  expect(nota.body_html).toMatch(/<p>Texto\.<\/p>[\s\S]*<img[^>]+storage\/v1\/object\/public\/banners\/stories\/nota\/inline/);
+  expect(page.erros).toEqual([]);
+});

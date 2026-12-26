@@ -59,7 +59,7 @@
     combate_fim_turno(c){const o=c.turn.order;const p=c.pieces.find(p=>p.id===o[c.turn.index]);if(p){p.mods=tick(p.mods);p.effects=tick(p.effects);}let idx=c.turn.index,r=c.turn.round,t=0,n;do{idx++;t++;if(idx>=o.length){idx=0;r++;}n=c.pieces.find(p=>p.id===o[idx]);if(n&&!n.down)break;}while(t<=o.length);c.turn={...c.turn,index:idx,round:r,moveLeft:moveOf(n||{}),actions:1,attacks:0,oa:[]};}
   };
   const client={auth:{getSession:async()=>({data:{session:window.__ROLE==='fora'?null:{user:{id:uid,email:'t@t.test',user_metadata:{}}}}}),onAuthStateChange(){return{data:{subscription:{unsubscribe(){}}}};},signOut:async()=>({})},
-    from:(t)=>new Q(t), storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:''}}),remove:async()=>({})})},
+    from:(t)=>new Q(t), storage:{from:(b)=>({upload:async(p)=>{(window.__subiu=window.__subiu||[]).push(p);return {data:{path:p},error:null}},getPublicUrl:(p)=>({data:{publicUrl:window.__subiu?.includes(p)?`${window.ARCANO_CONFIG?.supabaseUrl||''}/storage/v1/object/public/${b}/${p}`:''}}),remove:async()=>({})})},
     async rpc(n,a){await wait(window.__lat);log.push(['rpc',n]);const c=db.mesa_combates.find(x=>x.id===(a&&a.p_id));if(!rpc[n]||!c)return{data:null,error:{message:'rpc '+n}};try{rpc[n](c,cp(a));emit('mesa_combates','UPDATE',c);return{data:{ok:true},error:null};}catch(e){return{data:null,error:{message:e.message}};}},
     channel(){const ch={on(k,f,cb){if(k==='postgres_changes')listeners.push({f,cb});return ch;},subscribe(cb){setTimeout(()=>cb&&cb('SUBSCRIBED'),10);return ch;},track(){},send(){},presenceState:()=>({}),unsubscribe(){}};return ch;},removeChannel(){} };
   window.supabase={createClient:()=>client};

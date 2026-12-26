@@ -74,6 +74,10 @@
     muda: COMBAT_MOD_STATS, efeitos: COMBAT_EFFECTS, niveis: COMBAT_LEVELS, atributoDaForma: COMBAT_USEFORM_ATTR
   } = ARCANO.combate;
   const COMBAT_COST_UNITS = ['MP', 'HP', 'Carga'];
+  const { armas: COMBAT_WEAPONS, vital: isVitalPart } = ARCANO.combate;
+  /* O que a arma faz no mapa além do dano (assets/js/sistemas/arcano.js). */
+  const weaponOf = (c) => (c && COMBAT_WEAPONS[c.arma]) || null;
+  const weaponDoes = (c) => (weaponOf(c) || { faz: {} }).faz;
 
   const cbNorm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const cbInt = (v, min = 0, max = 999) => {
@@ -137,6 +141,7 @@
       const valor = cbInt(raw.custo.valor, 0, 9999);
       if (valor) out.custo = { valor, unidade: COMBAT_COST_UNITS.includes(raw.custo.unidade) ? raw.custo.unidade : 'MP' };
     }
+    if (Object.prototype.hasOwnProperty.call(COMBAT_WEAPONS, raw.arma)) out.arma = raw.arma;
     return out;
   }
 
@@ -384,6 +389,7 @@
     else if (c.forma === 'raio' || c.forma === 'cone') parts.push(`${COMBAT_SHAPES[c.forma]} ${c.tamanho}q`);
     else if (c.forma === 'cena') parts.push('Toda a cena');
     c.dano.forEach((d) => parts.push(`${d.dados}${d.bonus ? (d.bonus > 0 ? `+${d.bonus}` : d.bonus) : ''} ${COMBAT_DAMAGE_TYPES[d.tipo].toLowerCase()}${d.elemento ? ` ${d.elemento}` : ''}`));
+    if (weaponOf(c)) parts.push(weaponOf(c).passiva);
     c.mods.forEach((m) => parts.push(`${m.valor > 0 ? '+' : ''}${m.valor} ${m.stat}${m.turnos ? ` (${m.turnos}t)` : ''}`));
     c.efeitos.forEach((e) => parts.push(`${e.nome}${e.nivel ? ` ${e.nivel}` : ''}${e.turnos ? ` (${e.turnos}t)` : ''}`));
     if (c.acao !== 'acao') parts.push(COMBAT_ACTIONS[c.acao]);
@@ -701,7 +707,8 @@
         if (part && typeof part === 'object') {
           return {
             name: String(part.name || part.nome || part.part || '').trim(),
-            hp: String(part.hp || part.HP || part.value || '').trim()
+            hp: String(part.hp || part.HP || part.value || '').trim(),
+            ...(['sim', 'nao'].includes(part.vital) ? { vital: part.vital } : {})
           };
         }
         return null;
@@ -942,11 +949,11 @@
   }
   function destinyReading(n) {
     const v = Number(n) || 0;
-    if (v === 1) return { title: 'Complicacao grave', text: 'O mundo piora a situacao, mesmo se a acao tiver sucesso.' };
+    if (v === 1) return { title: 'Complicação grave', text: 'O mundo piora a situação, mesmo se a ação tiver sucesso.' };
     if (v >= 2 && v <= 6) return { title: 'Sem vantagem', text: 'Sucesso direto ou falha direta, sem abertura extra.' };
-    if (v >= 7 && v <= 9) return { title: 'Custo', text: 'O resultado cobra dano, tempo, ruido, recurso ou exposicao.' };
+    if (v >= 7 && v <= 9) return { title: 'Custo', text: 'O resultado cobra dano, tempo, ruído, recurso ou exposição.' };
     if (v >= 10 && v <= 11) return { title: 'Limpo', text: 'Resultado sem custo adicional relevante.' };
-    if (v === 12) return { title: 'Oportunidade', text: 'Surge vantagem, informacao, abertura ou caminho alternativo.' };
+    if (v === 12) return { title: 'Oportunidade', text: 'Surge vantagem, informação, abertura ou caminho alternativo.' };
     return { title: 'Destino', text: '' };
   }
 
@@ -4438,6 +4445,7 @@
     sword: CI('<path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/>'),
     run: CI('<circle cx="14" cy="4.5" r="1.8"/><path d="M8 21l3-6 3 2v5M6 12l3-4 4 1 3 3 3 1"/>'),
     flag: CI('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'),
+    hide: CI('<path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0122 12s-1.3 2.3-3.6 4.3M6.3 6.3C3.6 8.1 2 12 2 12s4 7 10 7a9.6 9.6 0 004.2-1"/>'),
     plus: CI('<path d="M12 5v14M5 12h14"/>'),
     minus: CI('<path d="M5 12h14"/>'),
     fit: CI('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
@@ -4607,7 +4615,7 @@
   function pieceSeenBy(mesa, cb, p, vis) {
     if (isCombatMaster(mesa)) return true;
     if (p.owner && p.owner === auth.user?.id) return true;
-    if (p.hidden || !placed(p)) return false;
+    if (p.hidden || !placed(p) || (!p.owner && hasEffect(p, 'Escondido'))) return false;
     if (!vis) return true;
     const s = pieceSize(p);
     for (let dy = 0; dy < s; dy++) for (let dx = 0; dx < s; dx++) if (vis.has(cellIdx(cb.map, p.x + dx, p.y + dy))) return true;
@@ -4626,7 +4634,7 @@
     beastHpPartsForView(fields || {}).forEach((part) => {
       const m = String(part.hp || '').replace(',', '.').match(/\d+/);
       const max = m ? parseInt(m[0], 10) : 0;
-      if (max > 0) parts[part.name] = { cur: max, max };
+      if (max > 0) parts[part.name] = { cur: max, max, ...(part.vital ? { vital: part.vital } : {}) };
     });
     return Object.keys(parts).length ? parts : { Corpo: { cur: 10, max: 10 } };
   }
@@ -4676,7 +4684,7 @@
         ...base, kind: 'char', name: c.name || 'Sem nome', image: c.image || '', color: safeChatColor(c.identity?.chatColor, c.id),
         owner: c.isNpc ? null : (c.userId || null), move: Math.max(1, parseInt(movementLabelOf(c, A), 10) || 1),
         hpVisible: !c.isNpc, attrs, scores, daAttr: daAttrOf(c), sheetDa: Number(da.value) || 0,
-        hp: Object.keys(hp).length ? hp : { Corpo: { cur: 10, max: 10 } },
+        hp: Object.keys(hp).length ? hp : { Corpo: { cur: 10, max: 10 } }, down: isDownHp(hp),
         mp: v.mana && Number(v.mana.max) > 0 ? { cur: Number(v.mana.cur) || 0, max: Number(v.mana.max) } : null,
         df: totalDf(c), dm: totalDm(c)
       };
@@ -4726,6 +4734,24 @@
     }
     return null;
   }
+  /* Queda: basta uma parte vital a 0. Sem parte vital, só quando toda a vida acaba. */
+  const vitalParts = (hp) => Object.entries(hp || {}).filter(([name, x]) => Number(x.max) > 0 && isVitalPart(name, x.vital));
+  const partCur = ([, x]) => Number(x.cur) || 0;
+  function isDownHp(hp) {
+    const parts = Object.entries(hp || {}), vital = vitalParts(hp);
+    if (vital.length) return vital.some((x) => partCur(x) <= 0);
+    return parts.length > 0 && parts.every((x) => partCur(x) <= 0);
+  }
+  /* Quanto falta para cair, de 0 a 1: a parte vital mais ferida. */
+  function hpRatio(p) {
+    const vital = vitalParts(p.hp);
+    if (vital.length) return Math.max(0, Math.min(1, ...vital.map((x) => partCur(x) / Number(x[1].max))));
+    const t = hpTotals(p);
+    return t && t.max ? Math.max(0, Math.min(1, t.cur / t.max)) : 1;
+  }
+  const hasEffect = (p, nome) => (p.effects || []).some((e) => e.nome === nome);
+  /* O que aparece nas etiquetas: um mod que só serve a um efeito (Preso) fica com ele. */
+  const shownMods = (p) => (p.mods || []).filter((m) => !m.efeito);
   const currentTurnPiece = (cb) => (cb && cb.status === 'ativo' && cb.turn.phase !== 'iniciativa')
     ? cb.pieces.find((p) => p.id === (cb.turn.order || [])[cb.turn.index || 0]) || null : null;
   const canControl = (mesa, p) => !!p && (isCombatMaster(mesa) || (p.owner && p.owner === auth.user?.id));
@@ -4754,6 +4780,11 @@
     return m ? `${Math.max(1, Math.floor(Number(m[1]) / 2))}d${m[2]}` : dados;
   }
 
+  function doubleDice(dados) {
+    const m = String(dados || '').match(/^(\d+)d(\d+)$/i);
+    return m ? `${Number(m[1]) * 2}d${m[2]}` : dados;
+  }
+
   /* ── Ações disponíveis para uma peça ── */
   function combatActionOptions(mesa, p) {
     const out = [];
@@ -4768,6 +4799,7 @@
       const c = CHARACTERS.find((x) => x.id === p.ref);
       push({ id: 'desarmado', group: 'Armas e itens', name: 'Ataque desarmado', combat: unarmedCombat(p), cost: null });
       if (c) {
+        let canaliza = 0;
         (Array.isArray(c.inventory) ? c.inventory : []).forEach((it, i) => {
           if (!it.refId) return;
           const entry = entryById(it.refId);
@@ -4779,7 +4811,13 @@
             return;
           }
           if (!it.equipped) return;
-          push({ id: `w${i}:${it.refId}`, group: 'Armas e itens', name: it.name || entry.title, combat: info.combat, cost: info.combat && info.combat.custo, weapon: true });
+          const name = it.name || entry.title, does = weaponDoes(info.combat);
+          canaliza = Math.max(canaliza, does.canalizar || 0);
+          if (does.recarga && (p.effects || []).some((e) => e.nome === 'Descarregada' && e.arma === it.refId)) {
+            push({ id: `rec${i}:${it.refId}`, group: 'Armas e itens', name: `Recarregar ${name}`, combat: normalizeCombat({ uso: 'efeito', alvos: 'proprio', alcance: 0 }), cost: null, reload: it.refId });
+            return;
+          }
+          push({ id: `w${i}:${it.refId}`, group: 'Armas e itens', name, combat: info.combat, cost: info.combat && info.combat.custo, weapon: true, refId: it.refId });
         });
         // Armas naturais e aptidões ativas da raça.
         const race = raceDataFor(c.raceId).race;
@@ -4792,7 +4830,7 @@
           const entry = entryById(sp.refId);
           if (!entry) return;
           const info = combatOfEntry(entry);
-          push({ id: `s${i}:${sp.refId}`, group: 'Magias', name: sp.name || entry.title, combat: info.combat, cost: entryCost(entry, info.combat), useForm: (entry.fields || {})['Forma de Uso'] || '' });
+          push({ id: `s${i}:${sp.refId}`, group: 'Magias', name: sp.name || entry.title, combat: info.combat, cost: entryCost(entry, info.combat), useForm: (entry.fields || {})['Forma de Uso'] || '', bonus: canaliza });
         });
       }
     } else if (p.kind === 'avulso') {
@@ -4824,8 +4862,9 @@
       dano: [{ dados: `${d4}d4`, tipo: 'fisico', elemento: 'impacto' }, { dados: `${d6}d6`, tipo: 'fisico', elemento: 'impacto' }]
     });
   }
-  function optionAttr(opt) {
-    const c = opt.combat;
+  function optionAttr(opt, actor) {
+    const c = opt.combat, arma = weaponOf(c);
+    if (arma && arma.ou && actor && [arma.atributo, arma.ou].includes(c.atributo)) return attrDiceOf(actor, arma.ou) > attrDiceOf(actor, arma.atributo) ? arma.ou : arma.atributo;
     return c.atributo || (opt.useForm ? COMBAT_USEFORM_ATTR[opt.useForm] : '') || (c.alcance > 1 ? 'Destreza' : 'Força');
   }
 
@@ -4841,20 +4880,80 @@
   }
   function targetAllowed(actor, target, combat) {
     if (target.down && combat.uso === 'ataque') return false;
+    if (combat.forma === 'alvo' && hasEffect(target, 'Escondido') && pieceSide(target) !== pieceSide(actor)) return false;
     if (combat.alvos === 'proprio') return target.id === actor.id;
     if (combat.alvos === 'inimigos') return pieceSide(target) !== pieceSide(actor);
     if (combat.alvos === 'aliados') return pieceSide(target) === pieceSide(actor);
     return true;
   }
   /* Cobertura: outra criatura de pé na linha entre o atacante e o alvo dá +2 na DA. */
-  function hasCover(cb, actor, target) {
+  function hasCover(cb, actor, target, passaAliado = false) {
     const a = pieceCenter(actor), t = pieceCenter(target);
     return lineCells(Math.round(a.x), Math.round(a.y), Math.round(t.x), Math.round(t.y))
-      .some(([x, y]) => cb.pieces.some((q) => q.id !== actor.id && q.id !== target.id && !q.down && pieceCovers(q, x, y)));
+      .some(([x, y]) => cb.pieces.some((q) => q.id !== actor.id && q.id !== target.id && !q.down && !(passaAliado && pieceSide(q) === pieceSide(actor)) && pieceCovers(q, x, y)));
   }
   /* Arco ou besta disparados com um inimigo encostado perdem metade dos dados. */
   function engagedInMelee(cb, actor) {
     return cb.pieces.some((q) => q.id !== actor.id && !q.down && placed(q) && pieceSide(q) !== pieceSide(actor) && pieceGap(actor, q) === 0);
+  }
+
+  /* Varrer: outros inimigos de pé encostados em quem golpeia. */
+  function sweepTargets(mesa, cb, actor, hitId) {
+    const vis = visibleCellsFor(cb, mesa);
+    return cb.pieces.filter((q) => q.id !== actor.id && q.id !== hitId && !q.down && placed(q) && !hasEffect(q, 'Escondido')
+      && pieceSide(q) !== pieceSide(actor) && pieceGap(actor, q) === 0 && pieceSeenBy(mesa, cb, q, vis));
+  }
+  /* Esconder-se: quem ainda enxerga a peça impede. */
+  function watchersOf(cb, p) {
+    const a = pieceCenter(p);
+    return cb.pieces.filter((q) => {
+      if (q.down || !placed(q) || pieceSide(q) === pieceSide(p) || hasEffect(q, 'Cegueira')) return false;
+      const b = pieceCenter(q);
+      return Math.hypot(a.x - b.x, a.y - b.y) <= cb.map.vision && lineOfSight(cb.map, Math.round(b.x), Math.round(b.y), Math.round(a.x), Math.round(a.y));
+    });
+  }
+  /* Esconder-se gasta a ação: Destreza contra a melhor Sabedoria dos inimigos. Atacar ou sofrer dano revela. */
+  async function hidePiece(mesa, cb, p) {
+    if (hasEffect(p, 'Escondido')) { toast(`${p.name} já está fora de vista.`); return; }
+    const seen = watchersOf(cb, p);
+    if (seen.length) {
+      const known = seen.find((q) => isCombatMaster(mesa) || !q.hidden);
+      toast(`${known ? known.name : 'Alguém'} está vendo ${p.name}. Vá para trás de uma parede antes de se esconder.`);
+      return;
+    }
+    const test = (q, attr) => Array.from({ length: attrDiceOf(q, attr) }, () => randomInt(6)).reduce((s, v) => s + v, 0) + randomInt(12) + modSum(q, 'Resultado Final');
+    const foes = cb.pieces.filter((q) => !q.down && placed(q) && pieceSide(q) !== pieceSide(p)).sort((a, b) => attrDiceOf(b, 'Sabedoria') - attrDiceOf(a, 'Sabedoria'));
+    const mine = test(p, 'Destreza'), theirs = foes.length ? test(foes[0], 'Sabedoria') : 0, ok = mine >= theirs;
+    const effects = ok ? [...(p.effects || []), { nome: 'Escondido', nivel: '', turnos: 0 }] : (p.effects || []);
+    if (!(await combatRpc(mesa.id, 'combate_acao', { p_id: cb.id, p_actor: p.id, p_mode: 'acao', p_updates: [{ piece: p.id, effects }] }))) return;
+    toast(ok ? `${p.name} se escondeu (${mine} contra ${theirs}).` : `${p.name} não conseguiu se esconder (${mine} contra ${theirs}).`);
+    if (isCombatMaster(mesa) && !p.owner) return; // o Mestre não avisa os jogadores que algo sumiu
+    combatChat(mesa, p, { event: 'esconder' }, ok ? `${p.name} se escondeu: Destreza **${mine}** contra Sabedoria **${theirs}**.` : `${p.name} tentou se esconder e não conseguiu: Destreza **${mine}** contra Sabedoria **${theirs}**.`);
+  }
+  /* Fim do turno: antes de passar a vez, o sangramento de quem jogou faz efeito. */
+  async function endCombatTurn(mesa) {
+    if (combatUi.ending) return;
+    combatUi.ending = true;
+    try {
+      await combatFlush(mesa.id);
+      await loadMesaCombat(mesa.id);
+      const cb = combatOf(mesa.id), p = currentTurnPiece(cb);
+      const bleeds = p ? (p.effects || []).filter((e) => e.nome === 'Sangramento' && cbDice(e.dados)) : [];
+      if (bleeds.length && !p.down) {
+        const hp = JSON.parse(JSON.stringify(p.hp || {}));
+        const texts = bleeds.map((e) => {
+          const roll = rollDiceExpr(e.dados), lost = Math.max(0, Math.round(roll.total * (1 - defPct(Number(p.df) || 0) / 100)));
+          const part = hp[e.parte] ? e.parte : Object.keys(hp)[0];
+          if (part) hp[part].cur = Math.max(0, (Number(hp[part].cur) || 0) - lost);
+          return `perde **${lost}** em ${part} (${e.dados})`;
+        });
+        const down = isDownHp(hp);
+        const ok = await combatRpc(mesa.id, 'combate_acao', { p_id: cb.id, p_actor: p.id, p_mode: 'livre', p_updates: [{ piece: p.id, hp, down, effects: p.effects.filter((e) => !bleeds.includes(e)) }] });
+        if (!ok) return;
+        if (isCombatMaster(mesa) ? !p.hidden : true) combatChat(mesa, p, { event: 'sangramento' }, `${p.name} sangra: ${texts.join(' e ')}${down ? ', e cai' : ''}.`);
+      }
+      await combatRpc(mesa.id, 'combate_fim_turno', { p_id: cb.id });
+    } finally { combatUi.ending = false; }
   }
 
   /* ── Escrita ── */
@@ -5311,8 +5410,9 @@
     ctx.fillStyle = T.tokenBg; ctx.fill();
     ctx.restore();
     const img = combatImage(p.image, o.redraw);
+    const away = o.ghost || hasEffect(p, 'Escondido');
     ctx.save();
-    if (o.ghost) ctx.globalAlpha = 0.55;
+    if (away) ctx.globalAlpha = 0.55;
     ctx.beginPath(); ctx.arc(cx, cy, r - 2, 0, Math.PI * 2); ctx.clip();
     if (img) {
       const side = Math.min(img.naturalWidth, img.naturalHeight);
@@ -5351,7 +5451,7 @@
     const showHp = o.master || p.hpVisible || p.owner === auth.user?.id;
     const hp = showHp ? hpTotals(p) : null;
     if (hp && hp.max) {
-      const bw = s * cs - 10, pct = Math.max(0, Math.min(1, hp.cur / hp.max));
+      const bw = s * cs - 10, pct = hpRatio(p);
       const bh = Math.max(4, Math.round(cs * 0.13)), by = (y + s) * cs - bh - 1;
       ctx.fillStyle = T.hpBack; ctx.fillRect(x * cs + 4, by - 1, bw + 2, bh + 2);
       ctx.fillStyle = pct > 0.5 ? T.hpGood : (pct > 0.25 ? T.hpMid : T.hpLow);
@@ -5696,12 +5796,13 @@
     if (!p || !placed(p)) return '';
     const showHp = master || p.hpVisible || p.owner === auth.user?.id;
     const hp = showHp ? hpTotals(p) : null;
-    const pct = hp && hp.max ? Math.round((hp.cur / hp.max) * 100) : null;
-    const stateWord = !showHp && hpTotals(p) ? (() => { const t = hpTotals(p); const r = t.max ? t.cur / t.max : 1; return r >= 1 ? 'intacto' : (r > 0.5 ? 'ferido' : (r > 0.2 ? 'muito ferido' : (r > 0 ? 'quase caindo' : 'caído'))); })() : '';
+    const pct = hp && hp.max ? Math.round(hpRatio(p) * 100) : null;
+    const vital = showHp && Object.keys(p.hp || {}).length > 1 ? vitalParts(p.hp) : [];
+    const stateWord = !showHp && hpTotals(p) ? (() => { const r = p.down ? 0 : hpRatio(p); return r >= 1 ? 'intacto' : (r > 0.5 ? 'ferido' : (r > 0.2 ? 'muito ferido' : (r > 0 ? 'quase caindo' : 'caído'))); })() : '';
     const turn = currentTurnPiece(cb);
     const myTurn = turn && turn.id === p.id && canControl(mesa, p) && cb.status === 'ativo';
     const effects = (p.effects || []).map((e) => `${e.nome}${e.nivel ? ` ${e.nivel}` : ''}${e.turnos ? ` · ${e.turnos}t` : ''}`)
-      .concat((p.mods || []).map((m) => `${m.valor > 0 ? '+' : ''}${m.valor} ${m.stat}${m.turnos ? ` · ${m.turnos}t` : ''}`));
+      .concat(shownMods(p).map((m) => `${m.valor > 0 ? '+' : ''}${m.valor} ${m.stat}${m.turnos ? ` · ${m.turnos}t` : ''}`));
     const options = myTurn ? combatActionOptions(mesa, p) : [];
     const groups = [...new Set(options.map((o) => o.group))];
     const usable = new Set(options.filter((o) => optionAllowed(cb, o)).map((o) => o.group));
@@ -5717,13 +5818,15 @@
           ${pct != null ? `<span class="combat-pop__hp" title="${hp.cur}/${hp.max}"><i style="width:${pct}%"></i></span><span class="combat-pop__num">${hp.cur}/${hp.max}</span>` : (stateWord ? `<span class="combat-pop__num">${stateWord}</span>` : '')}
           ${showHp && p.mp ? `<span class="combat-pop__num combat-pop__mp">${p.mp.cur}/${p.mp.max} MP</span>` : ''}
         </div>
+        ${vital.length ? `<p class="combat-pop__vital"><span>Partes vitais</span>${vital.map(([name, x]) => `<i class="${partCur([name, x]) <= x.max / 4 ? 'is-low' : ''}">${escapeHtml(name)} ${partCur([name, x])}/${x.max}</i>`).join('')}</p>` : ''}
         ${effects.length ? `<div class="combat-order__fx">${effects.map((e) => `<i>${escapeHtml(e)}</i>`).join('')}</div>` : ''}
         ${myTurn ? `
           <div class="combat-pop__turn">
             <span class="combat-pop__budget">${cb.turn.moveLeft}q · ${actions} ${actions === 1 ? 'ação' : 'ações'}${attacks ? ` · ${attacks} atq. extra` : ''}</span>
             <div class="combat-pop__acts">
               ${groups.map((gname) => `<button type="button" class="cbtn cbtn--sm ${gname === groups[0] ? 'cbtn--primary' : ''}" data-pop-act="${escapeHtml(gname)}" ${usable.has(gname) ? '' : 'disabled'}>${gIcon[gname] || ''}${gLabel[gname] || gname}</button>`).join('')}
-              <button type="button" class="cbtn cbtn--sm" data-combat-dash ${actions > 0 ? '' : 'disabled'}>${COMBAT_ICONS.run}Correr</button>
+              <button type="button" class="cbtn cbtn--sm" data-combat-dash ${actions > 0 && !hasEffect(p, 'Preso') ? '' : 'disabled'}>${COMBAT_ICONS.run}Correr</button>
+              <button type="button" class="cbtn cbtn--sm" data-combat-hide ${actions > 0 && !hasEffect(p, 'Escondido') ? '' : 'disabled'}>${COMBAT_ICONS.hide}Esconder</button>
               <button type="button" class="cbtn cbtn--sm" data-combat-endturn>${COMBAT_ICONS.flag}Fim</button>
             </div>
           </div>` : ''}
@@ -5744,7 +5847,7 @@
     return `
       <div class="combat-pop__edit" data-combat-piece="${escapeHtml(p.id)}">
         <div class="combat-hp">
-          ${Object.entries(p.hp || {}).map(([part, slot]) => `<label><span>${escapeHtml(part)}</span><input type="number" inputmode="numeric" min="0" max="${slot.max}" value="${slot.cur}" data-cp-hp="${escapeHtml(part)}"><small>/${slot.max}</small></label>`).join('')}
+          ${Object.entries(p.hp || {}).map(([part, slot]) => `<label><span>${escapeHtml(part)}${isVitalPart(part, slot.vital) ? ' (vital)' : ''}</span><input type="number" inputmode="numeric" min="0" max="${slot.max}" value="${slot.cur}" data-cp-hp="${escapeHtml(part)}"><small>/${slot.max}</small></label>`).join('')}
           ${p.mp ? `<label><span>MP</span><input type="number" inputmode="numeric" min="0" max="${p.mp.max}" value="${p.mp.cur}" data-cp-mp><small>/${p.mp.max}</small></label>` : ''}
         </div>
         <div class="combat-piece__grid">
@@ -5763,11 +5866,12 @@
             <label>Alcance (q)<input type="number" inputmode="numeric" min="1" max="60" value="${Number(p.attack && p.attack.alcance) || 1}" data-cp-atk="alcance"></label>
             <label>Dados d6<input type="number" inputmode="numeric" min="1" max="12" value="${Number(p.attack && p.attack.dice) || 1}" data-cp-atk="dice"></label>
           </div>` : ''}
-        ${(p.effects || []).length || (p.mods || []).length ? `
+        ${(p.effects || []).length || shownMods(p).length ? `
           <div class="combat-chips combat-chips--x">
             ${(p.effects || []).map((e, i) => `<span>${escapeHtml(`${e.nome}${e.nivel ? ` ${e.nivel}` : ''}`)}<button type="button" data-cp-rmfx="${i}" aria-label="Tirar">×</button></span>`).join('')}
-            ${(p.mods || []).map((m, i) => `<span>${escapeHtml(`${m.valor > 0 ? '+' : ''}${m.valor} ${m.stat}`)}<button type="button" data-cp-rmmod="${i}" aria-label="Tirar">×</button></span>`).join('')}
+            ${(p.mods || []).map((m, i) => (m.efeito ? '' : `<span>${escapeHtml(`${m.valor > 0 ? '+' : ''}${m.valor} ${m.stat}`)}<button type="button" data-cp-rmmod="${i}" aria-label="Tirar">×</button></span>`)).join('')}
           </div>` : ''}
+        ${hasEffect(p, 'Escondido') ? '' : '<button type="button" class="cbtn cbtn--sm" data-cp-away title="No escuro ou fora da visão dos inimigos">' + COMBAT_ICONS.hide + 'Fora de vista</button>'}
       </div>`;
   }
   /* Põe o balão acima da peça (ou da área) e o mantém dentro da tela. */
@@ -5856,32 +5960,35 @@
         </div>
         <footer class="combat-sheet__foot">
           <button type="button" class="cbtn" data-act-back>Voltar</button>
-          <button type="button" class="cbtn cbtn--primary" data-act-confirm ${targets.length && !costShortage(actor, opt) ? '' : 'disabled'}>${c.uso === 'ataque' ? `${COMBAT_ICONS.dice}Rolar ataque` : (c.dano.length ? `${COMBAT_ICONS.dice}Continuar` : `${COMBAT_ICONS.check}Aplicar`)}</button>
+          <button type="button" class="cbtn cbtn--primary" data-act-confirm ${targets.length && !costShortage(actor, opt) ? '' : 'disabled'}>${opt.reload ? `${COMBAT_ICONS.check}Recarregar` : c.uso === 'ataque' ? `${COMBAT_ICONS.dice}Rolar ataque` : (c.dano.length ? `${COMBAT_ICONS.dice}Continuar` : `${COMBAT_ICONS.check}Aplicar`)}</button>
         </footer>`;
     }
     if (act.step === 'result') {
-      const r = act.roll;
-      const lines = act.results.map((res) => {
+      const blows = (act.rolls || []).length;
+      const lines = act.results.map((res, i) => {
         const t = cb.pieces.find((p) => p.id === res.target);
         const name = t ? t.name : '?';
         const parts = t && t.hp ? Object.keys(t.hp) : [];
         const partPick = res.hit && act.needsDamage && parts.length > 1 && res.choosePart
-          ? `<select class="combat-select" data-act-part="${escapeHtml(res.target)}">${parts.map((pt) => `<option ${pt === res.part ? 'selected' : ''}>${escapeHtml(pt)}</option>`).join('')}</select>`
+          ? `<select class="combat-select" data-act-part="${i}" aria-label="Parte do corpo">${parts.map((pt) => `<option ${pt === res.part ? 'selected' : ''}>${escapeHtml(pt)}</option>`).join('')}</select>`
           : (res.hit && res.part && parts.length > 1 ? `<small>${escapeHtml(res.partRoll || '')}${escapeHtml(res.part)}</small>` : '');
         return `<li class="${res.hit ? 'is-hit' : 'is-miss'}">
-          <span class="combat-result__name">${escapeHtml(name)}</span>
+          <span class="combat-result__name">${escapeHtml(name)}${blows > 1 ? ` <small>${res.blow + 1}º golpe</small>` : ''}</span>
           ${c.uso === 'ataque' ? `<span class="combat-result__vs">DA ${res.da}${res.cover ? ' (+2 cobertura)' : ''}</span><b>${res.hit ? 'Acertou' : 'Errou'}</b>` : '<b>Atingido</b>'}
           ${partPick}
         </li>`;
       }).join('');
       return `${head}
         <div class="combat-sheet__body">
-          ${r ? `<div class="combat-roll">
+          ${(act.rolls || []).map((r) => `<div class="combat-roll">
             <span class="combat-roll__dice">${r.d6s.map((v) => `<i>${v}</i>`).join('')}<i class="is-destiny" title="Destino">${r.destiny}</i>${r.bonus ? `<em>${r.bonus > 0 ? '+' : '−'}${Math.abs(r.bonus)}</em>` : ''}</span>
             <span class="combat-roll__total">${r.total}</span>
             <small>${escapeHtml(`${r.attr} ${r.dice}d6 + Destino`)} · ${escapeHtml(destinyReading(r.destiny).title)}</small>
-          </div>` : ''}
+          </div>`).join('')}
           <ul class="combat-results">${lines}</ul>
+          ${act.ambush && act.results.some((x) => x.hit) ? '<p class="combat-sheet__note">Emboscada: o alvo não vê o golpe. Dados de dano em dobro.</p>' : ''}
+          ${act.sweep && act.results.some((x) => x.hit) ? `<label class="combat-sheet__note combat-sheet__sweep">Varrer também, com metade do dano
+            <select class="combat-select" data-act-sweep>${act.sweep.map((id) => `<option value="${escapeHtml(id)}" ${id === act.sweepTo ? 'selected' : ''}>${escapeHtml((cb.pieces.find((p) => p.id === id) || { name: '?' }).name)}</option>`).join('')}<option value="" ${act.sweepTo ? '' : 'selected'}>Ninguém</option></select></label>` : ''}
           ${act.halved ? '<p class="combat-sheet__warn">Disparo com inimigo encostado: metade dos dados de dano.</p>' : ''}
           ${act.warn ? `<p class="combat-sheet__warn">${escapeHtml(act.warn)}</p>` : ''}
         </div>
@@ -5915,30 +6022,47 @@
     return Number(cb.turn.attacks || 0) > 0 && opt.combat.uso === 'ataque';
   }
 
-  /* Rola o ataque contra cada alvo (um teste e um Destino para todos). */
-  function performAttackRoll(cb, act) {
+  /* Rola o ataque contra cada alvo (um teste e um Destino para todos). As Manoplas repetem tudo no segundo golpe. */
+  function performAttackRoll(mesa, cb, act) {
     const actor = cb.pieces.find((p) => p.id === act.actor);
-    const c = act.opt.combat;
-    const attr = optionAttr(act.opt);
+    const c = act.opt.combat, does = weaponDoes(c);
+    const attr = optionAttr(act.opt, actor);
     const dice = attrDiceOf(actor, attr);
-    const d6s = Array.from({ length: dice }, () => randomInt(6));
-    const destiny = randomInt(12);
-    const bonus = modSum(actor, 'Resultado Final');
-    const total = d6s.reduce((s, v) => s + v, 0) + destiny + bonus;
-    act.roll = { attr, dice, d6s, destiny, bonus, total };
-    act.results = act.targets.map((id) => {
-      const t = cb.pieces.find((p) => p.id === id);
-      const cover = c.forma === 'alvo' && c.alcance > 1 && hasCover(cb, actor, t);
-      const da = pieceDa(t) + (cover ? 2 : 0);
-      return { target: id, da, cover, hit: total >= da, ...pickPart(t, destiny) };
+    const bonus = modSum(actor, 'Resultado Final') + (Number(act.opt.bonus) || 0);
+    act.rolls = Array.from({ length: does.golpes || 1 }, () => {
+      const d6s = Array.from({ length: dice }, () => randomInt(6));
+      const destiny = randomInt(12);
+      return { attr, dice, d6s, destiny, bonus, total: d6s.reduce((s, v) => s + v, 0) + destiny + bonus };
     });
+    act.roll = act.rolls[0];
+    act.ambush = !!does.emboscada && act.targets.some((id) => isUnseen(actor, cb.pieces.find((p) => p.id === id)));
+    act.results = act.rolls.flatMap((roll, blow) => act.targets.map((id) => {
+      const t = cb.pieces.find((p) => p.id === id);
+      const cover = c.forma === 'alvo' && c.alcance > 1 && hasCover(cb, actor, t, does.passaAliado);
+      const da = pieceDa(t) + (cover ? 2 : 0);
+      return { target: id, blow, da, cover, hit: roll.total >= da, ...pickPart(t, roll.destiny, act.ambush ? 1 : (does.emboscada || 10)) };
+    }));
+    const others = does.varrer ? sweepTargets(mesa, cb, actor, act.targets[0]) : [];
+    act.sweep = others.length ? others.map((q) => q.id) : null;
+    act.sweepTo = others.length ? others[0].id : '';
     act.needsDamage = c.dano.length > 0;
     act.step = 'result';
   }
-  function pickPart(t, destiny) {
+  /* O alvo não vê quem ataca: um está escondido ou o outro está cego. */
+  const isUnseen = (actor, target) => hasEffect(actor, 'Escondido') || (!!target && hasEffect(target, 'Cegueira'));
+  /* min: o Destino que já deixa escolher. A sugestão é a parte vital mais ferida. */
+  function pickPart(t, destiny, min = 10) {
     const parts = t && t.hp ? Object.keys(t.hp) : [];
     if (parts.length <= 1) return { part: parts[0] || '', choosePart: false };
-    if (destiny >= 10) return { part: parts[0], choosePart: true };
+    if (destiny >= min) {
+      const best = vitalParts(t.hp).filter((x) => partCur(x) > 0).sort((a, b) => partCur(a) - partCur(b))[0];
+      return { part: best ? best[0] : parts[0], choosePart: true };
+    }
+    return randomPart(t);
+  }
+  function randomPart(t) {
+    const parts = Object.keys((t && t.hp) || {});
+    if (parts.length <= 1) return { part: parts[0] || '', choosePart: false };
     const roll = randomInt(parts.length);
     return { part: parts[roll - 1], choosePart: false, partRoll: `d${parts.length} → ${roll}: ` };
   }
@@ -5957,7 +6081,8 @@
   }
   async function resolveCombatAction(mesa, cb, act, withDamage) {
     const actor = cb.pieces.find((p) => p.id === act.actor);
-    const c = act.opt.combat;
+    const c = act.opt.combat, does = weaponDoes(c);
+    const myTurn = currentTurnPiece(cb)?.id === act.actor;
     const updates = new Map();
     const touch = (p) => {
       if (!updates.has(p.id)) updates.set(p.id, { piece: p.id, hp: JSON.parse(JSON.stringify(p.hp || {})), mp: p.mp ? { ...p.mp } : null, mods: [...(p.mods || [])], effects: [...(p.effects || [])], down: !!p.down });
@@ -5965,14 +6090,18 @@
     };
     const summary = [];
     const chatLines = [];
-    let damageRolls = null;
-    if (withDamage && c.dano.length) {
-      damageRolls = c.dano.map((d) => {
-        const dados = act.halved && d.tipo !== 'cura' ? halveDice(d.dados) : d.dados;
-        return { ...d, dados, roll: rollDiceExpr(dados, d.bonus) };
-      });
-    }
-    act.results.forEach((res) => {
+    let damageRolls = null; // tudo que foi rolado, para o chat
+    const blowRolls = {}; // cada golpe tem os próprios dados
+    const rollDamage = (blow) => (blowRolls[blow] ||= c.dano.map((d) => {
+      const dados = d.tipo === 'cura' ? d.dados : act.halved ? halveDice(d.dados) : act.ambush ? doubleDice(d.dados) : d.dados;
+      return { ...d, dados, roll: rollDiceExpr(dados, d.bonus) };
+    }));
+    if (withDamage && c.dano.length) damageRolls = [];
+    const results = act.results.slice();
+    const firstHit = results.find((x) => x.hit);
+    const swept = does.varrer && withDamage && firstHit && act.sweepTo ? cb.pieces.find((p) => p.id === act.sweepTo && !p.down) : null;
+    if (swept) results.push({ target: swept.id, blow: firstHit.blow, hit: true, sweep: true, da: null, ...randomPart(swept) });
+    results.forEach((res) => {
       if (!res.hit) {
         const t = cb.pieces.find((p) => p.id === res.target);
         summary.push({ name: t ? t.name : '?', text: 'Errou', cls: 'is-miss' });
@@ -5982,42 +6111,80 @@
       const t = cb.pieces.find((p) => p.id === res.target);
       if (!t) return;
       const u = touch(t);
-      const texts = [];
-      let dealt = 0, healed = 0;
-      (damageRolls || []).forEach((d) => {
+      const texts = res.sweep ? ['Varrer'] : [];
+      let dealt = 0, healed = 0, dealtPart = '';
+      if (u.down && c.uso === 'ataque') { summary.push({ name: t.name, text: 'Já tinha caído', cls: 'is-hit' }); return; }
+      const rolled = damageRolls ? rollDamage(res.blow || 0) : [];
+      if (damageRolls && !damageRolls.includes(rolled[0])) damageRolls.push(...rolled);
+      rolled.forEach((d) => {
         const part = res.part && u.hp[res.part] ? res.part : Object.keys(u.hp).sort((a, b) => (u.hp[b].cur || 0) - (u.hp[a].cur || 0))[0];
         if (!part) return;
         if (d.tipo === 'cura') {
-          // A cura vai para a parte mais ferida.
-          const hurt = Object.keys(u.hp).sort((a, b) => (u.hp[b].max - u.hp[b].cur) - (u.hp[a].max - u.hp[a].cur))[0];
+          // A cura vai para a parte mais ferida; em quem caiu, primeiro para a parte vital a 0.
+          const fatal = u.down ? vitalParts(u.hp).filter((x) => partCur(x) <= 0).map(([name]) => name) : [];
+          const hurt = (fatal.length ? fatal : Object.keys(u.hp)).sort((a, b) => (u.hp[b].max - u.hp[b].cur) - (u.hp[a].max - u.hp[a].cur))[0];
           const slot = u.hp[hurt];
           const before = slot.cur;
           slot.cur = Math.min(slot.max, slot.cur + d.roll.total);
           healed += slot.cur - before;
         } else {
-          const level = d.tipo === 'magico' ? (Number(t.dm) || 0) : (Number(t.df) || 0);
+          const level = d.tipo === 'magico' ? (Number(t.dm) || 0) : Math.max(0, (Number(t.df) || 0) - (does.esmagar || 0));
           const pct = defPct(level);
-          const final = Math.max(0, Math.round(d.roll.total * (1 - pct / 100)));
+          const final = Math.max(0, Math.round(d.roll.total * (res.sweep ? does.varrer : 1) * (1 - pct / 100)));
           u.hp[part].cur = Math.max(0, u.hp[part].cur - final);
           dealt += final;
+          dealtPart = part;
           texts.push(`${final} ${COMBAT_DAMAGE_TYPES[d.tipo].toLowerCase()}${pct ? ` (−${pct}%)` : ''} em ${part}`);
         }
       });
       if (healed) texts.push(`+${healed} HP`);
-      c.mods.forEach((m) => u.mods.push({ stat: m.stat, valor: m.valor, turnos: m.turnos, from: act.opt.name }));
-      c.efeitos.forEach((e) => {
+      if (dealt && !res.sweep && does.sangrar) {
+        u.effects = u.effects.filter((x) => x.nome !== 'Sangramento');
+        u.effects.push({ nome: 'Sangramento', nivel: '', turnos: 1, dados: does.sangrar, parte: dealtPart, from: act.opt.name });
+        texts.push(`Sangrando em ${dealtPart}`);
+      }
+      if (!res.sweep && does.prender) {
+        if (u.effects.some((x) => x.nome === 'Firme')) texts.push('Firme: não pode ser preso de novo agora');
+        else {
+          // Firme dura um turno a mais que Preso: por isso o chicote não prende duas vezes seguidas.
+          u.effects.push({ nome: 'Preso', nivel: '', turnos: 1, from: act.opt.name }, { nome: 'Firme', nivel: '', turnos: 2, from: act.opt.name });
+          u.mods.push({ stat: 'Movimento', valor: -99, turnos: 1, efeito: 'Preso', from: act.opt.name });
+          texts.push('Preso: não anda no próximo turno');
+        }
+      }
+      // Quem sofre dano deixa de estar escondido.
+      if (dealt) u.effects = u.effects.filter((x) => x.nome !== 'Escondido');
+      if (act.opt.reload) { u.effects = u.effects.filter((x) => !(x.nome === 'Descarregada' && x.arma === act.opt.reload)); texts.push('Recarregada'); }
+      if (!res.sweep) c.mods.forEach((m) => u.mods.push({ stat: m.stat, valor: m.valor, turnos: m.turnos, from: act.opt.name }));
+      if (!res.sweep) c.efeitos.forEach((e) => {
         u.effects = u.effects.filter((x) => x.nome !== e.nome);
         u.effects.push({ nome: e.nome, nivel: e.nivel, turnos: e.turnos, from: act.opt.name });
       });
-      if (c.mods.length) texts.push(c.mods.map((m) => `${m.valor > 0 ? '+' : ''}${m.valor} ${m.stat}`).join(', '));
-      if (c.efeitos.length) texts.push(c.efeitos.map((e) => `${e.nome}${e.nivel ? ` ${e.nivel}` : ''}`).join(', '));
-      const tot = Object.values(u.hp).reduce((s, x) => s + (Number(x.cur) || 0), 0);
-      if (tot <= 0 && !u.down) { u.down = true; texts.push('caiu'); }
-      else if (tot > 0 && u.down && healed) { u.down = false; texts.push('está de pé de novo'); }
+      if (!res.sweep && c.mods.length) texts.push(c.mods.map((m) => `${m.valor > 0 ? '+' : ''}${m.valor} ${m.stat}`).join(', '));
+      if (!res.sweep && c.efeitos.length) texts.push(c.efeitos.map((e) => `${e.nome}${e.nivel ? ` ${e.nivel}` : ''}`).join(', '));
+      const fell = isDownHp(u.hp);
+      if (fell && !u.down) { u.down = true; texts.push('caiu'); }
+      else if (!fell && u.down && healed) { u.down = false; texts.push('está de pé de novo'); }
       if (!texts.length) texts.push(c.uso === 'ataque' ? 'Acertou' : 'Atingido');
       summary.push({ name: t.name, text: texts.join(' · '), cls: 'is-hit' });
       chatLines.push({ target: t.name, hit: true, da: res.da, part: res.part, dealt, healed, text: texts.join(' · ') });
     });
+    // O que o golpe faz com quem ataca.
+    if (c.uso === 'ataque' || (damageRolls && c.dano.some((d) => d.tipo !== 'cura'))) {
+      if (hasEffect(actor, 'Escondido')) { const u = touch(actor); u.effects = u.effects.filter((x) => x.nome !== 'Escondido'); }
+    }
+    if (does.guarda && firstHit) {
+      const u = touch(actor);
+      u.mods = u.mods.filter((m) => m.guarda !== true);
+      // A contagem cai no fim do turno de quem tem o bônus: no próprio turno, precisa de um a mais.
+      u.mods.push({ stat: 'DA', valor: does.guarda, turnos: myTurn ? 2 : 1, guarda: true, from: act.opt.name });
+      summary.push({ name: actor.name, text: `Guarda: +${does.guarda} de DA`, cls: 'is-hit' });
+    }
+    if (does.recarga && act.opt.refId) {
+      const u = touch(actor);
+      u.effects.push({ nome: 'Descarregada', nivel: '', turnos: 0, arma: act.opt.refId, from: act.opt.name });
+      summary.push({ name: act.opt.name, text: 'Precisa recarregar', cls: '' });
+    }
     // Custo da magia ou habilidade.
     if (act.opt.cost && act.opt.cost.valor) {
       const u = touch(actor);
@@ -6045,7 +6212,8 @@
       action: act.opt.name, mode, uso: c.uso,
       roll: act.roll || null,
       damage: damageRolls ? damageRolls.map((d) => ({ dados: d.dados, rolls: d.roll.rolls, total: d.roll.total, tipo: d.tipo })) : null,
-      lines: chatLines, halved: !!act.halved,
+      rolls: act.rolls && act.rolls.length > 1 ? act.rolls : undefined,
+      lines: chatLines, halved: !!act.halved, ambush: !!(act.ambush && damageRolls && damageRolls.length),
       cost: act.opt.cost && act.opt.cost.valor ? act.opt.cost : null
     });
     renderCombatAll(mesa.id);
@@ -6063,9 +6231,9 @@
     return `
       <li class="chat-msg chat-msg--combat" data-mesa-msg="${escapeHtml(msg.id)}" style="--who:${color}">
         <p class="chat-combat__head"><span class="chat-who">${escapeHtml(s.name)}</span> <span>${d.mode === 'oportunidade' ? 'ataque de oportunidade com' : 'usou'}</span> <b>${escapeHtml(d.action)}</b>${d.cost ? ` <em>${escapeHtml(`${d.cost.valor} ${d.cost.unidade}`)}</em>` : ''}</p>
-        ${r ? `<p class="chat-combat__roll"><span>${escapeHtml(r.attr)} ${r.d6s.join(' + ')} + <b title="Destino">${r.destiny}</b>${r.bonus ? ` ${r.bonus > 0 ? '+' : '−'} ${Math.abs(r.bonus)}` : ''}</span><strong>${r.total}</strong></p>` : ''}
-        ${Array.isArray(d.damage) && d.damage.length ? `<p class="chat-combat__roll chat-combat__roll--dmg">${d.damage.map((x) => `<span>${escapeHtml(x.dados)}: ${x.rolls.join(' + ') || '0'}</span><strong>${x.total}</strong>`).join('')}${d.halved ? '<em>metade dos dados</em>' : ''}</p>` : ''}
-        <ul class="chat-combat__lines">${(d.lines || []).map((l) => `<li class="${l.hit ? 'is-hit' : 'is-miss'}"><span>${escapeHtml(l.target)}</span>${d.uso === 'ataque' ? `<small>DA ${l.da}</small>` : ''}<b>${escapeHtml(l.hit ? l.text : 'errou')}</b></li>`).join('')}</ul>
+        ${(Array.isArray(d.rolls) ? d.rolls : r ? [r] : []).map((r) => `<p class="chat-combat__roll"><span>${escapeHtml(r.attr)} ${r.d6s.join(' + ')} + <b title="Destino">${r.destiny}</b>${r.bonus ? ` ${r.bonus > 0 ? '+' : '−'} ${Math.abs(r.bonus)}` : ''}</span><strong>${r.total}</strong></p>`).join('')}
+        ${Array.isArray(d.damage) && d.damage.length ? `<p class="chat-combat__roll chat-combat__roll--dmg">${d.damage.map((x) => `<span>${escapeHtml(x.dados)}: ${x.rolls.join(' + ') || '0'}</span><strong>${x.total}</strong>`).join('')}${d.halved ? '<em>metade dos dados</em>' : ''}${d.ambush ? '<em>emboscada: dados em dobro</em>' : ''}</p>` : ''}
+        <ul class="chat-combat__lines">${(d.lines || []).map((l) => `<li class="${l.hit ? 'is-hit' : 'is-miss'}"><span>${escapeHtml(l.target)}</span>${d.uso === 'ataque' && l.da != null ? `<small>DA ${l.da}</small>` : ''}<b>${escapeHtml(l.hit ? l.text : 'errou')}</b></li>`).join('')}</ul>
         <span class="chat-time">${escapeHtml(chatTime(msg))}</span>
         ${chatToolsHTML(mesaId, msg)}
       </li>`;
@@ -6374,7 +6542,7 @@
   function varyPiece(p, fields) {
     const factor = () => 0.8 + Math.random() * 0.4;
     const f = factor();
-    Object.keys(p.hp || {}).forEach((part) => { const max = Math.max(1, Math.round(p.hp[part].max * f)); p.hp[part] = { cur: max, max }; });
+    Object.keys(p.hp || {}).forEach((part) => { const max = Math.max(1, Math.round(p.hp[part].max * f)); p.hp[part] = { ...p.hp[part], cur: max, max }; });
     if (p.mp) { const max = Math.max(1, Math.round(p.mp.max * factor())); p.mp = { cur: max, max }; }
     const scores = (fields && fields.Atributos) || {};
     p.scores = p.scores || {};
@@ -6803,7 +6971,7 @@
         const vis = visibleCellsFor(cb, mesa);
         const t = pieceAtCell(cb, cell.x, cell.y, (p) => pieceSeenBy(mesa, cb, p, vis));
         if (!t) return;
-        if (!targetAllowed(actor, t, c)) { act.warn = `${t.name} não é um alvo válido para isto.`; renderCombatStage(mesaId); return; }
+        if (!targetAllowed(actor, t, c)) { act.warn = hasEffect(t, 'Escondido') ? `${t.name} está fora de vista: não dá para mirar.` : `${t.name} não é um alvo válido para isto.`; renderCombatStage(mesaId); return; }
         const dist = t.id === actor.id ? 0 : pieceGap(actor, t) + 1;
         // O ataque de oportunidade acontece no momento em que o alvo sai de perto.
         const oaNow = act.mode === 'oportunidade' && act.fixedTarget === t.id;
@@ -6960,10 +7128,11 @@
     root.addEventListener('change', async (e) => {
       const t = e.target;
       if (t.matches('[data-act-part]') && combatUi.act && combatUi.act.results) {
-        const res = combatUi.act.results.find((r) => r.target === t.dataset.actPart);
+        const res = combatUi.act.results[Number(t.dataset.actPart)];
         if (res) res.part = t.value;
         return;
       }
+      if (t.matches('[data-act-sweep]') && combatUi.act) { combatUi.act.sweepTo = t.value; return; }
       if (t.matches('[data-tray-vary]')) { combatUi.trayVary = t.checked; return; }
       if (!master) return;
       const cb = combatOf(mesaId);
@@ -7001,8 +7170,7 @@
           const v = Math.max(0, parseInt(t.value, 10) || 0);
           if (t.matches('[data-cp-mp]') && p.mp) p.mp = { ...p.mp, cur: Math.min(p.mp.max, v) };
           else if (p.hp && p.hp[t.dataset.cpHp]) p.hp = { ...p.hp, [t.dataset.cpHp]: { ...p.hp[t.dataset.cpHp], cur: Math.min(p.hp[t.dataset.cpHp].max, v) } };
-          const tot = hpTotals(p);
-          if (tot) p.down = tot.cur <= 0;
+          p.down = isDownHp(p.hp);
         });
         return;
       }
@@ -7065,7 +7233,7 @@
         if (act.mode !== 'oportunidade') act.mode = opt.combat.acao === 'livre' ? 'livre' : ((cb.turn.actions ?? 1) > 0 ? 'acao' : 'extra');
         act.step = 'target';
         act.targets = []; act.preview = []; act.warn = '';
-        act.halved = !!(opt.weapon && opt.combat.alcance > 1 && engagedInMelee(cb, actor));
+        act.halved = !!(opt.weapon && (weaponOf(opt.combat) ? weaponDoes(opt.combat).tiro : opt.combat.alcance > 1) && engagedInMelee(cb, actor));
         if (opt.combat.alvos === 'proprio' && opt.combat.forma === 'alvo') act.targets = [actor.id];
         if (opt.combat.forma === 'cena') aimAt({ x: actor.x, y: actor.y });
         if (act.fixedTarget) { const target = cb.pieces.find((p) => p.id === act.fixedTarget); if (target) aimAt({ x: target.x, y: target.y }); }
@@ -7073,9 +7241,9 @@
       }
       if (act && hit('[data-act-confirm]')) {
         if (!act.targets.length || costShortage(cb.pieces.find((p) => p.id === act.actor), act.opt)) return;
-        if (act.opt.combat.uso === 'ataque') performAttackRoll(cb, act);
+        if (act.opt.combat.uso === 'ataque') performAttackRoll(mesa, cb, act);
         else {
-          act.roll = null;
+          act.roll = null; act.rolls = []; act.ambush = false; act.sweep = null; act.sweepTo = '';
           act.results = act.targets.map((id) => ({ target: id, hit: true, da: 0, part: '' }));
           act.needsDamage = act.opt.combat.dano.length > 0;
           act.step = 'result';
@@ -7089,7 +7257,8 @@
       if ((el = hit('[data-pop-act]'))) { startAction('turno', null, el.dataset.popAct); return; }
       if ((el = hit('[data-combat-oa]'))) { startAction('oportunidade', { by: el.dataset.combatOa, target: el.dataset.oaTarget }); return; }
       if ((el = hit('[data-combat-oa-skip]'))) { combatRpc(mesaId, 'combate_acao', { p_id: cb.id, p_actor: el.dataset.combatOaSkip, p_mode: 'recusar', p_updates: [] }); return; }
-      if (hit('[data-combat-endturn]')) { combatUi.selected = ''; combatUi.reach = null; combatUi.act = null; combatRpc(mesaId, 'combate_fim_turno', { p_id: cb.id }); return; }
+      if (hit('[data-combat-endturn]')) { combatUi.selected = ''; combatUi.reach = null; combatUi.act = null; await endCombatTurn(mesa); return; }
+      if (hit('[data-combat-hide]')) { const p = currentTurnPiece(cb); if (p && canControl(mesa, p)) await hidePiece(mesa, cb, p); return; }
       if (hit('[data-combat-dash]')) {
         const ok = await combatRpc(mesaId, 'combate_correr', { p_id: cb.id });
         const fresh = combatOf(mesaId); const p = currentTurnPiece(fresh);
@@ -7233,7 +7402,8 @@
       const editor = hit('[data-combat-piece]');
       if (editor) {
         const id = editor.dataset.combatPiece;
-        if ((el = hit('[data-cp-rmfx]'))) { combatSetPieces(mesaId, (list) => { const p = list.find((x) => x.id === id); if (p) p.effects = (p.effects || []).filter((_, i) => i !== Number(el.dataset.cpRmfx)); }); return; }
+        if (hit('[data-cp-away]')) { combatSetPieces(mesaId, (list) => { const p = list.find((x) => x.id === id); if (p && !hasEffect(p, 'Escondido')) p.effects = [...(p.effects || []), { nome: 'Escondido', nivel: '', turnos: 0 }]; }); return; }
+        if ((el = hit('[data-cp-rmfx]'))) { combatSetPieces(mesaId, (list) => { const p = list.find((x) => x.id === id); if (!p) return; const gone = (p.effects || [])[Number(el.dataset.cpRmfx)]; p.effects = (p.effects || []).filter((e) => e !== gone); if (gone) p.mods = (p.mods || []).filter((m) => m.efeito !== gone.nome); }); return; }
         if ((el = hit('[data-cp-rmmod]'))) { combatSetPieces(mesaId, (list) => { const p = list.find((x) => x.id === id); if (p) p.mods = (p.mods || []).filter((_, i) => i !== Number(el.dataset.cpRmmod)); }); return; }
       }
       // Painel.
@@ -7374,7 +7544,7 @@
           const n = (MESA_NPCS[mesa.id] || []).find((x) => x.id === p.ref);
           const tot = hpTotals(p);
           if (!n || !tot) continue;
-          const combat = { ...npcCombat(n), cur: tot.cur };
+          const combat = { ...npcCombat(n), cur: p.down ? 0 : tot.cur }; // caiu por parte vital: volta caído
           const { error } = await sb.from('mesa_npcs').update({ combat }).eq('id', n.id);
           if (error) throw error;
           n.combat = combat;

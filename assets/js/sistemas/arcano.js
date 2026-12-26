@@ -2,7 +2,40 @@
    Outro sistema é outro arquivo como este; as telas (assets/js/blocos.js) são as mesmas. */
 (() => {
   /* ── Listas do sistema (o combate do app.js lê daqui) ── */
+  /* As 11 armas (Sistemas › Armas Medievais). Os números são os da versão comum; faz é o que o mapa executa:
+       guarda: +DA depois de acertar · varrer: parte do dano em outro inimigo encostado · emboscada: Destino que já escolhe a parte
+       sangrar: dados no fim do próximo turno do alvo · esmagar: níveis de DF ignorados · passaAliado: aliado não dá cobertura
+       prender: o alvo não anda · golpes: ataques por ação · tiro: metade dos dados com inimigo encostado
+       recarga: gasta uma ação depois de atirar · canalizar: bônus nas magias · ou: usa o maior dos dois atributos */
+  const armas = {
+    espada: { nome: 'Espada', tipo: 'arma_cc', dano: '3d6', elemento: 'corte', atributo: 'Força', maos: 'Uma mão', alcance: 1,
+      passiva: 'Guarda', regra: 'ao acertar, +1 de DA até o fim do seu próximo turno', faz: { guarda: 1 } },
+    espadao: { nome: 'Espada de duas mãos', tipo: 'arma_cc', dano: '2d10', elemento: 'corte', atributo: 'Força', maos: 'Duas mãos', alcance: 1,
+      passiva: 'Varrer', regra: 'ao acertar, outro inimigo encostado em você sofre metade do dano', faz: { varrer: 0.5 } },
+    adaga: { nome: 'Adaga', tipo: 'arma_cc', dano: '2d6', elemento: 'perfuração', atributo: 'Destreza', maos: 'Uma mão', alcance: 1,
+      passiva: 'Emboscada', regra: 'com Destino 7 ou mais, escolhe a parte do corpo. Se o alvo não vê você, escolhe sempre e dobra os dados', faz: { emboscada: 7 } },
+    machado: { nome: 'Machado', tipo: 'arma_cc', dano: '2d8', elemento: 'corte', atributo: 'Força', maos: 'Uma mão', alcance: 1,
+      passiva: 'Sangrar', regra: 'ao acertar, a mesma parte sofre 1d4 no fim do próximo turno do alvo. A DF reduz', faz: { sangrar: '1d4' } },
+    martelo: { nome: 'Martelo', tipo: 'arma_cc', dano: '3d6', elemento: 'impacto', atributo: 'Força', maos: 'Duas mãos', alcance: 1,
+      passiva: 'Esmagar', regra: 'ignora 1 nível de DF', faz: { esmagar: 1 } },
+    lanca: { nome: 'Lança', tipo: 'arma_cc', dano: '3d6', elemento: 'perfuração', atributo: 'Destreza', maos: 'Duas mãos', alcance: 2,
+      passiva: 'Distância', regra: 'acerta a 2q, e um aliado no caminho não dá cobertura ao alvo', faz: { passaAliado: true } },
+    chicote: { nome: 'Chicote', tipo: 'arma_cc', dano: '2d8', elemento: 'corte', atributo: 'Destreza', maos: 'Uma mão', alcance: 3,
+      passiva: 'Prender', regra: 'ao acertar, o alvo não anda no próximo turno dele. Não prende o mesmo alvo dois turnos seguidos', faz: { prender: true } },
+    manoplas: { nome: 'Manoplas', tipo: 'arma_cc', dano: '2d4', elemento: 'impacto', atributo: 'Força', maos: 'Duas mãos', alcance: 1,
+      passiva: 'Sequência', regra: 'dois ataques no mesmo alvo com uma ação, cada um com o próprio teste', faz: { golpes: 2 } },
+    arco: { nome: 'Arco', tipo: 'arma_dist', dano: '3d8', elemento: 'perfuração', atributo: 'Destreza', maos: 'Duas mãos', alcance: 8, municao: 'flechas',
+      passiva: 'Cadência', regra: 'atira todo turno. Com um inimigo encostado, perde metade dos dados', faz: { tiro: true } },
+    besta: { nome: 'Besta', tipo: 'arma_dist', dano: '6d8', elemento: 'perfuração', atributo: 'Destreza', maos: 'Duas mãos', alcance: 8, municao: 'virotes', recarga: 'uma ação para recarregar',
+      passiva: 'Tiro pesado', regra: 'depois de atirar, gasta uma ação para recarregar. Com um inimigo encostado, perde metade dos dados', faz: { tiro: true, recarga: true } },
+    cajado: { nome: 'Cajado', tipo: 'arma_cc', dano: '1d6', elemento: 'impacto', atributo: 'Inteligência', ou: 'Sabedoria', maos: 'Uma mão', alcance: 1,
+      passiva: 'Canalizar', regra: 'enquanto equipado, +1 no Resultado Final das suas magias. Bate com Inteligência ou Sabedoria, a maior', faz: { canalizar: 1 } }
+  };
+  /* Partes vitais: a criatura cai quando uma delas chega a 0. O nome diz quais são, se a ficha não marcar. */
+  const vital = (nome, marca) => (marca === 'sim' ? true : marca === 'nao' ? false
+    : /\b(cabeca|rosto|pescoco|peito|torax|tronco|abdomen|corpo|coracao|nucleo)\b/.test(String(nome).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
   const combate = {
+    armas, vital,
     atributos: ['Força', 'Destreza', 'Resistência', 'Inteligência', 'Sabedoria', 'Carisma'],
     usos: { ataque: 'Ataque contra a DA', efeito: 'Efeito sem rolagem', nenhum: 'Não usa no grid' },
     acoes: { acao: 'Gasta a ação', livre: 'Livre', movimento: 'Gasta o movimento' },
@@ -381,8 +414,11 @@
   const escrita = (nome) => ({ nome, fixo: true, campos: [{ id: 'html', nome, tipo: 'rico' }] });
   const marcasBloco = { nome: 'Marcas', linhas: 'Marca', dica: 'Servem para filtrar e buscar. Até 8.', campos: [
     { id: 'label', nome: 'Marca', tipo: 'texto', max: 32 }, { id: 'color', nome: 'Cor', tipo: 'cor', inicial: '#8b5cf6' }] };
-  const vidaBloco = { nome: 'Vida', linhas: 'Parte do corpo', dica: 'A vida total é a soma das partes.', campos: [
+  const vidaBloco = { nome: 'Vida', linhas: 'Parte do corpo', dica: 'A vida total é a soma das partes. Quem chega a 0 numa parte vital cai.', campos: [
     { id: 'nome', nome: 'Parte', tipo: 'texto', max: 60, pede: true }, { id: 'hp', nome: 'HP', tipo: 'numero', max: 9999 }] };
+  /* Nas criaturas, o corpo foge do comum: o Mestre pode dizer o que é vital. */
+  const vidaCriatura = { ...vidaBloco, campos: [...vidaBloco.campos,
+    { id: 'vital', nome: 'Vital', tipo: 'lista', ops: { sim: 'Sim', nao: 'Não' }, vazio: 'Pelo nome', inicial: '' }] };
   const vidaDe = (v) => (v.blocos.includes('vida') ? v.vida.filter((p) => String(p.nome).trim()) : []);
   const soma = (v) => vidaDe(v).reduce((t, p) => t + n(p.hp), 0);
   const marcasDe = (v) => (v.blocos.includes('marcas') ? v.marcas.filter((m) => String(m.label).trim()) : []);
@@ -418,7 +454,7 @@
       atributos: { nome: 'Atributos', dica: 'Quantos d6 ela rola em cada um.', campos: [
         ...combate.atributos.map((a) => ({ id: a, nome: a, tipo: 'numero', min: 1, max: 30, inicial: 1 })),
         { id: 'da', nome: 'DA vem de', tipo: 'lista', ops: combate.atributos, vazio: 'Escolha', pede: true, largo: true }] },
-      vida: vidaBloco,
+      vida: vidaCriatura,
       defesa: { nome: 'Defesas e mana', campos: [
         { id: 'df', nome: 'Defesa Física (0 a 6)', tipo: 'numero', max: 6, inicial: '0' }, { id: 'dm', nome: 'Defesa Mágica (0 a 6)', tipo: 'numero', max: 6, inicial: '0' },
         { id: 'mana', nome: 'Mana', tipo: 'texto', max: 20, exemplo: 'sem mana' }] },
@@ -441,7 +477,7 @@
       const tem = (id) => v.blocos.includes(id), b = v.base;
       return [
         { titulo: 'Atributos', numeros: tem('atributos') ? [...combate.atributos.map((a) => [`${n(v.atributos[a])}d6`, a]), ...(v.atributos.da ? [[v.atributos.da, 'DA vem de']] : [])] : [] },
-        { titulo: 'Vida e defesas', numeros: [...vidaDe(v).map((p) => [n(p.hp), p.nome]),
+        { titulo: 'Vida e defesas', numeros: [...vidaDe(v).map((p) => [n(p.hp), vital(p.nome, p.vital) ? `${p.nome} (vital)` : p.nome]),
           ...(tem('defesa') ? [[`DF ${n(v.defesa.df)}`, `corta ${combate.reducao[Math.min(6, n(v.defesa.df))]}% do físico`], [`DM ${n(v.defesa.dm)}`, `corta ${combate.reducao[Math.min(6, n(v.defesa.dm))]}% do mágico`], ...(v.defesa.mana ? [[v.defesa.mana, 'Mana']] : [])] : [])] },
         { titulo: 'Habilidades', itens: tem('habilidades') ? v.habilidades.map(habilidade.mostrar) : [] },
         { titulo: 'Para o Mestre', itens: [['Onde vive', b.habitat], ['Instinto', b.instinto], ...(tem('guia') ? Object.entries(criaturas.guia).map(([k, nome]) => [nome, v.guia[k]]) : [])].filter(([, x]) => x).map(([nome, texto]) => ({ nome, texto })) },
@@ -455,7 +491,7 @@
       const at = f.Atributos && typeof f.Atributos === 'object' ? f.Atributos : null;
       combate.atributos.forEach((a) => { v.atributos[a] = dadosDe(at?.[a] ?? 10); });
       v.atributos.da = lido.da;
-      if (lido.vida.length) v.vida = lido.vida.map((p) => ({ nome: p.name, hp: p.hp }));
+      if (lido.vida.length) v.vida = lido.vida.map((p) => ({ nome: p.name, hp: p.hp, vital: p.vital || '' }));
       v.defesa = { df: t('DF') || '0', dm: t('DM') || '0', mana: t('Mana') };
       v.guia = { sinais: t('Sinais'), comportamento: t('Comportamento'), fraquezas: t('Fraquezas'), conducao: t('Condução') };
       v.habilidades = lido.habilidades.map(({ a, c, bruto }) => habilidade.ler(a, c, bruto));
@@ -471,7 +507,7 @@
         Perigo: b.perigo || undefined, Tipo: b.especie.trim() || undefined, Habitat: b.habitat.trim() || undefined, Instinto: b.instinto.trim() || undefined,
         /* Nota ímpar antiga dá os mesmos dados: só muda se os dados mudarem. */
         Atributos: tem('atributos') ? Object.fromEntries(combate.atributos.map((a) => [a, v.cru && a in v.cru && dadosDe(v.cru[a]) === n(v.atributos[a]) ? v.cru[a] : notaDe(v.atributos[a])])) : undefined,
-        'DA Base': t('atributos', 'da'), PartesHP: tem('vida') ? vidaDe(v).map((p) => ({ name: p.nome.trim(), hp: String(p.hp).trim() })) : undefined,
+        'DA Base': t('atributos', 'da'), PartesHP: tem('vida') ? vidaDe(v).map((p) => ({ name: p.nome.trim(), hp: String(p.hp).trim(), ...(p.vital ? { vital: p.vital } : {}) })) : undefined,
         DF: tem('defesa') ? String(n(v.defesa.df)) : undefined, DM: tem('defesa') ? String(n(v.defesa.dm)) : undefined, Mana: t('defesa', 'mana'),
         Sinais: t('guia', 'sinais'), Comportamento: t('guia', 'comportamento'), Fraquezas: t('guia', 'fraquezas'), 'Condução': t('guia', 'conducao'),
         Habilidades: tem('habilidades') ? v.habilidades.map(habilidade.gravar) : undefined,
@@ -599,6 +635,9 @@
 
   /* ── Itens ───────────────────────────────────── */
   const nivelDe = (sigla, x) => (n(x) ? [`${sigla} ${n(x)}`, `corta ${combate.reducao[Math.min(6, n(x))]}% ${sigla === 'DF' ? 'do físico' : 'do mágico'}`] : null);
+  const ehArma = (v) => ['arma_cc', 'arma_dist'].includes(v.base.tipo);
+  const armaDe = (v) => (ehArma(v) && armas[v.base.arma]) || null;
+  const passivaTxt = (a) => `${a.passiva}: ${a.regra}.`;
   const semNada = (t) => /^sem efeito especial\.?$/i.test(String(t).trim());
   const item = {
     nome: 'item', artigo: 'o', plural: 'itens', pasta: 'itens',
@@ -606,6 +645,8 @@
       base: { nome: 'O que é', campos: [
         { id: 'nome', nome: 'Nome', tipo: 'texto', max: 120, pede: true, largo: true },
         { id: 'tipo', nome: 'Tipo', tipo: 'opcoes', ops: itens.tipos },
+        { id: 'arma', nome: 'Que arma é', dica: 'Preenche o dano, o alcance e a mecânica.', tipo: 'lista', ops: Object.fromEntries(Object.entries(armas).map(([k, a]) => [k, a.nome])), vazio: 'Outra, sem mecânica', inicial: '', quando: ehArma,
+          guia: 'O mapa aplica a mecânica dela sozinho, mas ponha também os blocos empunhar, alcance, acerto e dano' },
         { id: 'raridade', nome: 'Raridade', tipo: 'opcoes', ops: Object.keys(itens.raridades), inicial: 'Comum' },
         { id: 'valor', nome: 'Valor', tipo: 'texto', max: 40, exemplo: '15 moedas' },
         { id: 'peso', nome: 'Peso', tipo: 'lista', ops: itens.pesos, vazio: 'Sem peso', inicial: '' },
@@ -645,8 +686,20 @@
       consumivel: { gasto: { usos: 1 }, acerto: { uso: 'efeito', alvos: 'proprio' }, alcance: { alcance: 0 }, dano: { tipo: 'cura' } }
     },
     filtros: [{ id: 'tipo', nome: 'Tipo', ops: itens.tipos }, { id: 'raridade', nome: 'Raridade', ops: Object.keys(itens.raridades) }],
+    /* Escolher a arma põe os números dela nos blocos; dali em diante são da pessoa. */
+    mudou(v, bloco, campo) {
+      const a = bloco === 'base' && campo === 'arma' && armas[v.base.arma];
+      if (!a) return false;
+      if (v.base.tipo !== a.tipo) { const antes = v.base.tipo; v.base.tipo = a.tipo; ArcanoBlocos.trocarTipo(item, v, antes); }
+      v.empunhar = { maos: a.maos, municao: a.municao || '', recarga: a.recarga || '' };
+      v.alcance = { alcance: a.alcance, forma: 'alvo', tamanho: 1, largura: 1 };
+      v.acerto = { uso: 'ataque', atributo: a.atributo, alvos: 'inimigos' };
+      v.dano = [{ dados: a.dano, bonus: '', tipo: 'fisico', elemento: a.elemento }];
+      v.blocos = Object.keys(item.blocos).filter((id) => v.blocos.includes(id) || ['empunhar', 'alcance', 'acerto', 'dano'].includes(id));
+      return true;
+    },
     carta(v) {
-      const u = usa(v), b = v.base, luta = u.tem('acerto') && v.acerto.uso !== 'nenhum', frase = luta ? regra(v) : '';
+      const u = usa(v), b = v.base, luta = u.tem('acerto') && v.acerto.uso !== 'nenhum', a = luta && armaDe(v), frase = luta ? [regra(v), a && passivaTxt(a)].filter(Boolean).join(' ') : '';
       const nums = [
         u.tem('defesa') && nivelDe('DF', v.defesa.df), u.tem('defesa') && nivelDe('DM', v.defesa.dm), ...(luta ? numeros(v) : []),
         luta && v.acerto.uso === 'ataque' && atributoDe(v) && [atributoDe(v).slice(0, 3).toUpperCase(), 'atributo'],
@@ -656,7 +709,7 @@
       return { nome: b.nome.trim(), img: u.tem('imagem') ? v.imagem.url : '', cor: itens.raridades[b.raridade] || 'var(--osso-2)', numeros: nums.slice(0, 3),
         frase: frase || texto || (u.tem('equipar') ? v.equipar.passivo : ''), desenho: ArcanoGrid.mini(areaDe(v)) };
     },
-    marcas: (v) => [itens.tipos[v.base.tipo], v.base.raridade, v.base.peso, v.base.valor].filter(Boolean),
+    marcas: (v) => [armaDe(v)?.nome || itens.tipos[v.base.tipo], v.base.raridade, v.base.peso, v.base.valor].filter(Boolean),
     partes(v) {
       const u = usa(v), frase = item.carta(v).frase, dif = (t) => (String(t || '').trim() === frase ? '' : t);
       const fatos = [
@@ -668,6 +721,7 @@
         ['De onde vem', v.base.origem]].filter(([, x]) => x);
       return [
         { titulo: 'No grid', desenho: ArcanoGrid.vivo(areaDe(v)) },
+        ...(armaDe(v) ? [{ titulo: armaDe(v).passiva, texto: `${armaDe(v).regra[0].toUpperCase()}${armaDe(v).regra.slice(1)}. O mapa faz isso sozinho.` }] : []),
         { titulo: 'Efeito', texto: semNada(v.texto.efeito) ? '' : dif(v.texto.efeito) },
         { titulo: 'Detalhes', itens: fatos.map(([nome, texto]) => ({ nome, texto })) },
         { titulo: 'Descrição', texto: v.texto.texto },
@@ -683,6 +737,7 @@
       v.gasto = { usos: f('Usos'), acao: c?.acao || 'acao' };
       v.texto = { efeito: f('Efeito') || (f('Efeito passivo') || f('Descricao') ? '' : e.summary || ''), texto: f('Descricao') };
       if (c?.custo) v.custo = { ...c.custo };
+      v.base.arma = c?.arma || '';
       v.imagem.url = e.image || '';
       const cheio = lerCombate(v, c), algum = (b) => Object.values(v[b]).some(Boolean);
       Object.assign(cheio, { custo: c?.custo, empunhar: algum('empunhar'), defesa: algum('defesa'), equipar: algum('equipar'), gasto: v.gasto.usos || v.gasto.acao !== 'acao', imagem: e.image });
@@ -697,7 +752,7 @@
         DF: t('defesa', 'df'), DM: t('defesa', 'dm'), Penalidade: t('defesa', 'penalidade'),
         Slot: t('equipar', 'onde'), 'Efeito passivo': t('equipar', 'passivo'), Usos: t('gasto', 'usos'),
         Efeito: t('texto', 'efeito'), Descricao: t('texto', 'texto'),
-        Combate: { ...combateDe(v), acao: u.tem('gasto') ? v.gasto.acao : 'acao', custo: u.tem('custo') ? v.custo : null }
+        Combate: { ...combateDe(v), arma: armaDe(v) ? b.arma : '', acao: u.tem('gasto') ? v.gasto.acao : 'acao', custo: u.tem('custo') ? v.custo : null }
       };
       return { title: b.nome.trim(), subtype: b.tipo, summary: (fields.Efeito || fields['Efeito passivo'] || fields.Descricao || '').slice(0, 200),
         bodyHtml: fields.Descricao ? `<p>${ArcanoBlocos.esc(fields.Descricao)}</p>` : '', fields };

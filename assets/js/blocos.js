@@ -7,6 +7,7 @@
                        desenho(v) = um desenho pronto embaixo dos campos, que acompanha o que se escreve
      moldes            { tipo: [ids] }  com que blocos cada tipo começa (o tipo é base.tipo; sem tipos, use '')
      partida           { tipo: { bloco: {...} } }  valores iniciais que fogem do padrão
+     mudou(v, bloco, campo)  opcional: um campo que preenche outros. Devolve true se mexeu neles
      carta(v)          { nome, img, cor, numeros: [[valor, rótulo]], frase, desenho? }
    Um bloco em linhas pode ter outra definição dentro (dentro: habilidade): cada linha é um painel completo,
    com resumo(v) = [nome, detalhe] na linha fechada.
@@ -207,7 +208,8 @@
       const [obj, id, a] = onde(chave), antes = desenho(), tipo = tipoDe(a.v), ehTipo = a.id === 'base' && id === 'tipo';
       obj[id] = novoValor;
       if (ehTipo && tipo !== novoValor) trocarTipo(a.def, a.v, tipo);
-      if (desenho() !== antes || ehTipo) refaz(`[data-c="${chave}"]${corpo.querySelector(`[data-c="${chave}"]`)?.matches('.opcoes') ? ` [data-op="${CSS.escape(novoValor)}"]` : ''}`);
+      const mexeu = a.def.mudou?.(a.v, a.id, id);
+      if (desenho() !== antes || ehTipo || mexeu) refaz(`[data-c="${chave}"]${corpo.querySelector(`[data-c="${chave}"]`)?.matches('.opcoes') ? ` [data-op="${CSS.escape(novoValor)}"]` : ''}`);
       else mudou();
     };
     const imagem = async (chave, f) => {
@@ -221,7 +223,8 @@
     const lerRico = () => { const c = corpo.querySelector('[data-rico]'), t = c?.querySelector('[contenteditable]'); if (t) { const [o, id] = onde(c.dataset.c); o[id] = t.innerHTML === ricoAntes[0] ? ricoAntes[1] : t.innerHTML; } };
     const ricoAntes = (() => { const c = corpo.querySelector('[data-rico]'), t = c?.querySelector('[contenteditable]'); if (!t) return []; const [o, id] = onde(c.dataset.c); return [t.innerHTML, o[id]]; })(); // sem mexer, o texto volta idêntico
     corpo.addEventListener('toggle', (e) => { const d = e.target; if (!d.dataset?.linha) return; const l = achar(def, v, d.dataset.linha).dono; if (d.open) abertos.add(l); else abertos.delete(l); }, true);
-    raiz.addEventListener('change', (e) => { if (e.target.type === 'file') imagem(e.target.dataset.c, e.target.files[0]); });
+    /* O editor de texto tem o próprio botão de imagem, sem data-c: aquela fica no meio do texto e não vira capa. */
+    raiz.addEventListener('change', (e) => { if (e.target.type === 'file' && e.target.dataset.c) imagem(e.target.dataset.c, e.target.files[0]); });
     raiz.addEventListener('dragover', (e) => { if (e.target.closest('[data-solta]')) e.preventDefault(); });
     raiz.addEventListener('drop', (e) => {
       const solta = e.target.closest('[data-solta]');

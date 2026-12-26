@@ -203,7 +203,7 @@ São **rivais em guerra fria**. Cada um sobrevive por um motivo diferente, tem u
 | ~520 | 52 | *O Grande Azul* (reescrita em Alvar): a expedição que os dragões afundam |
 | ~600 | 60 | **Tratado das Estradas** entre os Refúgios: começa a guerra fria |
 | ~700 | 70 | **A Praga** chega; nos dragões, começa **a Muda** |
-| ~760 | 76 | Primeira Coroa morre; seu reino desaba e os refugiados inundam os Refúgios |
+| ~755 | 75 | Primeira Coroa morre (Tor Halen); seu reino desaba e os refugiados inundam os Refúgios |
 | ~830 | 83 | *Refratário*: um Draconato contra um exército |
 | ~900 | 90 | Primeiros **Dragurds** |
 | ~960 | 96 | *Onde a Luz Não Alcança* |
@@ -298,6 +298,7 @@ Aplicado direto no Supabase (OARCANO). Backup do estado anterior: tabela `storie
 | Sistemas | Feito: `modulo-azul-do-velho-mundo` (60% magos, cristais fracos, Avessos, Muda) |
 | Mana morta no bestiário | Feito: Catedral e Ferrugem-Mirim sem Mana morta |
 | Histórias | Feito: as 10 novas, de *Os Que Afundam* (520) a *Deserto Central* (1000) |
+| Histórias de Avessos | Feito: *A Conta da Caverna* (90), *A Casa Morna* (290), *O Inquilino do Último Porão* (475), *As Estátuas Têm Unhas* (760), *Sem Novidade* (930) |
 | Itens | Feito: `escama-de-muda`, `agua-do-poco`, `osso-de-muralha` |
 | Aba Mapa | **Não feito:** o formato da aba ainda não foi estudado |
 | Ficha secreta da cidade afogada | **Não feito:** o app não tem campo de visibilidade só para o Mestre |

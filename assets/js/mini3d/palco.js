@@ -1,0 +1,19 @@
+/* Tabuleiro de teste: pisos de pedra, tochas e cristais. */
+import * as T from 'three';
+import { RoundedBoxGeometry } from 'three/addons/RoundedBoxGeometry.js';
+const PI = Math.PI; let sd = 5; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+export function palco(cena) {
+  const g = new T.Group(); cena.add(g); const mt = c => new T.MeshToonMaterial({ color: c }), add = (geo, m, p, r, s) => { const x = new T.Mesh(geo, m); x.castShadow = x.receiveShadow = true; x.position.set(...p); r && x.rotation.set(...r); s && x.scale.set(...s); g.add(x); return x; };
+  const cores = ['#4a3f78', '#443a70', '#50447f', '#3e3466', '#473c74'].map(mt), junta = mt('#160f28'), risco = mt('#2d2450'), mato = mt('#3f8f72'), cristal = new T.MeshStandardMaterial({ color: '#6fb8ff', emissive: '#4a93ff', emissiveIntensity: 1.2, flatShading: true, roughness: .2 });
+  add(new T.BoxGeometry(9.06, .4, 7.06), junta, [0, -.23, 0]);
+  for (let x = -4; x <= 4; x++) for (let z = -3; z <= 3; z++) {
+    const m = cores[rnd() * 5 | 0], y = -.1 + (rnd() - .5) * .025, k = rnd(); if (k < .2) { const c = .3 + rnd() * .35; add(new RoundedBoxGeometry(c - .03, .2, .95, 2, .035), m, [x - .5 + c / 2, y, z]); add(new RoundedBoxGeometry(.97 - c, .2, .95, 2, .035), cores[rnd() * 5 | 0], [x + c / 2, y - .012, z]); } else add(new RoundedBoxGeometry(.95, .2, .95, 2, .04), m, [x, y, z]);
+    if (k > .62) { let a = x - .4 + rnd() * .2, b = z - .3 + rnd() * .5; for (let i = 0; i < 3; i++) { const da = .1 + rnd() * .12, db = (rnd() - .5) * .2, l = Math.hypot(da, db); add(new T.BoxGeometry(l, .008, .016), risco, [a + da / 2, y + .102, b + db / 2], [0, -Math.atan2(db, da), 0]).castShadow = false; a += da; b += db; } }
+    if (k > .4 && k < .48) for (let i = 0; i < 6; i++) add(new T.ConeGeometry(.018, .11 + rnd() * .09, 4), mato, [x + .44 + rnd() * .08, .03, z - .3 + rnd() * .5], [(rnd() - .5) * .7, 0, (rnd() - .5) * .7]);
+  }
+  const chamas = []; for (const [x, z] of [[-3.9, -2.9], [3.9, -2.9]]) { const f = mt('#3b3355'), o = mt('#8a5a34'); add(new T.CylinderGeometry(.2, .27, .16, 8), f, [x, .08, z]); add(new T.CylinderGeometry(.05, .06, .9, 8), o, [x, .55, z]); add(new T.CylinderGeometry(.17, .09, .17, 8), f, [x, 1.05, z]); const c = ['#ff7a2a', '#ffc65a'].map((q, i) => { const y = add(new T.ConeGeometry(.12 - i * .045, .36 - i * .1, 7), new T.MeshBasicMaterial({ color: new T.Color(q).multiplyScalar(1.9) }), [x, 1.27, z + i * .05]); y.castShadow = false; return y; }); const l = new T.PointLight('#ff9348', 7, 5, 1.6); l.position.set(x * .93, 1.45, z + .35); g.add(l); chamas.push([c, l]); }
+  for (const [x, z, k] of [[-4.05, .9, 1], [4.1, 2.3, .8], [2.1, -3.05, .7]]) for (let i = 0; i < 5; i++) { const a = i * 1.26, h = (i ? .26 + rnd() * .2 : .62) * k; add(new T.CylinderGeometry(0, .085 * k, h, 5), cristal, [x + Math.cos(a) * (i ? .14 : 0) * k, h / 2, z + Math.sin(a) * (i ? .14 : 0) * k], [Math.sin(a) * (i ? .4 : 0), 0, -Math.cos(a) * (i ? .4 : 0)]); }
+  for (let i = 0; i < 16; i++) { const a = rnd() * PI * 2; add(new T.DodecahedronGeometry(.05 + rnd() * .07, 0), cores[i % 5], [Math.cos(a) * 4.1, .05, Math.sin(a) * 2.95], [i, i, 0]); }
+  cena.add(new T.HemisphereLight('#c2b2ff', '#33204f', 1.15)); const s = new T.DirectionalLight('#ffe7c8', 2.7); s.position.set(-3.5, 7, 4.5); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); Object.assign(s.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, far: 22 }); s.shadow.bias = -.0008; s.shadow.normalBias = .02; cena.add(s); const c = new T.DirectionalLight('#7f9dff', 1.3); c.position.set(4, 3, -5); cena.add(c);
+  return t => chamas.forEach(([c, l], i) => { const f = Math.sin(t * 11 + i * 2) * .5 + Math.sin(t * 17 + i) * .5; c.forEach((x, j) => { x.scale.set(1 + f * .07, 1 + f * .16 * (j ? -1 : 1), 1); x.rotation.y = t * 3; }); l.intensity = 7 + f; });
+}
