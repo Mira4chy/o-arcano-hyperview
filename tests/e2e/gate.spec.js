@@ -31,7 +31,7 @@ test('a porta abre, alterna entre entrar e criar conta e fecha', async ({ page }
 test('conteúdo protegido não aparece antes do login', async ({ page }) => {
   await page.goto('/index.html#/Bestiario');
   await expect(page.locator('.vt-topo [data-vt-porta="login"]')).toBeVisible();
-  await expect(page.locator('.entry-card')).toHaveCount(0);
+  await expect(page.locator('.entry-card, .acervo__peca, .folha')).toHaveCount(0);
 });
 
 for (const [name, width, height] of [['celular', 375, 812], ['tablet', 768, 1024], ['desktop', 1440, 900]]) {

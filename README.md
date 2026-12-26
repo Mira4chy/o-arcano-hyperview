@@ -41,6 +41,7 @@ Para adicionar uma pagina:
 - `assets/js/content.js`: dados customizaveis da wiki.
 - `assets/js/app.js`: menu, busca e renderizacao dos templates.
 - `assets/js/blocos.js`: telas de criar, listar e ler em blocos (ver `docs/livro-modular.md`).
+- `assets/js/blocos-json.js`: importar e exportar qualquer parte do livro em JSON, para Platina.
 - `assets/js/sistemas/arcano.js`: regras do Arcano em listas.
 - `assets/images`: imagens geradas e simbolo do projeto.
 

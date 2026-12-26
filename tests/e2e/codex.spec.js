@@ -27,10 +27,10 @@ test('Livros abre a estante: o Arcano entra, os outros são "em breve"', async (
 test('o índice fica à vista em todas as partes, leva ao Bestiário e some ao criar', async ({ page }) => {
   await page.goto('/index.html#/Arcano');
   await page.locator('#indice').getByRole('link', { name: /Bestiário/ }).click();
-  await expect(page.locator('.entry-card--beast')).toHaveCount(3);
+  await expect(page.locator('.acervo__peca')).toHaveCount(3);
   await expect(page.locator('#indice [aria-current]')).toContainText('Bestiário');
-  await page.locator('.entry-card--beast', { hasText: 'Dragao' }).click();
-  await expect(page.locator('.breadcrumb a').first()).toHaveAttribute('href', '#/Arcano');
+  await page.locator('.acervo__peca', { hasText: 'Dragao' }).click();
+  await expect(page.locator('.folha__topo > a')).toHaveAttribute('href', '#/Bestiario');
   await expect(page.locator('#indice [aria-current]')).toContainText('Bestiário');
   await page.goto('/index.html#/Bestiario/criar');
   await expect(page.locator('#view')).not.toBeEmpty();
@@ -95,10 +95,10 @@ for (const aba of ['', 'Mesas', 'Mesas/criar', 'Livros', 'Bestiario', 'Arcano'])
 
 test('criatura e raça com imagem mostram a imagem; sem imagem, o sigilo', async ({ page }) => {
   await page.goto('/index.html#/Bestiario');
-  await expect(page.locator('.entry-card--beast', { hasText: 'Dragao' }).locator('img[src*="cao-de-pavio"]')).toHaveCount(1);
-  await expect(page.locator('.entry-card--beast', { hasText: 'Sem Rosto' }).locator('.sigilo')).toBeVisible();
+  await expect(page.locator('.acervo__peca', { hasText: 'Dragao' }).locator('img[src*="cao-de-pavio"]')).toHaveCount(1);
+  await expect(page.locator('.acervo__peca', { hasText: 'Sem Rosto' }).locator('.sigilo')).toBeVisible();
   await page.goto('/index.html#/Racas');
-  await expect(page.locator('.entry-card', { hasText: 'Povo de Teste' }).locator('img')).toHaveCount(1);
+  await expect(page.locator('.acervo__peca', { hasText: 'Povo de Teste' }).locator('img')).toHaveCount(1);
 });
 
 test('as cartas das mesas são dadas uma vez só', async ({ page }) => {

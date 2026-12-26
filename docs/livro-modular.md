@@ -2,7 +2,7 @@
 
 25/12/2026. O livro do Arcano feito com peças que outro sistema possa usar depois. **Por enquanto só existe o Arcano**: nada de conteúdo de outros sistemas entra aqui.
 
-Situação: **Magias prontas** (lista, página, criação e edição, no livro e nas mesas). O resto está na lista de etapas.
+Situação: **todas as partes prontas** (lista, página, criação, edição e JSON). Itens e magias também nas mesas; NPCs usam o painel das criaturas.
 
 ## Como funciona
 
@@ -10,11 +10,25 @@ Situação: **Magias prontas** (lista, página, criação e edição, no livro e
 |---|---|
 | `assets/js/blocos.js` | As telas: criar, carta, lista e página. Não sabe nenhuma regra de jogo |
 | `assets/js/sistemas/arcano.js` | As regras do Arcano em listas: atributos, efeitos, blocos, moldes e a frase da carta. O combate lê daqui também |
-| `assets/js/app.js`, "PARTES EM BLOCOS" | Liga as telas ao banco. Uma parte nova do livro é uma linha em `LIVRO_EM_BLOCOS` |
+| `assets/js/blocos-json.js` | Importar e exportar em JSON. Lê a mesma definição, então serve a qualquer parte |
+| `assets/js/app.js`, "PARTES EM BLOCOS" | Liga as telas ao banco. Uma parte nova do livro é uma linha em `partes`, no `arcano.js` |
 
 - **Bloco:** um grupo de campos (Custo, Dano, Tempo…) que se põe e se tira. Tirar não perde o que foi escrito até sair da tela.
 - **Molde:** com quais blocos cada tipo começa. Magia ativa começa com Dano; passiva, com Quando funciona e Bônus.
 - **Outro sistema** seria outro arquivo em `assets/js/sistemas/`, sem mexer nas telas.
+
+- **Painel dentro de painel:** as habilidades de criaturas e as aptidões de raças são um painel completo em cada linha (`dentro: habilidade`), com as mesmas regras das magias.
+
+## Importar e exportar (só Platina)
+
+Em cada parte do livro, na Linha do Tempo e nos itens e magias da mesa (para o Mestre).
+
+1. **Exportar** baixa ou copia um JSON com as entradas e um `guia`: os blocos, os campos e as opções que valem. É o que a IA precisa ler.
+2. A IA devolve o mesmo formato. Com `id`, muda a entrada; sem `id`, cria. O que ela não escrever fica como está.
+3. **Importar** aceita arquivo ou texto colado e mostra, antes de gravar, o que cria, o que muda e o que tem erro. Os erros podem ser copiados para a IA corrigir.
+4. Antes de gravar dá para baixar uma cópia de como estava. Importar essa cópia desfaz as mudanças, mas não apaga o que foi criado.
+
+Importar nunca apaga entradas. Textos longos passam pela mesma limpeza do editor.
 
 ## Os três sistemas usados como medida
 
@@ -38,7 +52,7 @@ O que uma magia pede em cada um:
 
 O teste `tests/e2e/livro.spec.js` monta o painel com a forma dos três (`tests/apoio/sistemas-exemplo.js`, que o site não carrega), preenche e salva. Isso prova o **painel**. O mapa ainda só sabe rolar as regras do Arcano: resistência com metade do dano e magia que cresce com o nível teriam de ser feitas junto com o sistema que precisar delas.
 
-## O que o estudo encontrou
+## O que o estudo encontrou (antes da mudança)
 
 ### Visual
 
@@ -90,14 +104,14 @@ A estante no ar já mostra "Tormenta" como "em breve". Sugiro trocar por "Sistem
 ## Etapas
 
 1. **Magias.** Feita.
-2. **Itens.** Os 9 tipos viram moldes; os 27 itens já têm os dados de combate salvos. Lista, página, criação e os itens da mesa.
-3. **Criaturas.** Blocos de vida por parte, defesa e habilidades. As 36 habilidades passam por conferência, como as magias.
-4. **Raças.** O formulário de 6 passos vira blocos.
-5. **Regras, Histórias, Cenários e o resto.** Mesma lista e mesma página, com o texto no lugar dos blocos.
-
-Cada etapa pode ir ao ar sozinha.
+2. **Itens.** Feita: 9 tipos, no livro e nas mesas.
+3. **Criaturas.** Feita, com NPCs.
+4. **Raças.** Feita.
+5. **Regras, Histórias, Eras e o resto.** Feita. A Linha do Tempo continua com a tela dela.
 
 ### Cuidados
 
 - As 9 magias não foram convertidas no banco. O site lê o texto antigo e mostra um aviso para o Mestre; ao editar e salvar, a regra fica confirmada.
+- As habilidades antigas de criatura também são lidas do texto até alguém abrir e mexer nelas.
+- Raças antigas (Dragurd, Néridos) passam para o formato novo quando forem salvas.
 - Editar guarda os campos que o painel não mostra (Era, Linhagem) e o texto escrito em cada escopo.

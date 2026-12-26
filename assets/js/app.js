@@ -19,32 +19,6 @@
   const CREATABLE_TABS = ['Paises', 'Cenarios', 'Biomas', 'Eras', 'Sistemas', 'Mapa', 'Deuses', 'Faccoes', 'Culturas', 'Campanhas', 'Historias', 'Itens', 'Racas', 'Bestiario', 'Magias'];
   const isCreatable = (id) => CREATABLE_TABS.includes(canonicalTabId(id));
 
-  /* Categorias com layout alternativo (imagem ao lado do dossiê).
-     O aspect-ratio do banner muda por categoria. */
-  const PORTRAIT_TABS = new Set(['Itens', 'Racas', 'Bestiario']);
-  const isPortrait = (id) => PORTRAIT_TABS.has(id);
-
-  const BANNER_ASPECT = {
-    Itens: '4 / 3',
-    Racas: '2 / 3',
-    Bestiario: '3 / 4'
-  };
-  function bannerAspectFor(tabId) {
-    return BANNER_ASPECT[tabId] || '16 / 9';
-  }
-  function bannerLabelFor(tabId) {
-    if (tabId === 'Itens') return { label: 'Banner (4:3)', hint: 'Proporção 4:3 (paisagem) — JPG, PNG ou WebP' };
-    if (tabId === 'Racas') return { label: 'Banner (2:3)', hint: 'Proporção 2:3 (retrato) — JPG, PNG ou WebP' };
-    if (tabId === 'Bestiario') return { label: 'Banner (3:4)', hint: 'Proporção 3:4 (retrato) — JPG, PNG ou WebP' };
-    return { label: 'Banner (16:9)', hint: 'Proporção 16:9 — JPG, PNG ou WebP' };
-  }
-  function bannerStyleFor(tabId) {
-    if (tabId === 'Itens') return 'aspect-ratio: 4 / 3; max-width: 480px;';
-    if (tabId === 'Racas') return 'aspect-ratio: 2 / 3; max-width: 360px;';
-    if (tabId === 'Bestiario') return 'aspect-ratio: 3 / 4; max-width: 380px;';
-    return '';
-  }
-
   /* Subtipos da categoria Itens com seus dossies. */
   const ITEM_SUBTYPES = {
     item: {
@@ -63,86 +37,8 @@
       fields: ['Raridade', 'Valor', 'Efeito']
     }
   };
-  const ITEM_EXTRA_FIELD_CUSTOM = '__custom__';
-  const ITEM_EXTRA_FIELD_OPTIONS = [
-    { key: 'Dano', placeholder: 'Ex.: 1d8 corte, 2d6 fogo' },
-    { key: 'DF', placeholder: 'Nivel 0-6 contra dano fisico' },
-    { key: 'DM', placeholder: 'Nivel 0-6 contra dano magico' },
-    { key: 'Defesa', placeholder: 'Campo antigo; prefira DF/DM nos itens novos' },
-    { key: 'Slot', placeholder: 'Ex.: Cabeça, mão, anel, peito' },
-    { key: 'Alcance', placeholder: 'Ex.: 6q, toque, arremesso curto' },
-    { key: 'Área', placeholder: 'Ex.: cone 3q, raio 2q' },
-    { key: 'Duração', placeholder: 'Ex.: 3 turnos, cena, permanente' },
-    { key: 'Cargas / usos', placeholder: 'Ex.: 3 cargas, 1/dia, consome ao usar' },
-    { key: 'Recarga', placeholder: 'Ex.: descanso curto, amanhecer' },
-    { key: 'Requisito', placeholder: 'Ex.: Força 14, vínculo arcano' },
-    { key: 'Efeito passivo', placeholder: 'Bônus ou efeito sempre ativo' },
-    { key: 'Condição de uso', placeholder: 'Ex.: apenas à noite, em combate' },
-    { key: 'Penalidade', placeholder: 'Custo, risco ou maldição' },
-    { key: 'Material obtido de', placeholder: 'Ex.: besta, mineral, região' },
-    { key: 'Compatível com', placeholder: 'Ex.: lâminas, alquimia, rituais' },
-    { key: 'Peso', placeholder: 'Ex.: 2 kg, leve, pesado' },
-    { key: 'Origem', placeholder: 'Ex.: ruínas de Veyra, forja real' },
-    { key: 'Observação do mestre', placeholder: 'Nota interna ou condição especial' }
-  ];
-  const ITEM_SUBTYPE_HINTS = {
-    item: 'Objeto comum ou relíquia sem regra de equipar. Bom para chaves, livros, materiais e tesouros.',
-    equipavel: 'Armas, armaduras e acessórios que podem ir para o inventário equipado da ficha.',
-    consumivel: 'Poções, pergaminhos, bombas e itens que somem ou gastam cargas quando usados.'
-  };
-  const ITEM_FIELD_HINTS = {
-    Raridade: 'Ajuda o Mestre e os jogadores a entenderem disponibilidade, preço e peso narrativo.',
-    Valor: 'Use uma moeda, faixa de preço ou marque como inestimável quando for único.',
-    DF: 'Nivel de Defesa Fisica que o item soma na ficha quando equipado (0 a 6).',
-    DM: 'Nivel de Defesa Magica que o item soma na ficha quando equipado (0 a 6).',
-    Defesa: 'Campo antigo mantido por compatibilidade; nos itens novos, prefira DF e DM separados.',
-    Efeito: 'Descreva o efeito de mesa em uma frase objetiva.',
-    Slot: 'Indica onde o item ocupa espaço: mão, peito, cabeça, anel e similares.',
-    Dano: 'Use dados, tipo de dano e qualquer modificador relevante.',
-    Alcance: 'Pode ser em quadrados, metros ou descrição curta como toque.',
-    Area: 'Use cone, linha, raio ou alvo único quando fizer sentido.',
-    Duracao: 'Tempo de efeito: turno, cena, descanso ou permanente.',
-    'Cargas / usos': 'Quantidade de usos antes de recarregar, quebrar ou ser consumido.',
-    Recarga: 'Quando o item recupera uso: descanso, amanhecer, ritual ou custo.',
-    Requisito: 'Atributo, raça, perícia, vínculo ou condição para usar.',
-    'Efeito passivo': 'Bônus constante enquanto portar ou equipar o item.',
-    'Condicao de uso': 'Restrição situacional, gatilho ou momento certo de ativação.',
-    Penalidade: 'Custo, risco, corrupção, maldição ou efeito colateral.',
-    'Material obtido de': 'Origem de crafting ou criatura que fornece o componente.',
-    'Compativel com': 'Outros itens, rituais ou sistemas que combinam com este item.',
-    Peso: 'Peso exato ou categoria prática: leve, pesado, volumoso.',
-    Origem: 'Lugar, povo, forja, facção ou evento ligado ao item.',
-    'Observacao do mestre': 'Anotação privada de regra, segredo ou condição especial.'
-  };
-  const ITEM_SUBTYPE_GUIDES = {
-    item: {
-      title: 'Item de mundo',
-      text: 'Use para objetos de lore, materiais, chaves, tesouros e relíquias sem regra de equipamento.',
-      checks: ['Nome reconhecível', 'Valor ou raridade', 'Origem no texto'],
-      suggestions: ['Origem', 'Peso', 'Material obtido de', 'Compatível com', 'Observação do mestre']
-    },
-    equipavel: {
-      title: 'Equipável de ficha',
-      text: 'Use para armas, armaduras e acessórios. DF e DM preenchidos aqui entram no inventário da Persona.',
-      checks: ['Slot claro', 'DF/DM quando houver', 'Efeito em uma frase'],
-      suggestions: ['Dano', 'Cargas / usos', 'Requisito', 'Efeito passivo', 'Penalidade']
-    },
-    consumivel: {
-      title: 'Consumível de uso',
-      text: 'Use para poções, bombas, pergaminhos e cargas gastáveis. Priorize gatilho, efeito e limite de uso.',
-      checks: ['Quando usar', 'O que acontece', 'Se some ou recarrega'],
-      suggestions: ['Cargas / usos', 'Duração', 'Condição de uso', 'Alcance', 'Penalidade']
-    }
-  };
   const ITEM_BASE_FIELD_KEYS = new Set(Object.values(ITEM_SUBTYPES).flatMap((cfg) => cfg.fields));
   ['Defesa', 'Defesa Fisica', 'Defesa Física', 'Defesa Magica', 'Defesa Mágica'].forEach((key) => ITEM_BASE_FIELD_KEYS.add(key));
-  const ITEM_SUBTYPE_KEYS = Object.keys(ITEM_SUBTYPES);
-  function subtypeFieldsFor(subtype) {
-    return (ITEM_SUBTYPES[subtype] || ITEM_SUBTYPES.item).fields;
-  }
-  function subtypeLabel(subtype) {
-    return (ITEM_SUBTYPES[subtype] || ITEM_SUBTYPES.item).label;
-  }
 
   /* ── MAGIAS: tipos, afinidades e opções ───────── */
   const SPELL_TYPES = {
@@ -494,157 +390,6 @@
     return parts;
   }
 
-  function combatBadgeHTML(cb, opts = {}) {
-    const parts = combatSummaryParts(cb, opts);
-    if (!parts.length) return '';
-    return `<div class="combat-badge" title="Como o grid de combate usa isto"><span class="combat-badge__ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/></svg></span>${parts.map((p) => `<span>${cbEsc(p)}</span>`).join('')}</div>`;
-  }
-  const cbEsc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-
-  const cbOptions = (dict, selected) => Object.entries(dict)
-    .map(([k, label]) => `<option value="${cbEsc(k)}" ${k === selected ? 'selected' : ''}>${cbEsc(label)}</option>`).join('');
-  const cbListOptions = (list, selected, blank) => (blank != null ? `<option value="">${cbEsc(blank)}</option>` : '') +
-    list.map((v) => `<option value="${cbEsc(v)}" ${v === selected ? 'selected' : ''}>${cbEsc(v)}</option>`).join('');
-
-  function combatDamageRowHTML(d = {}) {
-    return `<div class="combat-row" data-cb-row="dano">
-      <input type="text" class="create-form__input" data-cb-dados value="${cbEsc(d.dados || '')}" placeholder="3d6" maxlength="8" aria-label="Dados de dano" inputmode="text">
-      <input type="number" class="create-form__input combat-row__num" data-cb-bonus value="${d.bonus ? cbEsc(d.bonus) : ''}" placeholder="+0" min="-99" max="99" aria-label="Bônus fixo">
-      <select class="create-form__input char-select" data-cb-tipo aria-label="Tipo de dano">${cbOptions(COMBAT_DAMAGE_TYPES, d.tipo || 'fisico')}</select>
-      <input type="text" class="create-form__input" data-cb-elemento value="${cbEsc(d.elemento || '')}" placeholder="corte, fogo…" maxlength="40" aria-label="Natureza do dano">
-      <button type="button" class="combat-row__x" data-cb-remove aria-label="Remover dano">×</button>
-    </div>`;
-  }
-  function combatModRowHTML(m = {}) {
-    return `<div class="combat-row" data-cb-row="mods">
-      <select class="create-form__input char-select" data-cb-stat aria-label="O que muda">${cbListOptions(COMBAT_MOD_STATS, m.stat || 'Destreza')}</select>
-      <input type="number" class="create-form__input combat-row__num" data-cb-valor value="${m.valor != null ? cbEsc(m.valor) : ''}" placeholder="+1" min="-99" max="99" aria-label="Quanto muda">
-      <input type="number" class="create-form__input combat-row__num" data-cb-turnos value="${m.turnos ? cbEsc(m.turnos) : ''}" placeholder="turnos" min="0" max="99" aria-label="Por quantos turnos (vazio = enquanto durar)">
-      <button type="button" class="combat-row__x" data-cb-remove aria-label="Remover modificador">×</button>
-    </div>`;
-  }
-  function combatEffectRowHTML(e = {}) {
-    return `<div class="combat-row" data-cb-row="efeitos">
-      <select class="create-form__input char-select" data-cb-efeito aria-label="Efeito">${cbListOptions(COMBAT_EFFECTS, e.nome || COMBAT_EFFECTS[0])}</select>
-      <select class="create-form__input char-select combat-row__num" data-cb-nivel aria-label="Nível">${COMBAT_LEVELS.map((l) => `<option value="${l}" ${l === (e.nivel || '') ? 'selected' : ''}>${l ? `Nível ${l}` : 'Sem nível'}</option>`).join('')}</select>
-      <input type="number" class="create-form__input combat-row__num" data-cb-turnos value="${e.turnos ? cbEsc(e.turnos) : ''}" placeholder="turnos" min="0" max="99" aria-label="Por quantos turnos">
-      <button type="button" class="combat-row__x" data-cb-remove aria-label="Remover efeito">×</button>
-    </div>`;
-  }
-
-  /* Bloco do formulário. kind: 'magia' | 'item' | 'habilidade'. */
-  function combatFormHTML(cbRaw, kind = 'magia', opts = {}) {
-    const c = normalizeCombat(cbRaw) || emptyCombat(kind);
-    const showSize = c.forma !== 'alvo' && c.forma !== 'cena';
-    const showWidth = c.forma === 'quadrado' || c.forma === 'linha';
-    const attrBlank = kind === 'magia' ? 'Pela Forma de Uso' : 'Escolha…';
-    const off = c.uso === 'nenhum';
-    return `
-      <section class="combat-form ${opts.compact ? 'combat-form--compact' : ''}" data-combat-form data-kind="${cbEsc(kind)}">
-        <header class="combat-form__head">
-          <div><strong>Uso em combate</strong><span>Como o grid lê ${kind === 'magia' ? 'esta magia' : (kind === 'item' ? 'este item' : 'esta habilidade')}. 1 quadrado = 1 metro.</span></div>
-        </header>
-        <div class="combat-form__grid">
-          <label class="combat-field"><span>Uso</span><select class="create-form__input char-select" data-cb-uso>${cbOptions(COMBAT_USES, c.uso)}</select></label>
-          <label class="combat-field" data-cb-when="on" ${off ? 'hidden' : ''}><span>Custa</span><select class="create-form__input char-select" data-cb-acao>${cbOptions(COMBAT_ACTIONS, c.acao)}</select></label>
-          <label class="combat-field" data-cb-when="on" ${off ? 'hidden' : ''}><span>Alvos</span><select class="create-form__input char-select" data-cb-alvos>${cbOptions(COMBAT_TARGETS, c.alvos)}</select></label>
-          <label class="combat-field" data-cb-when="ataque" ${c.uso === 'ataque' ? '' : 'hidden'}><span>Atributo do ataque</span><select class="create-form__input char-select" data-cb-atributo>${cbListOptions(COMBAT_ATTRS, c.atributo, attrBlank)}</select></label>
-          <label class="combat-field" data-cb-when="on" ${off ? 'hidden' : ''}><span>Alcance (q)</span><input type="number" class="create-form__input" data-cb-alcance value="${cbEsc(c.alcance)}" min="0" max="200"><small>1 = corpo a corpo · 0 = próprio</small></label>
-          <label class="combat-field" data-cb-when="on" ${off ? 'hidden' : ''}><span>Área</span><select class="create-form__input char-select" data-cb-forma>${cbOptions(COMBAT_SHAPES, c.forma)}</select></label>
-          <label class="combat-field" data-cb-when="on" data-cb-size ${showSize && !off ? '' : 'hidden'}><span>${c.forma === 'linha' ? 'Comprimento' : (c.forma === 'quadrado' ? 'Largura' : 'Tamanho')} (q)</span><input type="number" class="create-form__input" data-cb-tamanho value="${cbEsc(c.tamanho)}" min="1" max="200"></label>
-          <label class="combat-field" data-cb-when="on" data-cb-width ${showWidth && !off ? '' : 'hidden'}><span>${c.forma === 'linha' ? 'Espessura' : 'Altura'} (q)</span><input type="number" class="create-form__input" data-cb-largura value="${cbEsc(c.largura)}" min="1" max="200"></label>
-          ${kind === 'magia' ? '' : `<label class="combat-field" data-cb-when="on" ${off ? 'hidden' : ''}><span>Custo</span><span class="combat-cost"><input type="number" class="create-form__input" data-cb-custo value="${c.custo && c.custo.valor ? cbEsc(c.custo.valor) : ''}" min="0" max="9999" placeholder="0"><select class="create-form__input char-select" data-cb-custo-unidade>${cbListOptions(COMBAT_COST_UNITS, (c.custo && c.custo.unidade) || 'MP')}</select></span></label>`}
-        </div>
-        <div class="combat-form__lists" data-cb-when="on" ${off ? 'hidden' : ''}>
-          <div class="combat-list" data-cb-list="dano">
-            <div class="combat-list__head"><span>Dano ou cura</span><button type="button" class="combat-list__add" data-cb-add="dano">+ Dano</button></div>
-            <div class="combat-list__rows">${c.dano.map(combatDamageRowHTML).join('')}</div>
-          </div>
-          <div class="combat-list" data-cb-list="mods">
-            <div class="combat-list__head"><span>Muda atributos ou o turno</span><button type="button" class="combat-list__add" data-cb-add="mods">+ Modificador</button></div>
-            <div class="combat-list__rows">${c.mods.map(combatModRowHTML).join('')}</div>
-          </div>
-          <div class="combat-list" data-cb-list="efeitos">
-            <div class="combat-list__head"><span>Efeitos da Lista de Efeitos</span><button type="button" class="combat-list__add" data-cb-add="efeitos">+ Efeito</button></div>
-            <div class="combat-list__rows">${c.efeitos.map(combatEffectRowHTML).join('')}</div>
-          </div>
-          <label class="combat-field combat-field--wide"><span>O que o grid não faz sozinho</span><input type="text" class="create-form__input" data-cb-nota value="${cbEsc(c.nota)}" maxlength="400" placeholder="Ex.: empurra 2q; o Mestre aplica"></label>
-        </div>
-      </section>`;
-  }
-
-  function syncCombatForm(root) {
-    if (!root) return;
-    const uso = root.querySelector('[data-cb-uso]')?.value || 'ataque';
-    root.querySelectorAll('[data-cb-when]').forEach((el) => {
-      const when = el.dataset.cbWhen;
-      let show = uso !== 'nenhum';
-      if (when === 'ataque') show = uso === 'ataque';
-      if (el.hasAttribute('data-cb-size') || el.hasAttribute('data-cb-width')) return;
-      el.hidden = !show;
-    });
-    const forma = root.querySelector('[data-cb-forma]')?.value || 'alvo';
-    const size = root.querySelector('[data-cb-size]');
-    const width = root.querySelector('[data-cb-width]');
-    if (size) {
-      size.hidden = uso === 'nenhum' || forma === 'alvo' || forma === 'cena';
-      const lab = size.querySelector('span');
-      if (lab) lab.textContent = `${forma === 'linha' ? 'Comprimento' : (forma === 'quadrado' ? 'Largura' : 'Tamanho')} (q)`;
-    }
-    if (width) {
-      width.hidden = uso === 'nenhum' || !(forma === 'quadrado' || forma === 'linha');
-      const lab = width.querySelector('span');
-      if (lab) lab.textContent = `${forma === 'linha' ? 'Espessura' : 'Altura'} (q)`;
-    }
-  }
-
-  function readCombatForm(root) {
-    if (!root) return null;
-    const q = (sel) => root.querySelector(sel);
-    const kind = root.dataset.kind || 'magia';
-    const raw = {
-      uso: q('[data-cb-uso]')?.value,
-      acao: q('[data-cb-acao]')?.value,
-      alvos: q('[data-cb-alvos]')?.value,
-      atributo: q('[data-cb-atributo]')?.value,
-      alcance: q('[data-cb-alcance]')?.value,
-      forma: q('[data-cb-forma]')?.value,
-      tamanho: q('[data-cb-tamanho]')?.value,
-      largura: q('[data-cb-largura]')?.value,
-      nota: q('[data-cb-nota]')?.value,
-      dano: [...root.querySelectorAll('[data-cb-row="dano"]')].map((r) => ({
-        dados: r.querySelector('[data-cb-dados]')?.value,
-        bonus: r.querySelector('[data-cb-bonus]')?.value,
-        tipo: r.querySelector('[data-cb-tipo]')?.value,
-        elemento: r.querySelector('[data-cb-elemento]')?.value
-      })),
-      mods: [...root.querySelectorAll('[data-cb-row="mods"]')].map((r) => ({
-        stat: r.querySelector('[data-cb-stat]')?.value,
-        valor: r.querySelector('[data-cb-valor]')?.value,
-        turnos: r.querySelector('[data-cb-turnos]')?.value
-      })),
-      efeitos: [...root.querySelectorAll('[data-cb-row="efeitos"]')].map((r) => ({
-        nome: r.querySelector('[data-cb-efeito]')?.value,
-        nivel: r.querySelector('[data-cb-nivel]')?.value,
-        turnos: r.querySelector('[data-cb-turnos]')?.value
-      }))
-    };
-    if (kind !== 'magia') raw.custo = { valor: q('[data-cb-custo]')?.value, unidade: q('[data-cb-custo-unidade]')?.value };
-    return normalizeCombat(raw);
-  }
-
-  /* Dados digitados errado ("3d", "d6") ficam marcados antes de salvar. */
-  function combatFormErrors(root) {
-    if (!root) return [];
-    const bad = [];
-    root.querySelectorAll('[data-cb-dados]').forEach((el) => {
-      const ok = !el.value.trim() || !!cbDice(el.value);
-      el.classList.toggle('is-invalid', !ok);
-      if (!ok) bad.push(el);
-    });
-    return bad;
-  }
-
   /* Uso em combate de uma entrada do livro: o salvo ou, se ainda não houver,
      o convertido do texto (marcado como derived). */
   function combatOfEntry(entry) {
@@ -656,41 +401,6 @@
     if (/^magias$/i.test(tab)) r = combatFromSpell(f, entry.subtype);
     else if (/^itens$/i.test(tab) && entry.subtype && entry.subtype !== 'item') r = combatFromItem(f, entry.subtype);
     return { combat: r.combat, derived: true, doubts: r.doubts };
-  }
-  function combatSectionHTML(entry, opts = {}) {
-    const info = combatOfEntry(entry);
-    const badge = combatBadgeHTML(info.combat, opts);
-    if (!badge) return '';
-    return `<div class="combat-read">${badge}${info.derived ? '<small class="combat-read__note">Lido do texto. Ao editar, o Mestre confirma e salva.</small>' : ''}</div>`;
-  }
-
-  let combatFormsBound = false;
-  function bindCombatForms() {
-    if (combatFormsBound) return;
-    combatFormsBound = true;
-    document.addEventListener('click', (e) => {
-      const add = e.target.closest('[data-cb-add]');
-      if (add) {
-        e.preventDefault();
-        const list = add.closest('[data-cb-list]');
-        const rows = list && list.querySelector('.combat-list__rows');
-        if (!rows) return;
-        const type = add.dataset.cbAdd;
-        const html = type === 'dano' ? combatDamageRowHTML({}) : (type === 'mods' ? combatModRowHTML({}) : combatEffectRowHTML({}));
-        rows.insertAdjacentHTML('beforeend', html);
-        rows.lastElementChild?.querySelector('input, select')?.focus();
-        return;
-      }
-      const rm = e.target.closest('[data-cb-remove]');
-      if (rm && rm.closest('[data-combat-form]')) {
-        e.preventDefault();
-        rm.closest('[data-cb-row]')?.remove();
-      }
-    });
-    document.addEventListener('change', (e) => {
-      if (!e.target.closest('[data-cb-uso], [data-cb-forma]')) return;
-      syncCombatForm(e.target.closest('[data-combat-form]'));
-    });
   }
 
   const safeCostUnit = (unit) => COST_UNITS.includes(unit) ? unit : 'MP';
@@ -818,26 +528,6 @@
     };
   }
 
-  /* Raridades possiveis em ordem crescente. As classes CSS batem com .rarity-chip--<x>. */
-  const RARITY_OPTIONS = [
-    { value: 'Comum',     cssClass: 'rarity-chip--common' },
-    { value: 'Incomum',   cssClass: 'rarity-chip--uncommon' },
-    { value: 'Raro',      cssClass: 'rarity-chip--rare' },
-    { value: 'Épico',     cssClass: 'rarity-chip--epic' },
-    { value: 'Lendário',  cssClass: 'rarity-chip--legendary' },
-    { value: 'Único',     cssClass: 'rarity-chip--unique' }
-  ];
-  function rarityCssClass(value) {
-    const key = normalize(value || '');
-    if (/incomum/.test(key)) return 'rarity-chip--uncommon';
-    if (/comum/.test(key)) return 'rarity-chip--common';
-    if (/raro|rara/.test(key)) return 'rarity-chip--rare';
-    if (/epico|epica/.test(key)) return 'rarity-chip--epic';
-    if (/lendar/.test(key)) return 'rarity-chip--legendary';
-    if (/unico|unica/.test(key)) return 'rarity-chip--unique';
-    return 'rarity-chip--default';
-  }
-
   /* ── RAÇAS: Atlas dos Povos ──────────────────────
      Os campos novos continuam dentro de stories.fields, portanto não exigem
      tabela ou migração. Leitores abaixo convertem o formato antigo sob demanda. */
@@ -929,14 +619,6 @@
     return out;
   }
 
-  function raceModifierText(attributes) {
-    return CHAR_ATTRIBUTES
-      .map((attr) => ({ attr, value: Number(attributes && attributes[attr]) || 0 }))
-      .filter((row) => row.value)
-      .map((row) => `${row.value > 0 ? '+' : ''}${row.value} ${row.attr}`)
-      .join(', ');
-  }
-
   function raceAnatomy(fields, fillDefaults = false) {
     const data = fields || {};
     const source = Array.isArray(data.Anatomia) ? data.Anatomia : (Array.isArray(data.PartesHP) ? data.PartesHP : []);
@@ -974,207 +656,11 @@
     return out;
   }
 
-  function raceTotalHp(fields) {
-    return raceAnatomy(fields).reduce((sum, part) => sum + (parseInt(part.hp, 10) || 0), 0);
-  }
-
-  const EMPTY_RACE_FILTERS = { type: '', size: '', rarity: '', origin: '' };
-  function normalizeRaceFilters(filters) {
-    const source = filters || {};
-    return {
-      type: String(source.type || '').trim(),
-      size: String(source.size || '').trim(),
-      rarity: String(source.rarity || '').trim(),
-      origin: String(source.origin || '').trim()
-    };
-  }
-  function hasRaceFilters(filters) {
-    return Object.values(normalizeRaceFilters(filters)).some(Boolean);
-  }
-  function raceFilterValues(entries, field) {
-    const values = new Map();
-    entries.forEach((entry) => {
-      const value = String((entry.fields || {})[field] || '').trim();
-      if (!value) return;
-      const key = normalize(value);
-      const row = values.get(key) || { value, count: 0 };
-      row.count += 1;
-      values.set(key, row);
-    });
-    return [...values.values()].sort((a, b) => a.value.localeCompare(b.value, 'pt-BR'));
-  }
-  function raceCategoryFiltersHTML(entries, filters, open = false) {
-    const active = normalizeRaceFilters(filters);
-    const groups = [
-      { key: 'type', label: 'Natureza', rows: raceFilterValues(entries, 'Tipo') },
-      { key: 'size', label: 'Porte', rows: raceFilterValues(entries, 'Porte') },
-      { key: 'rarity', label: 'Raridade', rows: raceFilterValues(entries, 'Raridade') },
-      { key: 'origin', label: 'Origem', rows: raceFilterValues(entries, 'Origem') }
-    ].filter((group) => group.rows.length);
-    if (!groups.length) return '';
-    return `
-      <section class="beast-filter-panel race-filter-panel ${open ? 'is-open' : ''}" aria-label="Filtros do Atlas das Raças" ${open ? '' : 'hidden'}>
-        <div class="beast-filter-panel__head">
-          <div><strong>Refinar atlas</strong><span>Encontre povos por natureza, porte, raridade ou origem.</span></div>
-          ${hasRaceFilters(active) ? '<button type="button" class="beast-filter-reset" data-race-filter-reset>Limpar filtros</button>' : ''}
-        </div>
-        <div class="beast-filter-groups">
-          ${groups.map((group) => `
-            <div class="beast-filter-group">
-              <span class="beast-filter-group__label">${escapeHtml(group.label)}</span>
-              <div class="beast-filter-group__chips">
-                <button type="button" class="beast-filter-chip ${!active[group.key] ? 'is-active' : ''}" data-race-filter="${group.key}" data-race-filter-value="">Todos</button>
-                ${group.rows.map((row) => `<button type="button" class="beast-filter-chip ${normalize(active[group.key]) === normalize(row.value) ? 'is-active' : ''}" data-race-filter="${group.key}" data-race-filter-value="${escapeHtml(row.value)}"><span>${escapeHtml(row.value)}</span><small>${row.count}</small></button>`).join('')}
-              </div>
-            </div>`).join('')}
-        </div>
-      </section>`;
-  }
-
   /* ── BESTIÁRIO: ficha de criatura ────────────────
      Usa o dossiê seccionado de Raças, com atributos, HP anatômico
      flexível e drops vinculados aos Itens do codex. */
-  const BEAST_THREATS = [
-    { value: 'Trivial',    cssClass: 'rarity-chip--common' },
-    { value: 'Perigoso',   cssClass: 'rarity-chip--uncommon' },
-    { value: 'Mortal',     cssClass: 'rarity-chip--rare' },
-    { value: 'Letal',      cssClass: 'rarity-chip--epic' },
-    { value: 'Pesadelo',   cssClass: 'rarity-chip--legendary' },
-    { value: 'Cataclismo', cssClass: 'rarity-chip--unique' }
-  ];
-  const threatCssClass = (value) => {
-    const found = BEAST_THREATS.find((t) => normalize(t.value) === normalize(value));
-    return found ? found.cssClass : 'rarity-chip--default';
-  };
 
-  const EMPTY_BEAST_FILTERS = { threat: '', type: '', habitat: '' };
-  function normalizeBeastFilters(filters) {
-    const source = filters || {};
-    return {
-      threat: String(source.threat || '').trim(),
-      type: String(source.type || '').trim(),
-      habitat: String(source.habitat || '').trim()
-    };
-  }
-  function hasBeastFilters(filters) {
-    const normalized = normalizeBeastFilters(filters);
-    return !!(normalized.threat || normalized.type || normalized.habitat);
-  }
-  function beastFilterOptions(entries, key) {
-    const counts = new Map();
-    entries.forEach((entry) => {
-      const value = String((entry.fields || {})[key] || '').trim();
-      if (!value) return;
-      const normalized = normalize(value);
-      const current = counts.get(normalized) || { value, count: 0 };
-      current.count += 1;
-      counts.set(normalized, current);
-    });
-    return [...counts.values()].sort((a, b) => a.value.localeCompare(b.value, 'pt-BR'));
-  }
-  function beastCategoryFiltersHTML(entries, filters, open = false) {
-    const active = normalizeBeastFilters(filters);
-    const groups = [
-      { key: 'threat', label: 'Perigo', rows: BEAST_THREATS.map((item) => ({ value: item.value, count: entries.filter((entry) => normalize((entry.fields || {}).Perigo) === normalize(item.value)).length })).filter((item) => item.count) },
-      { key: 'type', label: 'Tipo', rows: beastFilterOptions(entries, 'Tipo') },
-      { key: 'habitat', label: 'Habitat', rows: beastFilterOptions(entries, 'Habitat') }
-    ];
-    if (!groups.some((group) => group.rows.length)) return '';
-    return `
-      <section class="beast-filter-panel ${open ? 'is-open' : ''}" aria-label="Filtros do Bestiário" ${open ? '' : 'hidden'}>
-        <div class="beast-filter-panel__head">
-          <div>
-            <strong>Refinar acervo</strong>
-            <span>Encontre criaturas pela ameaça, natureza ou território.</span>
-          </div>
-          ${hasBeastFilters(active) ? '<button type="button" class="beast-filter-reset" data-beast-filter-reset>Limpar filtros</button>' : ''}
-        </div>
-        <div class="beast-filter-groups">
-          ${groups.map((group) => group.rows.length ? `
-            <div class="beast-filter-group">
-              <span class="beast-filter-group__label">${escapeHtml(group.label)}</span>
-              <div class="beast-filter-group__chips">
-                <button type="button" class="beast-filter-chip ${!active[group.key] ? 'is-active' : ''}" data-beast-filter="${group.key}" data-beast-filter-value="">Todos</button>
-                ${group.rows.map((row) => `
-                  <button type="button" class="beast-filter-chip ${normalize(active[group.key]) === normalize(row.value) ? 'is-active' : ''}"
-                          data-beast-filter="${group.key}" data-beast-filter-value="${escapeHtml(row.value)}">
-                    <span>${escapeHtml(row.value)}</span><small>${row.count}</small>
-                  </button>`).join('')}
-              </div>
-            </div>` : '').join('')}
-        </div>
-      </section>`;
-  }
-
-  const BEAST_DEFENSE_REDUCTION = [0, 10, 20, 35, 50, 65, 75];
-  const BEAST_VITALS = ['DF', 'DM'];
-  const BEAST_SECTIONS = [
-    {
-      id: 'natureza',
-      title: 'Natureza',
-      fields: [
-        { key: 'Perigo', type: 'threat', promoted: true },
-        { key: 'Tipo', type: 'text', placeholder: 'Ex.: Aberração, Fera, Morto-vivo' },
-        { key: 'Habitat', type: 'text', placeholder: 'Ex.: Pântanos de mana morta' },
-        { key: 'Instinto', type: 'text', placeholder: 'Ex.: Caçar ao anoitecer / proteger o ninho' }
-      ]
-    },
-    {
-      id: 'atributos',
-      title: 'Atributos',
-      view: 'attributes',
-      fields: [
-        { key: 'Atributos', type: 'attributes' }
-      ]
-    },
-    {
-      id: 'vitalidade',
-      title: 'Vitalidade e Defesas',
-      view: 'vitals',
-      fields: [
-        { key: 'PartesHP', type: 'hpParts' },
-        { key: 'DF', type: 'defense', default: '0' },
-        { key: 'DM', type: 'defense', default: '0' },
-        { key: 'Mana', type: 'mana', default: '', placeholder: 'Opcional — ex.: 30/30' }
-      ]
-    },
-    {
-      id: 'orientacao',
-      title: 'Guia do Mestre',
-      fields: [
-        { key: 'Sinais', type: 'textarea', placeholder: 'Pistas, rastros ou presságios que anunciam a criatura.' },
-        { key: 'Comportamento', type: 'textarea', placeholder: 'Como ela reage, caça, foge, protege território ou negocia.' },
-        { key: 'Fraquezas', type: 'textarea', placeholder: 'Vulnerabilidades conhecidas, limitações e formas de evitá-la.' },
-        { key: 'Condução', type: 'textarea', placeholder: 'Orientações para interpretar e apresentar a criatura na história.' }
-      ]
-    },
-    {
-      id: 'drops',
-      title: 'Drops',
-      view: 'drops',
-      fields: [
-        { key: 'Drops', type: 'drops' },
-        { key: 'Espólio', type: 'text', placeholder: 'Nota narrativa opcional / legado' }
-      ]
-    },
-    {
-      id: 'habilidades',
-      title: 'Habilidades',
-      view: 'abilities',
-      fields: [
-        { key: 'Habilidades', type: 'abilities' }
-      ]
-    }
-  ];
-
-  /* Dossiês seccionados por categoria (Raças e Bestiário). */
-  const SECTIONED_DOSSIERS = {
-    Racas: { sections: RACE_SECTIONS, rootId: 'raceDossier', promotedKey: 'Raridade' },
-    Bestiario: { sections: BEAST_SECTIONS, rootId: 'beastDossier', promotedKey: 'Perigo' }
-  };
-  const isSectionedTab = (id) => Object.prototype.hasOwnProperty.call(SECTIONED_DOSSIERS, canonicalTabId(id));
-  const sectionsForTab = (id) => (SECTIONED_DOSSIERS[canonicalTabId(id)] || SECTIONED_DOSSIERS.Racas).sections;
-  const dossierConfigFor = (id) => SECTIONED_DOSSIERS[canonicalTabId(id)] || SECTIONED_DOSSIERS.Racas;
+  const BEAST_DEFENSE_REDUCTION = ARCANO.combate.reducao;
 
   /* ── FICHAS DE PERSONAGEM (aba Persona) ───────────
      Atributos do sistema O Arcano. Para mudar a lista, edite só este array.
@@ -1189,32 +675,6 @@
   const CHAR_ATTR_MAX = 16;
   const CHAR_RES_ATTR = 'Resistência';
 
-  const BEAST_EXTRA_PARTS = ['Cauda', 'Asa', 'Braço Extra', 'Tentáculo', 'Personalizada'];
-  const BEAST_ABILITY_KINDS = ['Ativa', 'Passiva', 'Reação', 'Limitação'];
-
-  function defaultBeastAttributes() {
-    const out = {};
-    CHAR_ATTRIBUTES.forEach((a) => { out[a] = CHAR_ATTR_BASE; });
-    return out;
-  }
-
-  function normalizeBeastAttributes(raw, fillDefaults = false) {
-    const out = fillDefaults ? defaultBeastAttributes() : {};
-    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-      CHAR_ATTRIBUTES.forEach((a) => {
-        if (raw[a] != null && raw[a] !== '') {
-          const n = parseInt(raw[a], 10);
-          out[a] = Number.isFinite(n) ? n : CHAR_ATTR_BASE;
-        }
-      });
-    }
-    return out;
-  }
-
-  function beastDiceForScore(score) {
-    return Math.max(1, Math.floor((Number(score || CHAR_ATTR_BASE) - CHAR_ATTR_BASE) / 2) + 1);
-  }
-
   function beastScoreForDice(dice) {
     return CHAR_ATTR_BASE + (Math.max(1, Number(dice) || 1) - 1) * 2;
   }
@@ -1228,16 +688,6 @@
   function beastDefenseLevel(fields, key) {
     const raw = parseInt((fields || {})[key], 10);
     return Math.max(0, Math.min(BEAST_DEFENSE_REDUCTION.length - 1, Number.isFinite(raw) ? raw : 0));
-  }
-
-  function beastDefensePercent(level) {
-    const parsed = parseInt(level, 10);
-    const safeLevel = Math.max(0, Math.min(BEAST_DEFENSE_REDUCTION.length - 1, Number.isFinite(parsed) ? parsed : 0));
-    return BEAST_DEFENSE_REDUCTION[safeLevel] || 0;
-  }
-
-  function defaultBeastHpParts() {
-    return [{ name: 'Corpo', hp: '' }];
   }
 
   function normalizeBeastHpParts(raw) {
@@ -1268,13 +718,6 @@
     return data.HP != null && data.HP !== ''
       ? [{ name: 'HP Total', hp: String(data.HP) }]
       : [];
-  }
-
-  function beastHpPartsForForm(fields) {
-    const parts = normalizeBeastHpParts((fields || {}).PartesHP);
-    if (parts.length) return parts;
-    const legacy = legacyBeastHpParts(fields);
-    return legacy.length ? legacy : defaultBeastHpParts();
   }
 
   function beastHpPartsForView(fields) {
@@ -2046,30 +1489,6 @@
   const normalize = (s) => String(s ?? '').toLowerCase()
     .normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-  const hintIconSvg = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 17v-5"/><path d="M12 8h.01"/></svg>';
-
-  function uiHint(text, label = 'Dica') {
-    const safe = escapeHtml(text || '');
-    if (!safe) return '';
-    return `<span class="ui-hint" tabindex="0" role="img" aria-label="${escapeHtml(label)}: ${safe}" title="${safe}">
-      ${hintIconSvg}
-      <span class="ui-hint__bubble" role="tooltip">${safe}</span>
-    </span>`;
-  }
-
-  function hintedLabel(label, hint) {
-    return `<span class="field-label-inline"><span>${escapeHtml(label)}</span>${uiHint(hint)}</span>`;
-  }
-
-  function itemHintFor(field) {
-    const key = Object.keys(ITEM_FIELD_HINTS).find((k) => normalize(k) === normalize(field));
-    return key ? ITEM_FIELD_HINTS[key] : '';
-  }
-
-  function itemSubtypeGuide(subtype) {
-    return ITEM_SUBTYPE_GUIDES[subtype] || ITEM_SUBTYPE_GUIDES.item;
-  }
-
   function fieldSearchValues(value) {
     if (value == null) return [];
     if (Array.isArray(value)) return value.flatMap(fieldSearchValues);
@@ -2108,39 +1527,6 @@
       .filter(Boolean);
   }
 
-  function itemExtraFieldOption(key) {
-    const wanted = normalize(key);
-    return ITEM_EXTRA_FIELD_OPTIONS.find((opt) => normalize(opt.key) === wanted) || null;
-  }
-
-  function itemExtraFieldPlaceholder(key) {
-    const found = itemExtraFieldOption(key);
-    return found ? found.placeholder : 'Descreva o valor do campo';
-  }
-
-  function itemExtraFieldsForForm(fields) {
-    const data = fields || {};
-    const extras = normalizeItemExtraFields(data.Campos);
-    const seen = new Set(extras.map((field) => normalize(field.key)));
-    Object.entries(data).forEach(([key, value]) => {
-      if (key === 'Campos' || ITEM_BASE_FIELD_KEYS.has(key)) return;
-      if (Array.isArray(value) || (value && typeof value === 'object')) return;
-      const text = String(value ?? '').trim();
-      if (!text || seen.has(normalize(key))) return;
-      extras.push({ key, value: text });
-      seen.add(normalize(key));
-    });
-    return extras;
-  }
-
-  function itemBaseFieldEntries(fields) {
-    return Object.entries(fields || {}).filter(([key, value]) => {
-      if (key === 'Campos') return false;
-      if (Array.isArray(value) || (value && typeof value === 'object')) return false;
-      return String(value ?? '').trim() !== '';
-    });
-  }
-
   function itemFieldValue(fields, key) {
     const data = fields || {};
     if (data[key] != null && data[key] !== '') return data[key];
@@ -2164,7 +1550,6 @@
   const iconOf = (id) => ICONS[canonicalTabId(id)] || ICONS.Index;
   const TAG_COLOR_RE = /^#[0-9a-f]{6}$/i;
   const DEFAULT_TAG_COLOR = '#f59e0b';
-  const categoryState = {};
 
   function slugify(str) {
     return normalize(str).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'historia';
@@ -2197,28 +1582,6 @@
       if (clean.length >= 8) break;
     }
     return clean;
-  }
-
-  function tagKey(label) {
-    return normalize(label);
-  }
-
-  function tagChipHTML(tag, className = 'story-tag', attrs = '') {
-    const color = safeTagColor(tag.color);
-    return `<span class="${className}" style="--tag:${color}" ${attrs}>${escapeHtml(tag.label)}</span>`;
-  }
-
-  function categoryTagStats(entries) {
-    const map = new Map();
-    entries.forEach((entry) => {
-      sanitizeTags(entry.tags).forEach((tag) => {
-        const key = tagKey(tag.label);
-        const current = map.get(key) || { ...tag, count: 0, key };
-        current.count += 1;
-        map.set(key, current);
-      });
-    });
-    return [...map.values()].sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
   }
 
   function uniqueId(base) {
@@ -2307,6 +1670,19 @@
       entry.fieldsLoaded = true;
     });
     tabFieldsLoaded.add(canonical);
+  }
+
+  /* Uma parte inteira, com os textos longos. Devolve se deu certo. */
+  async function loadTabFull(tabId) {
+    const falta = entriesIn(tabId).filter((e) => e.isUserCreated && !e.detailLoaded);
+    if (!falta.length) return true;
+    const { data, error } = await sb.from('stories').select('id,body_html,fields').eq('tab', canonicalTabId(tabId));
+    if (error) { console.error(error); return false; }
+    (data || []).forEach((row) => {
+      const e = entryById(row.id);
+      if (e && !e.detailLoaded) Object.assign(e, { bodyHtml: row.body_html || '', fields: row.fields && typeof row.fields === 'object' ? row.fields : {}, fieldsLoaded: true, detailLoaded: true });
+    });
+    return falta.every((e) => e.detailLoaded);
   }
 
   async function loadSearchCorpus() {
@@ -3263,7 +2639,7 @@
 
     return `
       <section class="chronoscope" data-chronoscope>
-        <header class="chronoscope__head"><div class="chronoscope__identity"><span class="chronoscope__mark" aria-hidden="true"></span><span><small>CRONOLOGIA</small><h1>Linha do tempo</h1></span></div><div class="chronoscope__actions">${showCreate ? '<a class="btn btn-ghost chrono-action" href="#/Eras/criar">+ Era</a><a class="btn btn-primary chrono-action" href="#/Historias/criar">+ Acontecimento</a>' : ''}${branchCount ? `<button type="button" class="chrono-branch-toggle" data-chrono-branches aria-pressed="true">Ramificações <b>${branchCount}</b></button>` : ''}</div></header>
+        <header class="chronoscope__head"><div class="chronoscope__identity"><span class="chronoscope__mark" aria-hidden="true"></span><span><small>CRONOLOGIA</small><h1>Linha do tempo</h1></span></div><div class="chronoscope__actions">${auth.isPlatina ? botoesJson('Eras') : ''}${showCreate ? '<a class="btn btn-ghost chrono-action" href="#/Eras/criar">+ Era</a><a class="btn btn-primary chrono-action" href="#/Historias/criar">+ Acontecimento</a>' : ''}${branchCount ? `<button type="button" class="chrono-branch-toggle" data-chrono-branches aria-pressed="true">Ramificações <b>${branchCount}</b></button>` : ''}</div></header>
         <nav class="chrono-era-nav" style="--era-count:${eras.length}" aria-label="Ir para uma era">${eras.map((era, index) => `<button type="button" data-chrono-era="${index}" class="${index === 0 ? 'is-active' : ''}"><b>${String(index + 1).padStart(2, '0')}</b><span>${escapeHtml(era.title)}</span></button>`).join('')}</nav>
         <div class="chrono-stage" data-chrono-stage>
           <div class="chrono-atmosphere" aria-hidden="true"></div>
@@ -3276,265 +2652,7 @@
   }
 
   /* ── CATEGORY VIEW ────────────────────────────── */
-  function viewCategory(tabId, query, selectedTag) {
-    if (tabId === 'Eras') return viewChronoscope();
-    if (tabId === 'Itens') return viewItensCategory();
-    if (LIVRO_EM_BLOCOS[tabId]) return viewAcervo(tabId);
-    const tab = tabById(tabId);
-    if (!tab) return viewNotFound(tabId);
-    const theme = themeOf(tabId);
-    const all = entriesIn(tabId);
-    const q = normalize(query || '');
-    const beastTab = tabId === 'Bestiario';
-    const raceTab = tabId === 'Racas';
-    const tag = tagKey(selectedTag || '');
-    const beastFilter = normalizeBeastFilters(categoryState[tabId]?.beast || EMPTY_BEAST_FILTERS);
-    const raceFilter = normalizeRaceFilters(categoryState[tabId]?.race || EMPTY_RACE_FILTERS);
-    const tagStats = categoryTagStats(all);
-    const list = all.filter((e) => {
-      const entryTags = sanitizeTags(e.tags);
-      const matchesTag = !tag || entryTags.some((t) => tagKey(t.label) === tag);
-      if (!matchesTag) return false;
-      if (beastTab) {
-        const fields = e.fields || {};
-        if (beastFilter.threat && normalize(fields.Perigo) !== normalize(beastFilter.threat)) return false;
-        if (beastFilter.type && normalize(fields.Tipo) !== normalize(beastFilter.type)) return false;
-        if (beastFilter.habitat && normalize(fields.Habitat) !== normalize(beastFilter.habitat)) return false;
-      }
-      if (raceTab) {
-        const fields = e.fields || {};
-        if (raceFilter.type && normalize(fields.Tipo) !== normalize(raceFilter.type)) return false;
-        if (raceFilter.size && normalize(fields.Porte) !== normalize(raceFilter.size)) return false;
-        if (raceFilter.rarity && normalize(fields.Raridade) !== normalize(raceFilter.rarity)) return false;
-        if (raceFilter.origin && normalize(fields.Origem) !== normalize(raceFilter.origin)) return false;
-      }
-      if (!q) return true;
-      const tagText = entryTags.map((t) => t.label).join(' ');
-      const hay = [e.title, e.summary, tagText, ...(e.body || []), e.bodyHtml || '', ...fieldSearchValues(e.fields || {})].join(' ');
-      return normalize(hay).includes(q);
-    });
-
-    const showCreate = isCreatable(tabId) && auth.isAdmin;
-    const totalCards = list.length + (showCreate && !beastTab && !raceTab ? 1 : 0);
-    const activeTagLabel = tagStats.find((t) => t.key === tag)?.label || '';
-    const beastFiltersOpen = beastTab && !!(categoryState[tabId]?.beastFiltersOpen);
-    const raceFiltersOpen = raceTab && !!(categoryState[tabId]?.raceFiltersOpen);
-    const beastFilterLabels = Object.values(beastFilter).filter(Boolean);
-    const raceFilterLabels = Object.values(raceFilter).filter(Boolean);
-    const totalLabel = beastTab
-        ? (all.length === 1 ? 'criatura' : 'criaturas')
-        : raceTab
-          ? (all.length === 1 ? 'raça' : 'raças')
-        : (all.length === 1 ? 'registro' : 'registros');
-    const visibleCountLabel = beastTab
-        ? `${list.length} ${list.length === 1 ? 'criatura visível' : 'criaturas visíveis'}`
-        : raceTab
-          ? `${list.length} ${list.length === 1 ? 'raça visível' : 'raças visíveis'}`
-        : `${totalCards} ${totalCards === 1 ? 'item' : 'itens'}`;
-
-    return `
-      <section class="cat-hero ${beastTab ? 'cat-hero--bestiario' : ''} ${raceTab ? 'cat-hero--racas' : ''}" style="--hue:${theme.hue}">
-        <div class="cat-hero__icon">${iconOf(tabId)}</div>
-        <div class="cat-hero__body">
-          <span class="cat-hero__eyebrow">${escapeHtml(theme.label)}</span>
-          <h1 class="cat-hero__title" data-text-reveal>${escapeHtml(raceTab ? 'Atlas das Raças' : tab.title)}</h1>
-          <p class="cat-hero__tone">${escapeHtml(tab.tone || '')}</p>
-          <div class="cat-hero__meta">
-            <span class="badge"><strong>${all.length}</strong> ${totalLabel}</span>
-            ${showCreate ? '<span class="badge badge-soft">Cria\u00e7\u00e3o aberta</span>' : ''}
-          </div>
-        </div>
-        ${(beastTab || raceTab) && showCreate ? `
-          <a href="#/${tabId}/criar" class="spell-primary-action ${beastTab ? 'beast-primary-action' : ''} ${raceTab ? 'race-primary-action' : ''}" aria-label="Criar nova ${beastTab ? 'criatura' : 'raça'}">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-            <span>Nova ${beastTab ? 'criatura' : 'raça'}</span>
-          </a>` : ''}
-      </section>
-
-      <section class="filter-bar ${beastTab ? 'filter-bar--bestiario' : ''} ${raceTab ? 'filter-bar--racas' : ''}">
-        <label class="filter-search">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-          <input id="catSearch" type="search" placeholder="${beastTab ? 'Buscar criatura, habitat, habilidade...' : (raceTab ? 'Buscar raça, origem ou aptidão...' : `Filtrar em ${escapeHtml(tab.title)}...`)}" value="${escapeHtml(query || '')}" autocomplete="off">
-        </label>
-        <span class="filter-count">${escapeHtml(visibleCountLabel)}</span>
-        ${beastTab && all.length ? `
-          <button type="button" class="beast-filter-toggle ${beastFiltersOpen ? 'is-open' : ''}" data-beast-filter-toggle aria-expanded="${beastFiltersOpen ? 'true' : 'false'}">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
-            <span>Filtros</span>
-            ${beastFilterLabels.length ? `<b>${beastFilterLabels.length}</b>` : ''}
-          </button>` : raceTab && all.length ? `
-          <button type="button" class="beast-filter-toggle race-filter-toggle ${raceFiltersOpen ? 'is-open' : ''}" data-race-filter-toggle aria-expanded="${raceFiltersOpen ? 'true' : 'false'}">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
-            <span>Filtros</span>
-            ${raceFilterLabels.length ? `<b>${raceFilterLabels.length}</b>` : ''}
-          </button>` : ''}
-      </section>
-
-      ${beastTab ? beastCategoryFiltersHTML(all, beastFilter, beastFiltersOpen) : ''}
-
-      ${raceTab ? raceCategoryFiltersHTML(all, raceFilter, raceFiltersOpen) : ''}
-
-      ${(tagStats.length) ? `
-        <section class="tag-filter" aria-label="Filtrar por tag">
-          <button type="button" class="tag-filter__chip ${!tag ? 'is-active' : ''}" data-tag-filter="">
-            Todas
-          </button>
-          ${tagStats.map((t) => `
-            <button type="button" class="tag-filter__chip ${t.key === tag ? 'is-active' : ''}" data-tag-filter="${escapeHtml(t.label)}" style="--tag:${safeTagColor(t.color)}">
-              <span>${escapeHtml(t.label)}</span>
-              <small>${t.count}</small>
-            </button>
-          `).join('')}
-        </section>
-      ` : ''}
-
-      ${activeTagLabel ? `
-        <div class="filter-note">
-          Filtrando por <strong>${escapeHtml(activeTagLabel)}</strong>
-        </div>
-      ` : ''}
-
-      ${(list.length === 0 && (!showCreate || beastTab || raceTab)) ? emptyStateHTML(tab) : `
-        <section class="entry-grid ${beastTab ? 'entry-grid--bestiario' : ''} ${raceTab ? 'entry-grid--racas' : ''}">
-          ${showCreate && !beastTab && !raceTab ? createCardHTML(tabId) : ''}
-          ${list.map((e, i) => entryCardHTML(e, i + ((showCreate && !beastTab && !raceTab) ? 1 : 0))).join('')}
-        </section>
-      `}
-    `;
-  }
-
-  function createCardHTML(tabId) {
-    const theme = themeOf(tabId);
-    const noun = tabId === 'Itens' ? 'item' : (tabId === 'Racas' ? 'raça' : (tabId === 'Bestiario' ? 'criatura' : 'história'));
-    const title = tabById(tabId)?.title || tabId;
-    return `
-      <a href="#/${tabId}/criar" class="entry-card create-card" style="--hue:${theme.hue};--delay:0ms" aria-label="Criar nova ${noun} em ${escapeHtml(title)}">
-        <div class="create-card__inner">
-          <div class="create-card__plus">
-            <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-          </div>
-          <span class="create-card__label">Criar</span>
-          <span class="create-card__hint">Nova ${noun} em ${escapeHtml(title)}</span>
-        </div>
-      </a>
-    `;
-  }
-
-  function beastCardHTML(entry, index) {
-    const theme = themeOf(entry.tab);
-    const fields = entry.fields || {};
-    const tags = sanitizeTags(entry.tags);
-    const parts = beastHpPartsForView(fields);
-    const totalHp = beastHpTotal(fields);
-    const abilities = normalizeBeastAbilities(fields.Habilidades);
-    return `
-      <a href="#/${entry.tab}/${entry.id}" class="entry-card entry-card--beast" style="--hue:${theme.hue};--delay:${index * 40}ms">
-        <div class="beast-card__media ${entry.image ? '' : 'is-fallback'}">
-          ${entry.image ? `<img loading="lazy" decoding="async" src="${entry.image}" alt="" onerror="this.parentElement.classList.add('is-fallback')">` : ''}
-          <div class="beast-card__fallback">${window.ArcanoSigilo.html(entry.title)}</div>
-          <div class="beast-card__shade"></div>
-          <span class="rarity-chip ${threatCssClass(fields.Perigo)}">${escapeHtml(fields.Perigo || 'Perigo não definido')}</span>
-        </div>
-        <div class="beast-card__body">
-          <div class="beast-card__identity">
-            <div>
-              <span class="beast-card__type">${escapeHtml(fields.Tipo || 'Criatura')}</span>
-              <h3>${escapeHtml(entry.title)}</h3>
-            </div>
-            <span class="beast-card__arrow" aria-hidden="true">→</span>
-          </div>
-          ${entry.summary ? `<p>${escapeHtml(entry.summary)}</p>` : '<p>Sem resumo cadastrado.</p>'}
-          <div class="beast-card__facts">
-            <span><small>Habitat</small><strong>${escapeHtml(fields.Habitat || '—')}</strong></span>
-            <span><small>Vitalidade</small><strong>${totalHp ? `${totalHp} HP` : `${parts.length} ${parts.length === 1 ? 'parte' : 'partes'}`}</strong></span>
-            <span><small>Habilidades</small><strong>${abilities.length}</strong></span>
-          </div>
-          ${tags.length ? `<div class="beast-card__tags">${tags.slice(0, 3).map((tag) => tagChipHTML(tag, 'story-tag story-tag--card')).join('')}</div>` : ''}
-        </div>
-      </a>`;
-  }
-
-  function raceCardHTML(entry, index) {
-    const fields = entry.fields || {};
-    const tags = sanitizeTags(entry.tags);
-    const attrs = normalizeRaceAttributes(fields);
-    const modifiers = CHAR_ATTRIBUTES
-      .map((attr) => ({ attr, value: Number(attrs[attr]) || 0 }))
-      .filter((row) => row.value)
-      .slice(0, 3);
-    const abilities = normalizeRaceAbilities(fields);
-    const anatomy = raceAnatomy(fields);
-    const rarity = fields.Raridade || 'Raridade não definida';
-    return `
-      <a href="#/${entry.tab}/${entry.id}" class="entry-card entry-card--race" style="--hue:${themeOf(entry.tab).hue};--delay:${index * 45}ms">
-        <div class="race-card__media ${entry.image ? '' : 'is-fallback'}">
-          ${entry.image ? `<img loading="lazy" decoding="async" src="${entry.image}" alt="" onerror="this.parentElement.classList.add('is-fallback')">` : ''}
-          <div class="race-card__fallback" aria-hidden="true">${iconOf('Racas')}</div>
-          <div class="race-card__veil"></div>
-          <span class="race-card__archive">ARQ · ${String(index + 1).padStart(2, '0')}</span>
-          <span class="rarity-chip ${rarityCssClass(rarity)}">${escapeHtml(rarity)}</span>
-        </div>
-        <div class="race-card__body">
-          <span class="race-card__type">${escapeHtml([fields.Tipo || 'Povo', fields.Porte].filter(Boolean).join(' · '))}</span>
-          <h3>${escapeHtml(entry.title)}</h3>
-          <p>${escapeHtml(entry.summary || 'Registro ainda sem frase de identidade.')}</p>
-          <div class="race-card__facts">
-            <span><small>Origem</small><strong>${escapeHtml(fields.Origem || '—')}</strong></span>
-            <span><small>Vitalidade</small><strong>${raceTotalHp(fields) ? `${raceTotalHp(fields)} HP` : `${anatomy.length} ${anatomy.length === 1 ? 'parte' : 'partes'}`}</strong></span>
-            <span><small>Heranças</small><strong>${abilities.length || '—'}</strong></span>
-          </div>
-          ${(modifiers.length || tags.length) ? `<div class="race-card__footer">
-            <div class="race-card__mods">${modifiers.map((row) => `<span class="${row.value < 0 ? 'is-penalty' : ''}">${row.value > 0 ? '+' : ''}${row.value}d6 ${escapeHtml(row.attr)}</span>`).join('')}</div>
-            ${tags.length ? `<div class="race-card__tags">${tags.slice(0, 2).map((tag) => tagChipHTML(tag, 'story-tag story-tag--card')).join('')}</div>` : ''}
-          </div>` : ''}
-        </div>
-      </a>`;
-  }
-
-  function entryCardHTML(e, i) {
-    if (e.tab === 'Bestiario') return beastCardHTML(e, i);
-    if (e.tab === 'Racas') return raceCardHTML(e, i);
-    const theme = themeOf(e.tab);
-    const fieldKeys = Object.keys(e.fields || {});
-    const tags = sanitizeTags(e.tags);
-    const subtypeName = e.subtype ? subtypeLabel(e.subtype) : null;
-    // Em itens (com subtype) os campos do dossie sao fixos por tipo,
-    // entao mostrar como chips no card e redundante.
-    const showChips = fieldKeys.length && !e.subtype;
-    return `
-      <a href="#/${e.tab}/${e.id}" class="entry-card" style="--hue:${theme.hue};--delay:${i * 40}ms">
-        <div class="entry-card__media">
-          ${e.image ? `<img loading="lazy" decoding="async" src="${e.image}" alt="" onerror="this.parentElement.classList.add('is-fallback')">` : ''}
-          <div class="entry-card__fallback">${iconOf(e.tab)}</div>
-          <div class="entry-card__shade"></div>
-          <div class="entry-card__tags">
-            ${tags.length
-              ? tags.slice(0, 3).map((tag) => tagChipHTML(tag, 'story-tag story-tag--card')).join('')
-              : `<span class="entry-card__cat">${escapeHtml(subtypeName || theme.label)}</span>`}
-          </div>
-        </div>
-        <div class="entry-card__body">
-          <h3 class="entry-card__title">${escapeHtml(e.title)}</h3>
-          <p class="entry-card__summary">${escapeHtml(e.summary || '')}</p>
-          ${showChips ? `
-            <div class="entry-card__chips">
-              ${fieldKeys.slice(0, 3).map((k) => `<span class="chip">${escapeHtml(k)}</span>`).join('')}
-            </div>
-          ` : ''}
-        </div>
-      </a>
-    `;
-  }
-
-  function emptyStateHTML(tab) {
-    return `
-      <section class="empty-state">
-        <div class="empty-state__icon">${iconOf(tab.id)}</div>
-        <h3>Nenhuma entrada ainda</h3>
-        <p>Esta categoria ainda não possui registros.</p>
-      </section>
-    `;
-  }
+  const viewCategory = (tabId) => (tabId === 'Eras' ? viewChronoscope() : LIVRO_EM_BLOCOS[tabId] ? viewAcervo(tabId) : viewNotFound(tabId));
 
   /* ── RICH-TEXT EDITOR (markup compartilhado) ──── */
   /* Famílias de fonte disponíveis no dropdown do editor.
@@ -3670,7 +2788,7 @@
           </button>
         </div>
         <input type="file" id="rtImageInput" accept="image/png,image/jpeg,image/webp" hidden>
-        <div class="rt-editor" id="rtEditor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Conte sua história...">${initialHtml ? sanitizeHtml(initialHtml) : ''}</div>
+        <div class="rt-editor" id="rtEditor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Escreva aqui">${initialHtml ? sanitizeHtml(initialHtml) : ''}</div>
       </div>
     `;
   }
@@ -3692,35 +2810,7 @@
     ferramenta: { label: 'Ferramenta', short: 'Ferramenta', icon: '<path d="M14 6a4 4 0 00-5 5L4 16l4 4 5-5a4 4 0 005-5l-3 1-2-2z"/>', fields: ['usos'] }
   };
   const ITEM_TYPE_KEYS = Object.keys(ITEM_TYPES);
-  const RARITY_LIST = ['Comum', 'Incomum', 'Raro', 'Épico', 'Lendário', 'Único'];
-  const RARITY_COLOR = { Comum: '#9ca3af', Incomum: '#34d399', Raro: '#60a5fa', 'Épico': '#c084fc', 'Lendário': '#fbbf24', 'Único': '#f472b6' };
   /* Explicações curtas dos campos, mostradas no (?). */
-  const ITEM_HELP = {
-    tipo: 'Define o que o item faz no jogo e quais campos aparecem.',
-    raridade: 'Ajuda a mesa a entender o quanto o item é difícil de achar. Aparece como uma cor discreta na ficha.',
-    dano: 'Dados de dano ao acertar, ex.: 2d6. Físico é reduzido pela DF do alvo; mágico pela DM.',
-    atributo: 'Atributo cujos d6 o personagem rola para acertar (dados + 1d12 de Destino contra a DA).',
-    alcance: 'Distância em quadrados (1 quadrado = 1 metro). Corpo a corpo é 1.',
-    maos: 'Armas de duas mãos ocupam as duas; não dá para usar escudo junto.',
-    municao: 'O que a arma dispara (flechas, virotes, pedras). Só texto, para a mesa controlar.',
-    recarga: 'O que é preciso entre um disparo e outro (ex.: uma ação para recarregar).',
-    df: 'Nível de Defesa Física (0 a 6) que o item soma quando equipado. Cada nível reduz mais o dano físico.',
-    dm: 'Nível de Defesa Mágica (0 a 6) que o item soma quando equipado. Reduz o dano mágico.',
-    penalidade: 'Custo de vestir: ex.: −1q de movimento, desvantagem em furtividade.',
-    slot: 'Onde o item fica no corpo: anel, amuleto, cinto, capa…',
-    passivo: 'O que o acessório faz enquanto equipado, em uma frase.',
-    uso: 'O que acontece ao usar: curar, causar dano numa área ou aplicar um efeito.',
-    efeitoDados: 'Dados de cura ou de dano, ex.: 2d6.',
-    alcanceUso: 'Até onde o item alcança em quadrados. 0 = só em si mesmo.',
-    usos: 'Quantas vezes dá para usar antes de acabar.',
-    origem: 'De onde vem: criatura, região, ofício.',
-    valor: 'Preço ou valor de troca, ex.: 15 moedas.',
-    peso: 'Leve, Médio ou Pesado.',
-    efeito: 'A regra em uma ou duas frases. É o que aparece no verso da ficha.',
-    descricao: 'Aparência, história e curiosidades. Não é regra.'
-  };
-  const helpTip = (key) => (ITEM_HELP[key] ? `<button type="button" class="ihelp" data-tip="${escapeHtml(ITEM_HELP[key])}" aria-label="${escapeHtml(ITEM_HELP[key])}">?</button>` : '');
-
   /* Tipo de um item, inclusive dos cadastros antigos. */
   function itemTypeOf(entry) {
     const st = entry && entry.subtype;
@@ -3736,7 +2826,6 @@
     }
     return 'material';
   }
-  const isEquipType = (t) => !!(ITEM_TYPES[t] && ITEM_TYPES[t].equip);
 
   /* ── Códice da mesa ── */
   const MESA_CODEX = {};
@@ -3781,495 +2870,8 @@
     CODEX_INDEX.delete(id);
   }
 
-  /* ── Ficha do item (frente: números; verso: regra e descrição) ── */
-  function itemNumbers(entry) {
-    const f = entry.fields || {};
-    const type = itemTypeOf(entry);
-    const cb = combatOfEntry(entry).combat;
-    const out = [];
-    const dmg = cb && cb.dano && cb.dano.length ? cb.dano : [];
-    if (type === 'arma_cc' || type === 'arma_dist') {
-      if (dmg[0]) out.push({ big: dmg.map((d) => d.dados + (d.bonus ? `+${d.bonus}` : '')).join(' + '), small: `dano ${COMBAT_DAMAGE_TYPES[dmg[0].tipo].toLowerCase()}${dmg[0].elemento ? ` · ${dmg[0].elemento}` : ''}` });
-      if (cb) out.push({ big: cb.alcance <= 1 ? '1q' : `${cb.alcance}q`, small: cb.alcance <= 1 ? 'corpo a corpo' : 'alcance' });
-      if (cb && cb.atributo) out.push({ big: cb.atributo.slice(0, 3).toUpperCase(), small: cb.atributo.toLowerCase() });
-    } else if (type === 'armadura' || type === 'escudo' || type === 'acessorio') {
-      const df = parseInt(f.DF, 10) || 0, dm = parseInt(f.DM, 10) || 0;
-      if (df) out.push({ big: `DF ${df}`, small: `−${defPct(df)}% dano físico` });
-      if (dm) out.push({ big: `DM ${dm}`, small: `−${defPct(dm)}% dano mágico` });
-      if (type === 'acessorio' && f.Slot) out.push({ big: f.Slot, small: 'onde vai' });
-    } else if (type === 'consumivel') {
-      if (dmg[0]) out.push({ big: dmg[0].dados, small: dmg[0].tipo === 'cura' ? 'cura' : `dano ${COMBAT_DAMAGE_TYPES[dmg[0].tipo].toLowerCase()}` });
-      if (cb && cb.efeitos && cb.efeitos[0]) out.push({ big: cb.efeitos[0].nome, small: 'efeito' });
-      if (cb && cb.forma === 'raio') out.push({ big: `${cb.tamanho}q`, small: 'raio' });
-      if (f.Usos) out.push({ big: String(f.Usos), small: Number(f.Usos) === 1 ? 'uso' : 'usos' });
-    }
-    if (!out.length && f.Valor) out.push({ big: f.Valor, small: 'valor' });
-    return out.slice(0, 3);
-  }
-  function itemCardHTML(entry, opts = {}) {
-    const f = entry.fields || {};
-    const type = itemTypeOf(entry);
-    const T = ITEM_TYPES[type];
-    const rarity = RARITY_LIST.includes(f.Raridade) ? f.Raridade : 'Comum';
-    const nums = itemNumbers(entry);
-    const effect = f.Efeito || f['Efeito passivo'] || entry.summary || '';
-    const desc = f.Descricao || (entry.bodyHtml ? entry.bodyHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '');
-    const extras = [
-      f.Maos ? ['Mãos', f.Maos] : null, f.Municao ? ['Munição', f.Municao] : null, f.Recarga ? ['Recarga', f.Recarga] : null,
-      f.Penalidade ? ['Penalidade', f.Penalidade] : null, f.Origem ? ['Origem', f.Origem] : null
-    ].filter(Boolean);
-    const foot = [f.Peso, f.Valor].filter(Boolean).join(' · ');
-    return `
-      <article class="icard" data-icard="${escapeHtml(entry.id)}" style="--rar:${RARITY_COLOR[rarity]}" tabindex="0" aria-label="${escapeHtml(entry.title)}">
-        <div class="icard__inner">
-          <div class="icard__face icard__front">
-            <div class="icard__media ${entry.image ? '' : 'is-icon'}">
-              ${entry.image ? `<img src="${escapeHtml(entry.image)}" alt="" loading="lazy" decoding="async">` : `<span class="icard__glyph">${II(T.icon, 44)}</span>`}
-              <span class="icard__type">${II(T.icon, 14)}${escapeHtml(T.short)}</span>
-              ${opts.badge ? `<span class="icard__badge">${escapeHtml(opts.badge)}</span>` : ''}
-            </div>
-            <div class="icard__body">
-              <h3 class="icard__name">${escapeHtml(entry.title)}</h3>
-              ${nums.length ? `<div class="icard__nums">${nums.map((n) => `<div><b>${escapeHtml(n.big)}</b><small>${escapeHtml(n.small)}</small></div>`).join('')}</div>` : ''}
-              ${extras.length ? `<dl class="icard__facts">${extras.slice(0, 3).map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>` : ''}
-              <footer class="icard__foot"><span class="icard__rar"><i></i>${escapeHtml(rarity)}</span><span>${escapeHtml(foot)}</span></footer>
-            </div>
-          </div>
-          <div class="icard__face icard__back">
-            <header class="icard__backhead"><span>${II(T.icon, 14)}${escapeHtml(T.label)}</span><strong>${escapeHtml(entry.title)}</strong></header>
-            ${effect ? `<section><h4>Efeito</h4><p>${escapeHtml(effect)}</p></section>` : ''}
-            ${desc ? `<section class="icard__lore"><h4>Descrição</h4><p>${escapeHtml(desc)}</p></section>` : (!effect ? '<p class="icard__empty">Sem texto escrito ainda.</p>' : '')}
-            <footer class="icard__backfoot">
-              ${opts.actions || ''}
-              <span class="icard__hint">Toque para virar</span>
-            </footer>
-          </div>
-        </div>
-      </article>`;
-  }
-
-  /* Prateleira: filtro por tipo, busca e carrossel de 3. */
-  const itemShelfState = { type: '', query: '' };
-  function itemShelfHTML(items, opts = {}) {
-    const q = normalize(itemShelfState.query);
-    const types = ITEM_TYPE_KEYS.filter((t) => items.some((e) => itemTypeOf(e) === t));
-    const list = items.filter((e) => (!itemShelfState.type || itemTypeOf(e) === itemShelfState.type)
-      && (!q || normalize([e.title, e.summary, (e.fields || {}).Efeito, (e.fields || {}).Descricao].join(' ')).includes(q)))
-      .sort((a, b) => ITEM_TYPE_KEYS.indexOf(itemTypeOf(a)) - ITEM_TYPE_KEYS.indexOf(itemTypeOf(b)) || String(a.title).localeCompare(String(b.title), 'pt-BR'));
-    return `
-      <div class="ishelf" data-ishelf>
-        <div class="ishelf__bar">
-          <div class="ishelf__types" role="tablist" aria-label="Tipo">
-            <button type="button" class="ichip ${!itemShelfState.type ? 'is-on' : ''}" data-ishelf-type="">Todos <small>${items.length}</small></button>
-            ${types.map((t) => `<button type="button" class="ichip ${itemShelfState.type === t ? 'is-on' : ''}" data-ishelf-type="${t}">${II(ITEM_TYPES[t].icon, 14)}${escapeHtml(ITEM_TYPES[t].short)}</button>`).join('')}
-          </div>
-          <label class="ishelf__search">${II('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>', 16)}<input type="search" placeholder="Buscar" value="${escapeHtml(itemShelfState.query)}" data-ishelf-search aria-label="Buscar item"></label>
-        </div>
-        ${list.length ? `
-          <div class="ishelf__stage">
-            <button type="button" class="ishelf__nav ishelf__nav--prev" data-ishelf-nav="-1" aria-label="Anteriores">${II('<path d="M15 18l-6-6 6-6"/>', 22)}</button>
-            <div class="ishelf__track" data-ishelf-track>
-              ${list.map((e) => itemCardHTML(e, { actions: opts.actionsFor ? opts.actionsFor(e) : '', badge: opts.badgeFor ? opts.badgeFor(e) : '' })).join('')}
-            </div>
-            <button type="button" class="ishelf__nav ishelf__nav--next" data-ishelf-nav="1" aria-label="Próximos">${II('<path d="M9 18l6-6-6-6"/>', 22)}</button>
-          </div>
-          <div class="ishelf__dots" data-ishelf-dots></div>`
-          : `<p class="ishelf__empty">${items.length ? 'Nada com esse filtro.' : (opts.empty || 'Nenhum item ainda.')}</p>`}
-      </div>`;
-  }
-
-  function viewItensCategory() {
-    const items = entriesIn('Itens');
-    const canCreate = auth.isPlatina;
-    return `
-      <section class="ipage">
-        <header class="ipage__head">
-          <div>
-            <h1 class="ipage__title">Itens</h1>
-            <p class="ipage__sub">${items.length} ${items.length === 1 ? 'item no livro' : 'itens no livro'}</p>
-          </div>
-          ${canCreate ? `<a class="cbtn cbtn--primary" href="#/Itens/criar">${II('<path d="M12 5v14M5 12h14"/>', 16)}Criar item</a>` : ''}
-        </header>
-        ${itemShelfHTML(items, {
-          empty: 'O livro ainda não tem itens.',
-          actionsFor: (e) => (canCreate ? `<a class="cbtn cbtn--sm" href="#/Itens/${encodeURIComponent(e.id)}/editar" data-stop>Editar</a>` : '')
-        })}
-      </section>`;
-  }
-  function viewItemEntry(entry) {
-    return `
-      <section class="ipage ipage--single">
-        <header class="ipage__head">
-          <a class="cbtn cbtn--sm" href="#/Itens">${II('<path d="M15 18l-6-6 6-6"/>', 16)}Itens</a>
-          ${auth.isPlatina ? `<a class="cbtn cbtn--sm" href="#/Itens/${encodeURIComponent(entry.id)}/editar">Editar</a>` : ''}
-        </header>
-        <div class="ipage__single">${itemCardHTML(entry, {})}</div>
-      </section>`;
-  }
-
-  /* ── Formulário de item (livro ou mesa) ── */
-  function itemFormHTML(ctx) {
-    const e = ctx.entry;
-    const f = (e && e.fields) || {};
-    const type = e ? itemTypeOf(e) : '';
-    const cb = e ? combatOfEntry(e).combat : null;
-    const d0 = cb && cb.dano && cb.dano[0];
-    const val = (v) => escapeHtml(v == null ? '' : String(v));
-    const rarity = RARITY_LIST.includes(f.Raridade) ? f.Raridade : '';
-    const consumoUso = cb ? (cb.dano.some((d) => d.tipo === 'cura') ? 'cura' : (cb.dano.length ? 'dano' : (cb.efeitos.length ? 'efeito' : ''))) : '';
-    const field = (key, label, input) => `<label class="ifield" data-ifield="${key}">${label}${helpTip(key)}${input}</label>`;
-    const fieldsByKey = {
-      dano: field('dano', 'Dano', `<span class="ifield__pair"><input type="text" maxlength="8" data-if="dano" value="${val(d0 && d0.dados)}" inputmode="text"><select data-if="danoTipo"><option value="fisico" ${d0 && d0.tipo === 'magico' ? '' : 'selected'}>Físico</option><option value="magico" ${d0 && d0.tipo === 'magico' ? 'selected' : ''}>Mágico</option></select></span><input type="text" maxlength="30" data-if="natureza" value="${val(d0 && d0.elemento)}" placeholder="corte, perfuração, fogo…" class="ifield__sub">`),
-      atributo: field('atributo', 'Atributo do ataque', `<select data-if="atributo"><option value=""></option>${COMBAT_ATTRS.map((a) => `<option ${cb && cb.atributo === a ? 'selected' : ''}>${a}</option>`).join('')}</select>`),
-      alcance: field('alcance', 'Alcance (q)', `<input type="number" min="1" max="200" inputmode="numeric" data-if="alcance" value="${val(cb && cb.alcance > 0 ? cb.alcance : '')}">`),
-      maos: field('maos', 'Mãos', `<select data-if="Maos"><option value=""></option><option ${f.Maos === 'Uma mão' ? 'selected' : ''}>Uma mão</option><option ${f.Maos === 'Duas mãos' ? 'selected' : ''}>Duas mãos</option></select>`),
-      municao: field('municao', 'Munição', `<input type="text" maxlength="40" data-if="Municao" value="${val(f.Municao)}">`),
-      recarga: field('recarga', 'Recarga', `<input type="text" maxlength="60" data-if="Recarga" value="${val(f.Recarga)}">`),
-      df: field('df', 'DF', `<input type="number" min="0" max="6" inputmode="numeric" data-if="DF" value="${val(f.DF)}">`),
-      dm: field('dm', 'DM', `<input type="number" min="0" max="6" inputmode="numeric" data-if="DM" value="${val(f.DM)}">`),
-      penalidade: field('penalidade', 'Penalidade', `<input type="text" maxlength="80" data-if="Penalidade" value="${val(f.Penalidade)}">`),
-      slot: field('slot', 'Onde vai', `<input type="text" maxlength="30" data-if="Slot" value="${val(f.Slot)}">`),
-      passivo: field('passivo', 'Enquanto equipado', `<input type="text" maxlength="160" data-if="Efeito passivo" value="${val(f['Efeito passivo'])}">`),
-      uso: field('uso', 'Ao usar', `<select data-if="uso"><option value=""></option><option value="cura" ${consumoUso === 'cura' ? 'selected' : ''}>Cura</option><option value="dano" ${consumoUso === 'dano' ? 'selected' : ''}>Causa dano</option><option value="efeito" ${consumoUso === 'efeito' ? 'selected' : ''}>Aplica um efeito</option></select>`),
-      efeitoDados: field('efeitoDados', 'Dados', `<span class="ifield__pair"><input type="text" maxlength="8" data-if="efeitoDados" value="${val(d0 && d0.dados)}"><select data-if="efeitoNome"><option value="">Efeito…</option>${COMBAT_EFFECTS.map((n) => `<option ${cb && cb.efeitos[0] && cb.efeitos[0].nome === n ? 'selected' : ''}>${n}</option>`).join('')}</select></span>`),
-      alcanceUso: field('alcanceUso', 'Alcance (q)', `<span class="ifield__pair"><input type="number" min="0" max="60" inputmode="numeric" data-if="alcanceUso" value="${val(cb ? cb.alcance : '')}"><input type="number" min="0" max="20" inputmode="numeric" data-if="raio" value="${val(cb && cb.forma === 'raio' ? cb.tamanho : '')}" placeholder="raio"></span>`),
-      usos: field('usos', 'Usos', `<input type="number" min="1" max="99" inputmode="numeric" data-if="Usos" value="${val(f.Usos)}">`),
-      origem: field('origem', 'Origem', `<input type="text" maxlength="80" data-if="Origem" value="${val(f.Origem)}">`)
-    };
-    return `
-      <form class="iform" id="itemForm" data-ctx="${escapeHtml(ctx.kind)}" ${ctx.mesaId ? `data-mesa="${escapeHtml(ctx.mesaId)}"` : ''} ${e ? `data-edit="${escapeHtml(e.id)}"` : ''} novalidate>
-        <header class="ipage__head">
-          <a class="cbtn cbtn--sm" href="${escapeHtml(ctx.back)}">${II('<path d="M15 18l-6-6 6-6"/>', 16)}Voltar</a>
-          <h1 class="ipage__title">${e ? 'Editar item' : 'Novo item'}</h1>
-        </header>
-        <div class="iform__grid">
-          <div class="iform__main">
-            <label class="ifield ifield--name">Nome<input type="text" maxlength="120" required data-if="title" value="${val(e && e.title)}"></label>
-            <div class="ifield">Tipo${helpTip('tipo')}
-              <div class="itypes" role="radiogroup">
-                ${ITEM_TYPE_KEYS.map((k) => `<button type="button" class="itype ${type === k ? 'is-on' : ''}" data-itype="${k}" role="radio" aria-checked="${type === k}">${II(ITEM_TYPES[k].icon, 22)}<span>${escapeHtml(ITEM_TYPES[k].label)}</span></button>`).join('')}
-              </div>
-            </div>
-            <section class="iform__model" data-imodel ${type ? '' : 'hidden'}>
-              ${Object.entries(fieldsByKey).map(([k, html]) => `<div class="iform__slot" data-islot="${k}" hidden>${html}</div>`).join('')}
-            </section>
-            <p class="iform__pick" data-ipick ${type ? 'hidden' : ''}>Escolha um tipo para ver os campos que ele usa.</p>
-            <div class="ifield">Raridade${helpTip('raridade')}
-              <div class="irar" role="radiogroup">
-                ${RARITY_LIST.map((r) => `<button type="button" class="irar__opt ${rarity === r ? 'is-on' : ''}" data-irar="${r}" style="--rar:${RARITY_COLOR[r]}" role="radio" aria-checked="${rarity === r}"><i></i>${r}</button>`).join('')}
-              </div>
-            </div>
-            <div class="iform__row">
-              ${field('valor', 'Valor', `<input type="text" maxlength="40" data-if="Valor" value="${val(f.Valor)}">`)}
-              ${field('peso', 'Peso', `<select data-if="Peso"><option value=""></option>${['Leve', 'Médio', 'Pesado'].map((p) => `<option ${f.Peso === p ? 'selected' : ''}>${p}</option>`).join('')}</select>`)}
-            </div>
-            ${field('efeito', 'Efeito', `<textarea rows="2" maxlength="400" data-if="Efeito">${val(f.Efeito || (e && !f.Efeito ? e.summary : ''))}</textarea>`)}
-            ${field('descricao', 'Descrição', `<textarea rows="4" maxlength="1600" data-if="Descricao">${val(f.Descricao)}</textarea>`)}
-          </div>
-          <aside class="iform__side">
-            <div class="ifield">Imagem
-              <div class="banner-drop banner-drop--item" id="bannerDrop" tabindex="0" role="button" aria-label="Escolher imagem">
-                <input type="file" accept="image/*" id="bannerInput" hidden>
-                <div class="banner-drop__preview" id="bannerPreview" ${e && e.image ? '' : 'hidden'} style="${e && e.image ? `background-image:url('${escapeHtml(e.image)}')` : ''}"></div>
-                <div class="banner-drop__placeholder" id="bannerPlaceholder" ${e && e.image ? 'hidden' : ''}>${II('<rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>', 28)}<span>Opcional</span></div>
-                <button type="button" class="banner-drop__clear" id="bannerClear" ${e && e.image ? '' : 'hidden'} aria-label="Remover imagem">×</button>
-              </div>
-            </div>
-            <p class="iform__previewlabel">Prévia</p>
-            <div class="iform__preview" data-ipreview></div>
-          </aside>
-        </div>
-        <footer class="iform__foot">
-          <p class="iform__error" data-ierror hidden></p>
-          ${e && ctx.kind === 'mesa' ? '<button type="button" class="cbtn cbtn--danger" data-idelete>Apagar</button>' : ''}
-          <button type="submit" class="cbtn cbtn--primary">${II('<path d="M20 6L9 17l-5-5"/>', 16)}${e ? 'Salvar' : 'Criar item'}</button>
-        </footer>
-      </form>`;
-  }
-
-  /* Monta o item a partir do formulário (campos + uso em combate). */
-  function readItemForm(form) {
-    const get = (k) => { const el = form.querySelector(`[data-if="${k}"]`); return el ? String(el.value || '').trim() : ''; };
-    const type = form.querySelector('.itype.is-on')?.dataset.itype || '';
-    const rarity = form.querySelector('.irar__opt.is-on')?.dataset.irar || '';
-    const slots = new Set(type ? ITEM_TYPES[type].fields : []);
-    const fields = {};
-    const put = (k, v) => { if (v !== '' && v != null) fields[k] = v; };
-    put('Raridade', rarity); put('Valor', get('Valor')); put('Peso', get('Peso'));
-    put('Efeito', get('Efeito')); put('Descricao', get('Descricao'));
-    if (slots.has('maos')) put('Maos', get('Maos'));
-    if (slots.has('municao')) put('Municao', get('Municao'));
-    if (slots.has('recarga')) put('Recarga', get('Recarga'));
-    if (slots.has('df')) put('DF', get('DF') || '');
-    if (slots.has('dm')) put('DM', get('DM') || '');
-    if (slots.has('penalidade')) put('Penalidade', get('Penalidade'));
-    if (slots.has('slot')) put('Slot', get('Slot'));
-    if (slots.has('passivo')) put('Efeito passivo', get('Efeito passivo'));
-    if (slots.has('usos')) put('Usos', get('Usos'));
-    if (slots.has('origem')) put('Origem', get('Origem'));
-    const errors = [];
-    if (type === 'arma_cc' || type === 'arma_dist') {
-      const dados = cbDice(get('dano'));
-      if (get('dano') && !dados) errors.push('Dano no formato 2d6.');
-      fields.Combate = normalizeCombat({
-        uso: 'ataque', atributo: get('atributo') || (type === 'arma_dist' ? 'Destreza' : 'Força'),
-        alcance: Math.max(1, parseInt(get('alcance'), 10) || 1), forma: 'alvo', alvos: 'inimigos',
-        dano: dados ? [{ dados, tipo: get('danoTipo') || 'fisico', elemento: get('natureza') }] : []
-      });
-    } else if (type === 'consumivel') {
-      const uso = get('uso');
-      const dados = cbDice(get('efeitoDados'));
-      if (get('efeitoDados') && !dados) errors.push('Dados no formato 2d6.');
-      const alc = Math.max(0, parseInt(get('alcanceUso'), 10) || 0);
-      const raio = Math.max(0, parseInt(get('raio'), 10) || 0);
-      if (uso) {
-        fields.Combate = normalizeCombat({
-          uso: uso === 'dano' ? 'ataque' : 'efeito', atributo: uso === 'dano' ? 'Destreza' : '',
-          alcance: alc, forma: raio ? 'raio' : 'alvo', tamanho: raio || 1,
-          alvos: uso === 'dano' ? 'inimigos' : (alc === 0 && !raio ? 'proprio' : 'todos'),
-          dano: dados && uso !== 'efeito' ? [{ dados, tipo: uso === 'cura' ? 'cura' : 'magico' }] : [],
-          efeitos: get('efeitoNome') ? [{ nome: get('efeitoNome'), nivel: '', turnos: 0 }] : []
-        });
-      }
-    } else {
-      fields.Combate = { uso: 'nenhum' };
-    }
-    const summary = (fields.Efeito || fields['Efeito passivo'] || fields.Descricao || '').slice(0, 200);
-    return { type, fields, summary, errors, title: get('title') };
-  }
-
-  function viewItemForm(ctx) {
-    return `<section class="ipage">${itemFormHTML(ctx)}</section>`;
-  }
-
-  function attachItemForm() {
-    const form = document.getElementById('itemForm');
-    if (!form || form.dataset.bound) return;
-    form.dataset.bound = '1';
-    const ctxKind = form.dataset.ctx;
-    const mesaId = form.dataset.mesa || '';
-    const editId = form.dataset.edit || '';
-    const existing = editId ? (ctxKind === 'mesa' ? CODEX_INDEX.get(editId) : entryById(editId)) : null;
-    const banner = bindBannerDrop({ initialUrl: existing?.image || '' });
-    const err = form.querySelector('[data-ierror]');
-    const back = ctxKind === 'mesa' ? `#/Mesas/${encodeURIComponent(mesaId)}/itens` : '#/Itens';
-
-    const showModel = () => {
-      const type = form.querySelector('.itype.is-on')?.dataset.itype || '';
-      const slots = new Set(type ? ITEM_TYPES[type].fields : []);
-      form.querySelector('[data-imodel]').hidden = !type;
-      form.querySelector('[data-ipick]').hidden = !!type;
-      form.querySelectorAll('[data-islot]').forEach((el) => { el.hidden = !slots.has(el.dataset.islot); });
-      const uso = form.querySelector('[data-if="uso"]')?.value;
-      const dadosSlot = form.querySelector('[data-islot="efeitoDados"]');
-      if (dadosSlot && type === 'consumivel') {
-        dadosSlot.querySelector('[data-if="efeitoDados"]').hidden = uso === 'efeito';
-        dadosSlot.querySelector('[data-if="efeitoNome"]').hidden = uso !== 'efeito';
-      }
-    };
-    const preview = () => {
-      const r = readItemForm(form);
-      const fake = { id: 'preview', title: r.title || 'Nome do item', subtype: r.type || 'material', fields: r.fields, summary: r.summary, image: banner.getDataUrl() || '', bodyHtml: '' };
-      const box = form.querySelector('[data-ipreview]');
-      if (box) box.innerHTML = itemCardHTML(fake, {});
-    };
-    showModel(); preview();
-    form.addEventListener('click', (e) => {
-      const t = e.target.closest('[data-itype]');
-      if (t) { form.querySelectorAll('.itype').forEach((b) => { const on = b === t; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', String(on)); }); showModel(); preview(); return; }
-      const r = e.target.closest('[data-irar]');
-      if (r) { form.querySelectorAll('.irar__opt').forEach((b) => { const on = b === r && !b.classList.contains('is-on'); b.classList.toggle('is-on', on); b.setAttribute('aria-checked', String(on)); }); preview(); return; }
-      if (e.target.closest('.ihelp')) { const h = e.target.closest('.ihelp'); h.classList.add('tip-show'); setTimeout(() => h.classList.remove('tip-show'), 2600); return; }
-      const card = e.target.closest('[data-icard]');
-      if (card) card.classList.toggle('is-flipped');
-    });
-    form.addEventListener('input', () => { showModel(); preview(); });
-    form.addEventListener('change', () => { showModel(); setTimeout(preview, 50); });
-    form.querySelector('[data-idelete]')?.addEventListener('click', async () => {
-      if (!existing || !(await askConfirm(`Apagar "${existing.title}" desta mesa?`, { confirmLabel: 'Apagar', danger: true }))) return;
-      try { await deleteMesaCodex(mesaId, existing.id); if (existing.imagePath && !existing.sourceId) await removeBanner(existing.imagePath); location.hash = back; } catch (er) { toast(er.message); }
-    });
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const r = readItemForm(form);
-      const problems = [...r.errors];
-      if (!r.title) problems.unshift('Dê um nome ao item.');
-      if (!r.type) problems.unshift('Escolha o tipo.');
-      if (problems.length) { err.textContent = problems.join(' '); err.hidden = false; return; }
-      err.hidden = true;
-      const btn = form.querySelector('[type="submit"]');
-      btn.disabled = true;
-      try {
-        let image = existing?.image || '', imagePath = existing?.imagePath || '';
-        const file = banner.getFile();
-        const oldPath = imagePath;
-        if (file) { const up = await uploadBanner(file, ctxKind === 'mesa' ? `mesas/${mesaId}/itens/item` : `itens/${slugify(r.title)}`); image = up.url; imagePath = up.path; }
-        else if (!banner.getDataUrl() && image) { image = ''; imagePath = ''; }
-        const entry = {
-          ...(existing || {}), tab: 'Itens', subtype: r.type, title: r.title, summary: r.summary, image, imagePath,
-          fields: { ...((existing && existing.fields) || {}), ...r.fields }, bodyHtml: r.fields.Descricao ? `<p>${escapeHtml(r.fields.Descricao)}</p>` : '', tags: []
-        };
-        // Campos antigos que o formulário novo não usa mais saem.
-        ['Campos', 'Defesa', 'Defesa Fisica', 'Defesa Física', 'Defesa Magica', 'Defesa Mágica'].forEach((k) => delete entry.fields[k]);
-        ITEM_TYPE_KEYS.forEach(() => {});
-        Object.keys(entry.fields).forEach((k) => { if (!(k in r.fields) && ['Maos', 'Municao', 'Recarga', 'DF', 'DM', 'Penalidade', 'Slot', 'Efeito passivo', 'Usos', 'Origem', 'Raridade', 'Valor', 'Peso', 'Efeito', 'Descricao'].includes(k)) delete entry.fields[k]; });
-        if (ctxKind === 'mesa') {
-          const saved = await saveMesaCodex(mesaId, 'item', entry, !!existing);
-          if (file && oldPath && oldPath !== saved.imagePath && !existing?.sourceId) await removeBanner(oldPath);
-          location.hash = back;
-        } else if (existing) {
-          await updateUserEntry(entry);
-          const i = ARCHIVE.entries.indexOf(existing);
-          if (i >= 0) ARCHIVE.entries[i] = { ...entry, fieldsLoaded: true };
-          if (file && oldPath) await removeBanner(oldPath);
-          location.hash = '#/Itens';
-        } else {
-          const id = uniqueId(slugify(r.title));
-          const newEntry = { ...entry, id, createdAt: Date.now(), isUserCreated: true, fieldsLoaded: true };
-          await persistUserEntry(newEntry);
-          ARCHIVE.entries.push(newEntry);
-          location.hash = '#/Itens';
-        }
-      } catch (er) {
-        err.textContent = 'Não foi possível salvar: ' + (er.message || er);
-        err.hidden = false;
-      } finally { btn.disabled = false; }
-    });
-  }
-
-  /* Carrossel: setas, pontos, roda com Shift, teclado e virar a ficha. */
-  function attachItemShelves() {
-    document.querySelectorAll('[data-ishelf]').forEach((shelf) => {
-      if (shelf.dataset.bound) return;
-      shelf.dataset.bound = '1';
-      const track = shelf.querySelector('[data-ishelf-track]');
-      const dots = shelf.querySelector('[data-ishelf-dots]');
-      const pages = () => (track ? Math.max(1, Math.round(track.scrollWidth / track.clientWidth)) : 1);
-      const page = () => (track ? Math.round(track.scrollLeft / track.clientWidth) : 0);
-      const syncDots = () => {
-        if (!dots || !track) return;
-        const n = pages(), p = page();
-        dots.innerHTML = n > 12 ? `<span class="ishelf__count">${p + 1} / ${n}</span>`
-          : (n > 1 ? Array.from({ length: n }, (_, i) => `<button type="button" class="${i === p ? 'is-on' : ''}" data-ishelf-page="${i}" aria-label="Página ${i + 1}"></button>`).join('') : '');
-        shelf.querySelector('[data-ishelf-nav="-1"]')?.toggleAttribute('disabled', p <= 0);
-        shelf.querySelector('[data-ishelf-nav="1"]')?.toggleAttribute('disabled', p >= n - 1);
-      };
-      if (track) {
-        track.addEventListener('scroll', () => { clearTimeout(track._t); track._t = setTimeout(syncDots, 60); }, { passive: true });
-        window.addEventListener('resize', syncDots);
-        setTimeout(syncDots, 30);
-      }
-      shelf.addEventListener('click', (e) => {
-        const nav = e.target.closest('[data-ishelf-nav]');
-        if (nav && track) { track.scrollBy({ left: Number(nav.dataset.ishelfNav) * track.clientWidth, behavior: 'smooth' }); return; }
-        const dot = e.target.closest('[data-ishelf-page]');
-        if (dot && track) { track.scrollTo({ left: Number(dot.dataset.ishelfPage) * track.clientWidth, behavior: 'smooth' }); return; }
-        const tp = e.target.closest('[data-ishelf-type]');
-        if (tp) { itemShelfState.type = tp.dataset.ishelfType; rerenderShelf(shelf); return; }
-        if (e.target.closest('a, button, [data-stop]')) return;
-        const card = e.target.closest('[data-icard]');
-        if (card) card.classList.toggle('is-flipped');
-      });
-      shelf.addEventListener('keydown', (e) => {
-        const card = e.target.closest('[data-icard]');
-        if (card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); card.classList.toggle('is-flipped'); }
-        if (track && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.target.closest('input')) { track.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * track.clientWidth, behavior: 'smooth' }); }
-      });
-      shelf.addEventListener('input', (e) => {
-        if (!e.target.matches('[data-ishelf-search]')) return;
-        itemShelfState.query = e.target.value;
-        clearTimeout(shelf._q);
-        shelf._q = setTimeout(() => rerenderShelf(shelf, true), 180);
-      });
-    });
-  }
-  function rerenderShelf(shelf, keepFocus) {
-    const host = shelf.parentElement;
-    const route = location.hash;
-    // Reconstroi a página atual para manter as ações certas.
-    const caret = keepFocus ? shelf.querySelector('[data-ishelf-search]')?.selectionStart : null;
-    render(true).then(() => {
-      if (keepFocus) { const input = document.querySelector('[data-ishelf-search]'); if (input) { input.focus(); try { input.setSelectionRange(caret, caret); } catch (_) {} } }
-    });
-    return host && route;
-  }
-
-  /* ── Abas Itens e Magias da mesa ── */
-  function mesaItensPanel(mesa) {
-    const master = mesa.role === 'mestre';
-    const items = mesaCodex(mesa.id, 'item');
-    const base = `#/Mesas/${encodeURIComponent(mesa.id)}/itens`;
-    return `
-      <section class="ipage ipage--mesa">
-        <header class="ipage__head">
-          <div><h1 class="ipage__title">Itens da mesa</h1><p class="ipage__sub">${items.length ? `${items.length} ${items.length === 1 ? 'item' : 'itens'} desta campanha` : 'Itens criados ou trazidos para esta campanha'}</p></div>
-          ${master ? `<div class="ipage__actions">
-            <button type="button" class="cbtn" data-codex-import="item">${II('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>', 16)}Importar do Arcano</button>
-            <a class="cbtn cbtn--primary" href="${base}/criar">${II('<path d="M12 5v14M5 12h14"/>', 16)}Criar item</a>
-          </div>` : ''}
-        </header>
-        ${itemShelfHTML(items, {
-          empty: master ? 'Crie um item ou importe do Arcano.' : 'O Mestre ainda não adicionou itens.',
-          badgeFor: (e) => (e.sourceId ? 'do Arcano' : ''),
-          actionsFor: (e) => (master ? `<a class="cbtn cbtn--sm" href="${base}/${encodeURIComponent(e.id)}/editar" data-stop>Editar</a>` : '')
-        })}
-      </section>`;
-  }
-  function spellMiniCardHTML(e, opts = {}) {
-    const f = e.fields || {};
-    const aff = affinityMeta(f['Afinidade']);
-    const cb = combatOfEntry(e).combat;
-    const parts = cb ? combatSummaryParts(cb, { useForm: f['Forma de Uso'] }).slice(1, 5) : [];
-    return `
-      <article class="icard icard--spell" data-icard="${escapeHtml(e.id)}" style="--rar:${aff.accent}" tabindex="0">
-        <div class="icard__inner">
-          <div class="icard__face icard__front">
-            <div class="icard__media ${e.image ? '' : 'is-icon'}">
-              ${e.image ? `<img src="${escapeHtml(e.image)}" alt="" loading="lazy">` : `<span class="icard__glyph icard__glyph--spell">${escapeHtml(aff.icon)}</span>`}
-              <span class="icard__type">${escapeHtml(aff.label)}</span>
-              ${opts.badge ? `<span class="icard__badge">${escapeHtml(opts.badge)}</span>` : ''}
-            </div>
-            <div class="icard__body">
-              <h3 class="icard__name">${escapeHtml(e.title)}</h3>
-              <div class="icard__nums">
-                <div><b>${escapeHtml(formatCusto(f))}</b><small>custo</small></div>
-                ${f['Alcance'] ? `<div><b>${escapeHtml(f['Alcance'])}q</b><small>alcance</small></div>` : ''}
-                ${f['Duração'] ? `<div><b>${escapeHtml(f['Duração'])}</b><small>duração</small></div>` : ''}
-              </div>
-              ${parts.length ? `<div class="icard__chips">${parts.map((x) => `<i>${escapeHtml(x)}</i>`).join('')}</div>` : ''}
-              <footer class="icard__foot"><span>${escapeHtml(f['Forma de Uso'] || '')}</span><span>${escapeHtml(f['Classificação Arcana'] || '')}</span></footer>
-            </div>
-          </div>
-          <div class="icard__face icard__back">
-            <header class="icard__backhead"><span>${escapeHtml(aff.label)}</span><strong>${escapeHtml(e.title)}</strong></header>
-            <section><h4>Efeito</h4><p>${escapeHtml(f['Descrição'] || f['Efeito Contínuo'] || e.summary || '—')}</p></section>
-            ${f['Efeito Adicional'] ? `<section class="icard__lore"><h4>Detalhes</h4><p>${escapeHtml(f['Efeito Adicional'])}</p></section>` : ''}
-            <footer class="icard__backfoot">${opts.actions || ''}<span class="icard__hint">Toque para virar</span></footer>
-          </div>
-        </div>
-      </article>`;
-  }
-  function mesaMagiasPanel(mesa) {
-    const master = mesa.role === 'mestre';
-    const spells = mesaCodex(mesa.id, 'magia');
-    const base = `#/Mesas/${encodeURIComponent(mesa.id)}/magias`;
-    return `
-      <section class="ipage ipage--mesa">
-        <header class="ipage__head">
-          <div><h1 class="ipage__title">Grimório da mesa</h1><p class="ipage__sub">${spells.length ? `${spells.length} ${spells.length === 1 ? 'magia' : 'magias'} desta campanha` : 'Magias criadas ou trazidas para esta campanha'}</p></div>
-          ${master ? `<div class="ipage__actions">
-            <button type="button" class="cbtn" data-codex-import="magia">${II('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>', 16)}Importar do Arcano</button>
-            <a class="cbtn cbtn--primary" href="${base}/criar">${II('<path d="M12 5v14M5 12h14"/>', 16)}Criar magia</a>
-          </div>` : ''}
-        </header>
-        ${spells.length ? `<div class="ishelf" data-ishelf><div class="ishelf__stage">
-            <button type="button" class="ishelf__nav ishelf__nav--prev" data-ishelf-nav="-1" aria-label="Anteriores">${II('<path d="M15 18l-6-6 6-6"/>', 22)}</button>
-            <div class="ishelf__track" data-ishelf-track>${spells.map((e) => spellMiniCardHTML(e, { badge: e.sourceId ? 'do Arcano' : '', actions: master ? `<a class="cbtn cbtn--sm" href="${base}/${encodeURIComponent(e.id)}/editar" data-stop>Editar</a><button type="button" class="cbtn cbtn--sm cbtn--danger" data-codex-del="${escapeHtml(e.id)}" data-stop>Apagar</button>` : '' })).join('')}</div>
-            <button type="button" class="ishelf__nav ishelf__nav--next" data-ishelf-nav="1" aria-label="Próximos">${II('<path d="M9 18l6-6-6-6"/>', 22)}</button>
-          </div><div class="ishelf__dots" data-ishelf-dots></div></div>`
-          : `<p class="ishelf__empty">${master ? 'Crie uma magia ou importe do Arcano.' : 'O Mestre ainda não adicionou magias.'}</p>`}
-      </section>`;
-  }
+  /* ── Abas Itens e Magias da mesa: a mesma lista do livro ── */
+  const mesaCodexPanel = (mesa, tab) => viewAcervo(tab, mesa);
 
   /* Janela de importar do livro para a mesa (cópia editável). */
   function openCodexImport(mesa, kind) {
@@ -4315,292 +2917,53 @@
   }
 
   /* ── CREATE / EDIT VIEW ───────────────────────── */
-  function viewCreate(tabId, entryId, npcCtx) {
-    if (tabId === 'Itens' && !npcCtx) {
-      if (!auth.isPlatina) return viewForbidden();
-      const existing = entryId ? entryById(entryId) : null;
-      if (entryId && !existing) return viewNotFound(entryId);
-      return viewItemForm({ kind: 'book', entry: existing, back: '#/Itens' });
-    }
-    if (!auth.isAdmin && !npcCtx) return viewForbidden();
-    const tab = tabById(tabId);
-    if (!tab || !isCreatable(tabId)) return viewNotFound(tabId);
-
-    const editing = !!entryId;
-    const existingEntry = editing ? (npcCtx ? npcCtx.npc : entryById(entryId)) : null;
-    if (editing && (!existingEntry || canonicalTabId(existingEntry.tab) !== canonicalTabId(tabId))) {
-      return viewNotFound(entryId);
-    }
-
-    if (LIVRO_EM_BLOCOS[tabId]) return viewOficina(tabId, { entry: editing ? existingEntry : null });
-
-    const theme = themeOf(tabId);
-    const portrait = isPortrait(tabId);
-    const isItens = tabId === 'Itens';
-    const isRacas = tabId === 'Racas';
-    const isBestiario = tabId === 'Bestiario';
-    const isStories = tabId === 'Historias';
-    const isEras = tabId === 'Eras';
-    const isSectioned = isSectionedTab(tabId);
-
-    const banner = bannerLabelFor(tabId);
-    const bannerStyle = bannerStyleFor(tabId);
-    const titleLabel = isEras ? 'Nome da era' : ((isItens || isSectioned) ? 'Nome' : 'Título');
-    const titlePlaceholder = isEras
-      ? 'Nome definido pelo Mestre'
-      : (isItens ? 'Nome do item' : (isRacas ? 'Nome da raça' : (isBestiario ? 'Nome da criatura' : 'Dê um nome à sua história')));
-    const summaryPlaceholder = isEras
-      ? 'Descrição breve desta era'
-      : `Uma frase curta que descreve ${isItens ? 'o item' : (isRacas ? 'a raça' : (isBestiario ? 'a criatura' : 'a história'))}`;
-    const descLabel = isStories
-      ? 'Relato'
-      : (isEras ? 'Descrição da era' : ((isItens || isSectioned) ? 'Descrição' : 'Texto'));
-
-    const saveLabel = editing
-      ? 'Salvar alterações'
-      : (isStories
-          ? 'Salvar acontecimento'
-          : (isEras
-              ? 'Salvar era'
-              : (isItens ? 'Salvar item' : (isRacas ? 'Salvar raça' : (isBestiario ? 'Salvar criatura' : 'Salvar história')))));
-    const heroSubtitle = editing
-      ? 'Atualize os campos e salve para sobrescrever esta entrada.'
-      : (isItens
-          ? 'Escolha o tipo, anexe uma imagem 4:3 e preencha o dossiê.'
-          : isRacas
-            ? 'Construa identidade, fisiologia, regras, anatomia, aptidões e vínculos com o mundo.'
-            : isBestiario
-              ? 'Anexe uma imagem 3:4 e organize natureza, vitalidade, instruções, espólios e habilidades.'
-              : isStories
-                ? 'Posicione o acontecimento no tempo e construa o relato com texto, imagens e ritmo.'
-                : isEras
-                  ? 'Defina a identidade, os limites e a ordem desta era no Cronoscópio.'
-                  : 'Preencha o banner, o título e o relato. Use a barra de ferramentas para formatar e colorir o texto.');
-    const heroH1 = editing
-      ? `Editar ${isStories ? 'acontecimento' : (isEras ? 'era' : (isItens ? 'item' : (isRacas ? 'raça' : (isBestiario ? 'criatura' : 'história'))))} · `
-      : (isStories
-          ? 'Novo acontecimento · '
-          : (isEras
-              ? 'Nova era · '
-              : (isItens ? 'Novo item em ' : (isRacas ? 'Nova raça em ' : (isBestiario ? 'Nova criatura em ' : 'Nova história em ')))));
-    const heroEyebrow = editing ? `EDITAR · ${theme.label}` : `CRIAR · ${theme.label}`;
-    const cancelHref = editing ? `#/${tabId}/${entryId}` : `#/${tabId}`;
-
-    const initial = editing ? {
-      title: existingEntry.title || '',
-      summary: existingEntry.summary || '',
-      bodyHtml: existingEntry.bodyHtml || (existingEntry.body || []).map((p) => `<p>${escapeHtml(p)}</p>`).join(''),
-      tags: existingEntry.tags || [],
-      image: existingEntry.image || '',
-      imagePath: existingEntry.imagePath || '',
-      subtype: existingEntry.subtype || '',
-      fields: existingEntry.fields || {}
-    } : null;
-
-    const subtypeActiveKey = editing && initial.subtype ? initial.subtype : ITEM_SUBTYPE_KEYS[0];
-    const previewStyle = editing && initial.image
-      ? `background-image:url('${initial.image}')`
-      : '';
-
-    return `
-      <section class="cat-hero" style="--hue:${theme.hue}">
-        <div class="cat-hero__icon">${iconOf(tabId)}</div>
-        <div class="cat-hero__body">
-          <span class="cat-hero__eyebrow">${escapeHtml(heroEyebrow)}</span>
-          <h1 class="cat-hero__title">${escapeHtml(heroH1)}${escapeHtml(editing ? existingEntry.title : tab.title)}</h1>
-          <p class="cat-hero__tone">${escapeHtml(heroSubtitle)}</p>
-        </div>
-      </section>
-
-      <form class="create-form ${portrait ? 'create-form--portrait' : ''} ${isRacas ? 'race-creator' : ''} ${(isStories || isEras) ? 'narrative-creator' : ''}" id="createForm"
-            data-tab="${escapeHtml(tabId)}"
-            ${editing ? `data-edit-id="${escapeHtml(entryId)}"` : ''}
-            style="--hue:${theme.hue}" novalidate>
-        ${isRacas ? `
-        <aside class="race-creator__nav" aria-label="Etapas da criação de raça">
-          <header>
-            <span>${editing ? 'EDIÇÃO DO ATLAS' : 'NOVO REGISTRO'}</span>
-            <strong>${editing ? 'Revisar raça' : 'Criar raça'}</strong>
-            <p>Construa o povo capítulo por capítulo.</p>
-          </header>
-          <div class="race-creator__progress"><i data-race-wizard-progress></i></div>
-          <nav>
-            ${[
-              ['Identidade', 'Imagem, nome e natureza'],
-              ['Fisiologia', 'Corpo, sentidos e limites'],
-              ['Corpo e regras', 'Atributos, Mana e anatomia'],
-              ['Heranças', 'Aptidões e limitações'],
-              ['Presença no mundo', 'Territórios, culturas e crenças'],
-              ['Relato', 'Tags, história e revisão']
-            ].map(([label, hint], index) => `<button type="button" class="race-creator__step ${index === 0 ? 'is-active' : ''}" data-race-wizard-go="${index}" aria-current="${index === 0 ? 'step' : 'false'}"><b>${String(index + 1).padStart(2, '0')}</b><span><strong>${label}</strong><small>${hint}</small></span></button>`).join('')}
-          </nav>
-          <a href="${cancelHref}" class="race-creator__cancel">Cancelar e voltar</a>
-        </aside>
-        <div class="race-creator__mobile-progress" aria-live="polite"><span data-race-wizard-label>01 · Identidade</span><small data-race-wizard-count>1 de 6</small></div>
-        <section class="race-creator__page race-creator__page--identity" data-race-wizard-page="0">
-          <header class="race-creator__page-head"><b><i>I</i></b><span><small>PRIMEIRO CAPÍTULO</small><h2>Identidade do povo</h2><p>A imagem, o nome e a frase que tornam esta raça reconhecível no Atlas.</p></span></header>
-        ` : ''}
-        ${isItens ? `
-        <div class="create-form__field">
-          <label class="create-form__label">${hintedLabel('Tipo', 'Escolha o modelo do item para carregar os campos certos sem preencher dados desnecessários.')}</label>
-          <div class="subtype-tabs" id="subtypeTabs" role="tablist">
-            ${ITEM_SUBTYPE_KEYS.map((key) => `
-              <button type="button" class="subtype-tab ${key === subtypeActiveKey ? 'is-active' : ''}" data-subtype="${key}" role="tab"
-                      aria-selected="${key === subtypeActiveKey ? 'true' : 'false'}"
-                      data-tip="${escapeHtml(ITEM_SUBTYPE_HINTS[key] || '')}"
-                      aria-label="${escapeHtml(ITEM_SUBTYPES[key].label)}. ${escapeHtml(ITEM_SUBTYPE_HINTS[key] || '')}">
-                <span class="subtype-tab__icon">${ITEM_SUBTYPES[key].icon}</span>
-                <span class="subtype-tab__label">${escapeHtml(ITEM_SUBTYPES[key].label)}</span>
-              </button>
-            `).join('')}
-          </div>
-        </div>
-        ` : ''}
-
-        <div class="create-form__field">
-          <label class="create-form__label">${hintedLabel(banner.label, isItens ? 'Imagem 4:3 funciona melhor para cards e detalhes de item. Evite texto pequeno na arte.' : banner.hint)}</label>
-          <div class="banner-drop ${portrait ? 'banner-drop--portrait' : ''}" id="bannerDrop"
-               style="${bannerStyle}"
-               tabindex="0" role="button" aria-label="Selecionar imagem do banner">
-            <input type="file" accept="image/*" id="bannerInput" hidden>
-            <div class="banner-drop__preview" id="bannerPreview" ${editing && initial.image ? '' : 'hidden'} style="${previewStyle}"></div>
-            <div class="banner-drop__placeholder" id="bannerPlaceholder" ${editing && initial.image ? 'hidden' : ''}>
-              <svg viewBox="0 0 24 24" width="42" height="42" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 17l-5-5-9 9"/></svg>
-              <strong>Clique ou arraste uma imagem</strong>
-              <span>${escapeHtml(banner.hint)}</span>
-            </div>
-            <button type="button" class="banner-drop__clear" id="bannerClear" ${editing && initial.image ? '' : 'hidden'} aria-label="Remover imagem">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-            </button>
-          </div>
-        </div>
-
-        <div class="create-form__field">
-          <label class="create-form__label" for="titleInput">${isItens ? hintedLabel(titleLabel, 'Use um nome curto e distinto; ele aparece em listas, busca e inventário.') : escapeHtml(titleLabel)}</label>
-          <input type="text" id="titleInput" class="create-form__input" placeholder="${escapeHtml(titlePlaceholder)}" maxlength="120" required value="${editing ? escapeHtml(initial.title) : ''}">
-        </div>
-
-        <div class="create-form__field">
-          <label class="create-form__label" for="summaryInput">${isItens ? hintedLabel('Resumo (opcional)', 'Uma linha clara ajuda a reconhecer o item no inventário e nos resultados de busca.') : 'Resumo (opcional)'}</label>
-          <input type="text" id="summaryInput" class="create-form__input" placeholder="${escapeHtml(summaryPlaceholder)}" maxlength="200" value="${editing ? escapeHtml(initial.summary) : ''}">
-        </div>
-
-        ${isStories ? `
-        <section class="narrative-context" aria-labelledby="narrativeContextTitle">
-          <header><span>II</span><div><small>CONTEXTO TEMPORAL</small><h2 id="narrativeContextTitle">Onde o destino toca a história</h2><p>Esses campos posicionam o acontecimento no Cronoscópio.</p></div></header>
-          <div class="narrative-context__grid">
-            <label class="create-form__field" for="narrativeEra"><span class="create-form__label">Era</span><select class="create-form__input" id="narrativeEra" required><option value="">Selecione uma era</option>${narrativeEraEntries().map((era) => `<option value="${escapeHtml(era.id)}" ${editing && initial.fields.Era === era.id ? 'selected' : ''}>${escapeHtml(era.title)}</option>`).join('')}</select></label>
-            <label class="create-form__field" for="narrativeDate"><span class="create-form__label">Data no mundo</span><input class="create-form__input" id="narrativeDate" value="${editing ? escapeHtml(initial.fields['Data no mundo'] || '') : ''}" placeholder="Ex.: Ano 638 ou Décimo inverno"></label>
-            <label class="create-form__field" for="narrativePosition"><span class="create-form__label">Posição dentro da era <b data-narrative-position-label>${editing ? escapeHtml(initial.fields['Posição temporal'] ?? 50) : '50'}%</b></span><input id="narrativePosition" type="range" min="0" max="100" value="${editing ? escapeHtml(initial.fields['Posição temporal'] ?? 50) : '50'}"></label>
-            <label class="create-form__field" for="narrativeReality"><span class="create-form__label">Realidade</span><select class="create-form__input" id="narrativeReality"><option value="Cânone" ${!editing || initial.fields.Realidade !== 'Realidade alternativa' ? 'selected' : ''}>Linha principal</option><option ${editing && initial.fields.Realidade === 'Realidade alternativa' ? 'selected' : ''}>Realidade alternativa</option></select></label>
-            <label class="create-form__field" for="narrativeImportance"><span class="create-form__label">Natureza</span><select class="create-form__input" id="narrativeImportance">${['Vestígio','Descoberta','Pacto','Ascensão','Guerra','Catástrofe','Ruptura de era','Fim'].map((value) => `<option ${editing && initial.fields.Importância === value ? 'selected' : ''}>${value}</option>`).join('')}</select></label>
-            <label class="create-form__field" for="narrativeDivergence"><span class="create-form__label">Ponto de divergência</span><select class="create-form__input" id="narrativeDivergence"><option value="">Nenhum — linha principal</option>${narrativeEvents().filter((entry) => entry.id !== entryId && !narrativeIsBranch(entry)).map((entry) => `<option value="${escapeHtml(entry.id)}" ${editing && initial.fields['Ponto de divergência'] === entry.id ? 'selected' : ''}>${escapeHtml(entry.title)}</option>`).join('')}</select></label>
-          </div>
-        </section>` : ''}
-
-        ${isEras ? `
-        <section class="narrative-context" aria-labelledby="eraContextTitle">
-          <header><span>II</span><div><small>LIMITES DA ERA</small><h2 id="eraContextTitle">Um capítulo do mundo</h2><p>Ordem e limites organizam a leitura sem prender o calendário a números absolutos.</p></div></header>
-          <div class="narrative-context__grid">
-            <label class="create-form__field" for="eraOrder"><span class="create-form__label">Ordem</span><input class="create-form__input" id="eraOrder" type="number" min="1" value="${editing ? escapeHtml(initial.fields.Ordem || '') : narrativeEraEntries().length + 1}" required></label>
-            <label class="create-form__field" for="eraStart"><span class="create-form__label">Início</span><input class="create-form__input" id="eraStart" value="${editing ? escapeHtml(initial.fields.Início || '') : ''}" placeholder="Ex.: Antes do calendário"></label>
-            <label class="create-form__field" for="eraEnd"><span class="create-form__label">Fim</span><input class="create-form__input" id="eraEnd" value="${editing ? escapeHtml(initial.fields.Fim || '') : ''}" placeholder="Ex.: Ano 300"></label>
-            <label class="create-form__field" for="eraColor"><span class="create-form__label">Cor no Cronoscópio</span><input class="narrative-color" id="eraColor" type="color" value="${editing ? escapeHtml(initial.fields.Cor || '#a78bfa') : '#a78bfa'}"></label>
-          </div>
-        </section>` : ''}
-
-        ${isRacas ? '</section>' : ''}
-
-        ${isItens ? `
-        <div class="create-form__field">
-          <label class="create-form__label">${hintedLabel('Dossiê', 'Preencha só o que afeta regra, economia ou narrativa; campos vazios não aparecem na ficha do item.')}</label>
-          <div class="dossier-fields" id="dossierFields"></div>
-        </div>
-        ` : ''}
-
-        ${isSectioned && !isRacas ? `
-        <div class="create-form__field">
-          <label class="create-form__label">${isBestiario ? 'Ficha' : 'Dossiê'}</label>
-          ${raceDossierFormHTML(tabId, editing ? initial.fields : {})}
-        </div>
-        ` : ''}
-
-        ${isRacas ? raceDossierFormHTML(tabId, editing ? initial.fields : {}) : ''}
-
-        ${isRacas ? `
-        <section class="race-creator__page race-creator__page--story" data-race-wizard-page="5" hidden>
-          <header class="race-creator__page-head"><b><i>VI</i></b><span><small>ÚLTIMO CAPÍTULO</small><h2>Relato e revisão</h2><p>Organize as marcas de busca, escreva a história e confira o registro antes de salvar.</p></span></header>
-          <div class="race-creator__review" aria-live="polite">
-            <span class="section__eyebrow">PRÉVIA DO REGISTRO</span>
-            <div><strong data-race-review-name>${escapeHtml(editing ? initial.title : 'Raça sem nome')}</strong><small data-race-review-summary>${escapeHtml(editing && initial.summary ? initial.summary : 'Adicione uma frase de identidade.')}</small></div>
-            <dl><div><dt>Partes anatômicas</dt><dd data-race-review-parts>—</dd></div><div><dt>Aptidões</dt><dd data-race-review-abilities>—</dd></div><div><dt>Vínculos</dt><dd data-race-review-relations>—</dd></div></dl>
-          </div>
-        ` : ''}
-
-        <div class="create-form__field">
-          <label class="create-form__label">Tags</label>
-          <div class="tag-builder" id="tagBuilder">
-            <div class="tag-builder__row">
-              <input type="text" id="tagNameInput" class="create-form__input tag-builder__name" placeholder="Ex.: Tempo, Fome, Reino" maxlength="32" autocomplete="off">
-              <label class="tag-builder__color" title="Cor da nova tag">
-                <span id="tagColorPreview" style="background:${DEFAULT_TAG_COLOR}"></span>
-                <input type="color" id="tagColorInput" value="${DEFAULT_TAG_COLOR}" aria-label="Cor da nova tag">
-              </label>
-              <button type="button" class="btn btn-ghost tag-builder__add" id="tagAddBtn">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-                <span>Adicionar</span>
-              </button>
-            </div>
-            <div class="tag-builder__suggestions tag-suggest" id="tagSuggestions" aria-live="polite"></div>
-            <div class="tag-builder__list" id="tagList" aria-live="polite"></div>
-          </div>
-        </div>
-
-        <div class="create-form__field">
-          <label class="create-form__label">${isItens ? hintedLabel(descLabel, 'Use este espaço para lore, aparência, origem e consequências que não cabem no dossiê técnico.') : escapeHtml(descLabel)}</label>
-          ${editorToolbarHTML(editing ? initial.bodyHtml : '')}
-        </div>
-
-        ${isRacas ? '</section>' : ''}
-
-        ${isRacas ? `
-        <div class="race-creator__controls">
-          <button type="button" class="btn btn-ghost" data-race-wizard-prev hidden>
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5m7-7-7 7 7 7"/></svg><span>Anterior</span>
-          </button>
-          <span><b data-race-wizard-current>01</b><small>/ 06</small></span>
-          <button type="button" class="btn btn-primary" data-race-wizard-next><span>Próximo capítulo</span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button>
-        </div>
-        ` : ''}
-
-        <div class="create-form__actions ${isRacas ? 'race-creator__final-actions' : ''}" ${isRacas ? 'data-race-wizard-page="5" hidden' : ''}>
-          <a href="${cancelHref}" class="btn btn-ghost">Cancelar</a>
-          ${isStories ? '<button type="button" class="btn btn-ghost" data-story-preview>Visualizar como leitor</button>' : ''}
-          <button type="submit" class="btn btn-primary" id="createSave">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-            <span>${escapeHtml(saveLabel)}</span>
-          </button>
-        </div>
-      </form>
-    `;
+  function viewCreate(tabId, entryId) {
+    if (!podeEscrever(tabId)) return viewForbidden();
+    if (!isCreatable(tabId) || !LIVRO_EM_BLOCOS[tabId]) return viewNotFound(tabId);
+    const entry = entryId ? entryById(entryId) : null;
+    if (entryId && (!entry || canonicalTabId(entry.tab) !== canonicalTabId(tabId))) return viewNotFound(entryId);
+    return viewOficina(tabId, { entry, ...(entry ? { voltar: `#/${tabId}/${encodeURIComponent(entry.id)}`, voltarNome: entry.title } : {}) });
   }
 
   /* ── MAGIAS: criação / edição ─────────────────── */
   /* ── PARTES EM BLOCOS ─────────────────────────────
      Criar, lista e página saem de assets/js/blocos.js; as regras, de assets/js/sistemas/arcano.js. */
-  const LIVRO_EM_BLOCOS = { Magias: ARCANO.partes.magia };
-  const valorDoLivro = (e) => LIVRO_EM_BLOCOS[canonicalTabId(e.tab)].ler(e, {
-    combate: combatOfEntry(e).combat, notas: normalizeSpellEffects(e.fields), escopos: spellScopeEntries(e.fields)
+  const LIVRO_EM_BLOCOS = ARCANO.partes;
+  const podeEscrever = (tab) => (tab === 'Itens' ? auth.isPlatina : auth.isAdmin);
+  const nova = (def) => `Nov${def.artigo || 'a'} ${def.nome}`;
+  const rotaMesa = (mesaId, tab) => `#/Mesas/${encodeURIComponent(mesaId)}/${tab.toLowerCase()}`;
+  const nomesDe = (tab) => entriesIn(tab).map((e) => [e.id, e.title]).sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'pt-BR'));
+  Object.assign(ArcanoBlocos.ganchos, {
+    rico: (html) => editorToolbarHTML(html), ligarRico: () => bindEditor(), limpa: (html) => sanitizeHtml(html), fonte: nomesDe,
+    magia: (id) => abilityFromMagicEntry(entryById(id))
   });
+  /* O que cada parte precisa além da própria entrada, já entendendo os formatos antigos. */
+  const habilidadesDe = (lista) => (Array.isArray(lista) ? lista : []).flatMap((bruto) => normalizeBeastAbilities([bruto]).map((a) => ({ a, c: combatOfAbility(a).combat, bruto })));
+  const LIDO = {
+    Magias: (e, f) => ({ combate: combatOfEntry(e).combat, notas: normalizeSpellEffects(f), escopos: spellScopeEntries(f) }),
+    Itens: (e, f) => ({ combate: combatOfEntry(e).combat, tipo: itemTypeOf(e), campo: (k) => itemFieldValue(f, k) }),
+    Bestiario: (e, f) => ({ da: beastDaAttribute(f), vida: beastHpPartsForView(f), habilidades: habilidadesDe(f.Habilidades),
+      drops: (Array.isArray(f.Drops) ? f.Drops : []).flatMap((bruto) => normalizeBeastDrops([bruto]).map((d) => ({ d, bruto }))) }),
+    Racas: (e, f) => ({ atributos: normalizeRaceAttributes(f), vida: raceAnatomy(f), relacoes: normalizeRaceRelations(f), habilidades: habilidadesDe(Array.isArray(f.Aptidoes) ? f.Aptidoes : normalizeRaceAbilities(f)) })
+  };
+  const valorDoLivro = (e) => { const tab = canonicalTabId(e.tab); return LIVRO_EM_BLOCOS[tab].ler(e, LIDO[tab]?.(e, e.fields || {})); };
+  /* Junta o que o painel gravou com o que já existia: campo desconhecido fica, campo esvaziado sai. */
+  function entradaDoPainel(tab, def, v, antes, existing) {
+    const out = def.gravar(v, antes);
+    if ('Combate' in out.fields) out.fields.Combate = normalizeCombat(out.fields.Combate);
+    const fields = { ...(existing?.fields || {}), ...out.fields };
+    Object.keys(fields).forEach((k) => { if (fields[k] === undefined || def.velhos?.includes(k)) delete fields[k]; });
+    return { ...(existing || {}), tags: existing?.tags || [], bodyHtml: existing?.bodyHtml || '', ...out, tab, fields };
+  }
 
-  function viewOficina(tabId, { entry = null, mesaId = '', voltar = `#/${tabId}`, voltarNome = tabById(tabId).title } = {}) {
-    const def = LIVRO_EM_BLOCOS[tabId];
-    const lido = entry ? combatOfEntry(entry) : null;
+  /* npc: a criatura é da mesa, não do livro. */
+  function viewOficina(tabId, { entry = null, mesaId = '', npc = false, voltar = `#/${tabId}`, voltarNome = tabById(tabId).title } = {}) {
+    const def = LIVRO_EM_BLOCOS[tabId], lido = entry ? combatOfEntry(entry) : null;
     return ArcanoBlocos.form({
       def, valor: entry ? valorDoLivro(entry) : ArcanoBlocos.novo(def),
-      titulo: entry ? `Editar ${entry.title}` : `Nova ${def.nome}`,
+      titulo: entry ? `Editar ${entry.title}` : npc ? 'Novo NPC' : nova(def),
       voltar, voltarNome, avisos: lido?.derived ? lido.doubts : [],
-      dados: `data-tab="${escapeHtml(tabId)}" data-edit-id="${escapeHtml(entry?.id || '')}" data-codex-mesa="${escapeHtml(mesaId)}"`
+      dados: `data-tab="${escapeHtml(tabId)}" data-edit-id="${escapeHtml(entry?.id || '')}" data-codex-mesa="${escapeHtml(mesaId)}" ${npc ? 'data-npc' : ''}`
     });
   }
 
@@ -4608,9 +2971,9 @@
     const form = document.querySelector('[data-oficina][data-tab]');
     if (!form || form.dataset.bound) return;
     form.dataset.bound = '1';
-    const { tab, editId, codexMesa } = form.dataset;
+    const { tab, editId, codexMesa: mesaId } = form.dataset, npc = 'npc' in form.dataset;
     const def = LIVRO_EM_BLOCOS[tab];
-    const existing = editId ? (codexMesa ? CODEX_INDEX.get(editId) : entryById(editId)) : null;
+    const existing = !editId ? null : npc ? (MESA_NPCS[mesaId] || []).find((n) => n.id === editId) : mesaId ? CODEX_INDEX.get(editId) : entryById(editId);
     const antes = existing ? valorDoLivro(existing) : null;
     ArcanoBlocos.ligar(form, {
       def, valor: existing ? valorDoLivro(existing) : ArcanoBlocos.novo(def),
@@ -4620,64 +2983,116 @@
       },
       salvar: async (v, file) => {
         if (!sb) throw new Error('sem ligação com o banco.');
-        const out = def.gravar(v, antes);
-        out.fields.Combate = normalizeCombat(out.fields.Combate);
-        /* Mantém campos que o formulário não edita (Era, Linhagem…). */
-        const entry = { ...(existing || {}), ...out, tab, tags: [], bodyHtml: '', fields: { ...(existing?.fields || {}), ...out.fields } };
-        const ficaImagem = v.blocos.includes('imagem') && v.imagem.url;
-        const novoId = existing ? existing.id : uniqueId(slugify(out.title));
-        let sobra = '';
-        if (file && ficaImagem) {
-          const up = await uploadBanner(file, codexMesa ? `mesas/${codexMesa}/magias/magia` : `${def.pasta}/${novoId}`);
-          sobra = existing?.imagePath || '';
-          entry.image = up.url; entry.imagePath = up.path;
-        } else if (!ficaImagem) { sobra = existing?.imagePath || ''; entry.image = ''; entry.imagePath = ''; }
-        if (codexMesa) {
-          await saveMesaCodex(codexMesa, def.nome, entry, !!existing);
-          location.hash = `#/Mesas/${encodeURIComponent(codexMesa)}/magias`;
-          return;
+        if (existing && !mesaId && !existing.detailLoaded) throw new Error('o texto desta página não carregou inteiro. Recarregue e tente de novo.');
+        const novoId = existing ? existing.id : uniqueId(slugify(v.base.nome));
+        const subidas = []; // imagens novas: saem se o banco recusar
+        try {
+          const editor = document.getElementById('rtEditor');
+          if (editor && v.texto.html !== (antes?.texto.html ?? '')) {
+            const pronto = await prepareInlineImages(editor, mesaId ? `${mesaId}/npcs` : novoId, mesaId ? 'mesas' : 'stories');
+            subidas.push(...pronto.uploadedPaths);
+            v.texto.html = pronto.html;
+          }
+          const entry = entradaDoPainel(tab, def, v, antes, existing);
+          const ficaImagem = v.blocos.includes('imagem') && v.imagem.url;
+          let sobra = '';
+          if (file && ficaImagem) {
+            const up = await uploadBanner(file, npc ? `mesas/${mesaId}/npcs/retrato` : mesaId ? `mesas/${mesaId}/${tab.toLowerCase()}/${def.nome}` : `${def.pasta}/${novoId}`);
+            subidas.push(up.path);
+            sobra = existing?.imagePath || '';
+            entry.image = up.url; entry.imagePath = up.path;
+          } else if (!ficaImagem) { sobra = existing?.imagePath || ''; entry.image = ''; entry.imagePath = ''; }
+          let volta = `#/${tab}/${encodeURIComponent(novoId)}`;
+          if (npc) volta = `#/Mesas/${encodeURIComponent(mesaId)}/npcs/${encodeURIComponent((await saveMesaNpc(mesaId, existing, entry)).id)}`;
+          else if (mesaId) { await saveMesaCodex(mesaId, def.nome, entry, !!existing); volta = rotaMesa(mesaId, tab); }
+          else if (existing) { await updateUserEntry(entry); ARCHIVE.entries[ARCHIVE.entries.indexOf(existing)] = entry; }
+          else {
+            Object.assign(entry, { id: novoId, createdAt: Date.now(), isUserCreated: true, fieldsLoaded: true, detailLoaded: true });
+            await persistUserEntry(entry);
+            ARCHIVE.entries.push(entry);
+          }
+          /* Cópia do livro usa a imagem do livro: essa não se apaga. */
+          if (sobra && !existing.sourceId) await removeBanner(sobra);
+          location.hash = volta;
+        } catch (err) {
+          for (const caminho of subidas) await removeBanner(caminho);
+          throw err;
         }
-        if (existing) {
-          await updateUserEntry(entry);
-          const i = ARCHIVE.entries.indexOf(existing);
-          if (i >= 0) ARCHIVE.entries[i] = entry;
-          if (sobra) await removeBanner(sobra);
-        } else {
-          Object.assign(entry, { id: novoId, createdAt: Date.now(), isUserCreated: true });
-          try { await persistUserEntry(entry); }
-          catch (err) { if (entry.imagePath) await removeBanner(entry.imagePath); throw err; }
-          ARCHIVE.entries.push(entry);
-        }
-        location.hash = `#/${tab}/${encodeURIComponent(entry.id)}`;
       }
     });
   }
 
-  const emOrdem = (tabId) => entriesIn(tabId).slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || String(a.title || '').localeCompare(String(b.title || ''), 'pt-BR'));
-
-  function viewAcervo(tabId) {
-    const def = LIVRO_EM_BLOCOS[tabId], titulo = tabById(tabId).title;
+  /* Itens por tipo, histórias pela linha do tempo, o resto na ordem em que entrou. */
+  const lugar = (e) => {
+    const f = e.fields || {};
+    if (e.tab === 'Itens') return ITEM_TYPE_KEYS.indexOf(itemTypeOf(e));
+    if (e.tab === 'Eras') return Number(f.Ordem) || 0;
+    return e.tab === 'Historias' ? (Number(entryById(f.Era)?.fields?.Ordem) || 99) * 1000 + (Number(f['Posição temporal']) || 0) : 0;
+  };
+  const emOrdem = (tabId) => entriesIn(tabId).slice().sort((a, b) => lugar(a) - lugar(b) || (a.createdAt || 0) - (b.createdAt || 0) || String(a.title || '').localeCompare(String(b.title || ''), 'pt-BR'));
+  const botoesJson = (tabId, mesa) => ['Importar', 'Exportar'].map((nome) => `<button type="button" class="bt" data-json="${nome.toLowerCase()}" data-tab="${escapeHtml(tabId)}" data-mesa="${escapeHtml(mesa?.id || '')}">${nome}</button>`).join('');
+  /* mesa: a lista daquela campanha no lugar da do livro. */
+  function viewAcervo(tabId, mesa = null) {
+    const def = LIVRO_EM_BLOCOS[tabId], titulo = tabById(tabId).title, kind = def.nome, base = mesa ? rotaMesa(mesa.id, tabId) : `#/${tabId}`;
+    const escreve = mesa ? mesa.role === 'mestre' : isCreatable(tabId) && podeEscrever(tabId);
     return ArcanoBlocos.lista({
-      id: tabId, titulo, filtros: def.filtros,
-      criar: isCreatable(tabId) && auth.isAdmin ? `#/${tabId}/criar` : '', criarNome: `Nova ${def.nome}`,
-      vazio: `Nenhuma ${def.nome} no livro ainda.`,
-      pecas: emOrdem(tabId).map((e) => {
+      id: base, titulo: mesa ? `${titulo} da mesa` : titulo, filtros: def.filtros, frase: def.leitura,
+      acoes: `${mesa && escreve ? `<button type="button" class="bt" data-codex-import="${kind}">Trazer do livro</button>` : ''}${escreve && auth.isPlatina ? botoesJson(tabId, mesa) : ''}`,
+      criar: escreve ? `${base}/criar` : '', criarNome: nova(def),
+      vazio: mesa ? `Nenhum${def.artigo === 'o' ? '' : 'a'} ${def.nome} nesta mesa ainda.` : `Nenhum${def.artigo === 'o' ? '' : 'a'} ${def.nome} no livro ainda.`,
+      pecas: (mesa ? mesaCodex(mesa.id, kind) : emOrdem(tabId)).map((e) => {
         const v = valorDoLivro(e), carta = def.carta(v);
-        return { href: `#/${tabId}/${encodeURIComponent(e.id)}`, carta, filtros: v.base, busca: [e.title, e.summary, carta.frase, ...def.marcas(v), ...fieldSearchValues(e.fields || {})].join(' ') };
+        return { href: `${base}/${encodeURIComponent(e.id)}`, carta, filtros: def.filtrar ? def.filtrar(v) : v.base, busca: [e.title, e.summary, carta.frase, ...def.marcas(v), ...fieldSearchValues(e.fields || {})].join(' ') };
       })
     });
   }
 
-  function viewFolha(tabId, e) {
-    const def = LIVRO_EM_BLOCOS[tabId], v = valorDoLivro(e), mestre = e.isUserCreated && auth.isAdmin;
-    const todas = emOrdem(tabId), i = todas.findIndex((x) => x.id === e.id);
-    const vizinha = (passo) => { const x = todas.length > 1 && i >= 0 ? todas[(i + passo + todas.length) % todas.length] : null; return x && { href: `#/${tabId}/${encodeURIComponent(x.id)}`, nome: x.title }; };
-    return ArcanoBlocos.pagina({
-      c: def.carta(v), marcas: def.marcas(v), partes: def.partes(v),
-      voltar: `#/${tabId}`, voltarNome: tabById(tabId).title, antes: vizinha(-1), depois: vizinha(1),
-      nota: mestre && combatOfEntry(e).derived ? 'Esta regra foi lida do texto antigo. Edite, confira e salve para confirmar.' : '',
-      acoes: mestre ? `<a class="bt" href="#/${tabId}/${encodeURIComponent(e.id)}/editar">Editar ${escapeHtml(def.nome)}</a><button type="button" class="bt bt--vazio" data-delete-entry="${escapeHtml(e.id)}">Apagar</button>` : ''
+  /* Importar e exportar em JSON (assets/js/blocos-json.js): só Platina. */
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-json]');
+    if (!b || !auth.isPlatina) return;
+    const { tab, mesa } = b.dataset, def = LIVRO_EM_BLOCOS[tab], parte = tabById(tab).title;
+    /* A lista carrega sem os textos longos: sem eles, importar apagaria o que falta. */
+    b.disabled = true;
+    const inteiro = mesa || !sb || await loadTabFull(tab);
+    b.disabled = false;
+    if (!inteiro) { toast('Não consegui carregar tudo desta parte. Tente de novo.'); return; }
+    const itens = (mesa ? mesaCodex(mesa, def.nome) : emOrdem(tab)).map((x) => ({ id: x.id, v: valorDoLivro(x), nota: !combatOfEntry(x).derived || !combatOfEntry(x).combat ? '' : 'a regra foi lida do texto antigo: importar confirma essa leitura' }));
+    if (b.dataset.json === 'exportar') { ArcanoJson.exportar({ def, parte, itens }); return; }
+    ArcanoJson.importar({
+      def, parte, atuais: itens, fim: () => render(true),
+      gravar: async ({ v, atual }) => {
+        if (!sb) throw new Error('sem ligação com o banco.');
+        const existing = atual ? (mesa ? CODEX_INDEX.get(atual.id) : entryById(atual.id)) : null;
+        const entry = entradaDoPainel(tab, def, v, atual?.v, existing);
+        /* A imagem antiga continua guardada: dá para voltar atrás importando a cópia. */
+        const url = v.blocos.includes('imagem') ? v.imagem.url : '';
+        if (url !== (existing?.image || '')) { entry.image = url; entry.imagePath = ''; }
+        if (mesa) { await saveMesaCodex(mesa, def.nome, entry, !!existing); return; }
+        if (existing) {
+          await updateUserEntry(entry);
+          ARCHIVE.entries[ARCHIVE.entries.indexOf(existing)] = entry;
+        } else {
+          Object.assign(entry, { id: uniqueId(slugify(entry.title)), createdAt: Date.now(), isUserCreated: true, fieldsLoaded: true, detailLoaded: true });
+          await persistUserEntry(entry);
+          ARCHIVE.entries.push(entry);
+        }
+      }
     });
+  });
+
+  function viewFolha(tabId, e, mesa = null) {
+    const def = LIVRO_EM_BLOCOS[tabId], v = valorDoLivro(e), base = mesa ? rotaMesa(mesa.id, tabId) : `#/${tabId}`;
+    const mestre = mesa ? mesa.role === 'mestre' : e.isUserCreated && podeEscrever(tabId);
+    const todas = mesa ? mesaCodex(mesa.id, def.nome) : emOrdem(tabId), i = todas.findIndex((x) => x.id === e.id);
+    const vizinha = (passo) => { const x = todas.length > 1 && i >= 0 ? todas[(i + passo + todas.length) % todas.length] : null; return x && { href: `${base}/${encodeURIComponent(x.id)}`, nome: x.title }; };
+    const folha = ArcanoBlocos.pagina({
+      c: def.carta(v), marcas: [...def.marcas(v), ...(mesa && e.sourceId ? ['veio do livro'] : [])], partes: [...def.partes(v), ...(tabId === 'Eras' ? [{ titulo: 'Histórias desta era', itens: emOrdem('Historias').filter((x) => x.fields?.Era === e.id).map((x) => ({ nome: x.title, href: `#/Historias/${encodeURIComponent(x.id)}`, meta: x.fields['Data no mundo'], texto: x.summary })) }] : [])], artigo: def.artigo || 'a', leitura: def.leitura,
+      voltar: base, voltarNome: mesa ? `${tabById(tabId).title} da mesa` : tabById(tabId).title, antes: vizinha(-1), depois: vizinha(1),
+      nota: mestre && combatOfEntry(e).derived && combatOfEntry(e).combat ? 'Esta regra foi lida do texto antigo. Edite, confira e salve para confirmar.' : '',
+      acoes: mestre ? `<a class="bt" href="${base}/${encodeURIComponent(e.id)}/editar">Editar ${escapeHtml(def.nome)}</a><button type="button" class="bt bt--vazio" ${mesa ? 'data-codex-del' : 'data-delete-entry'}="${escapeHtml(e.id)}">Apagar</button>` : ''
+    });
+    return mesa ? `<div data-mesa-id="${escapeHtml(mesa.id)}">${folha}</div>` : folha;
   }
 
   /* ── EDIT INDEX VIEW ──────────────────────────── */
@@ -4722,787 +3137,9 @@
     `;
   }
 
-  /* ── ENTRY DETAIL VIEW ────────────────────────── */
-  function storyReaderView(entry, { draft = false } = {}) {
-    const fields = entry.fields || {};
-    const era = entryById(fields.Era);
-    const tags = sanitizeTags(entry.tags);
-    const branch = narrativeIsBranch(entry);
-    const related = entriesIn('Historias').filter((item) => item.id !== entry.id && item.fields?.Era === fields.Era).slice(0, 3);
-    const body = entry.bodyHtml
-      ? sanitizeHtml(entry.bodyHtml)
-      : (entry.body || []).map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('');
-    const edit = (!draft && entry.isUserCreated && auth.isAdmin) ? `<a class="btn btn-ghost" href="#/Historias/${encodeURIComponent(entry.id)}/editar">Editar história</a>` : '';
-    const remove = (!draft && entry.isUserCreated && auth.isAdmin) ? `<button type="button" class="btn btn-ghost story-reader__delete" data-delete-entry="${escapeHtml(entry.id)}">Apagar</button>` : '';
-    return `
-      <article class="story-reader ${draft ? 'story-reader--draft' : ''}" data-story-reader>
-        <div class="story-reader__progress"><i data-reading-progress></i></div>
-        <header class="story-reader__hero ${entry.image ? '' : 'is-fallback'}">
-          ${entry.image ? `<img src="${escapeHtml(entry.image)}" alt="" decoding="async">` : ''}
-          <div class="story-reader__shade"></div>
-          <div class="story-reader__nav"><a href="#/Eras">← Linha do tempo</a><button type="button" data-reader-focus aria-pressed="false">Modo focado</button></div>
-          <div class="story-reader__heading">
-            <span class="section__eyebrow">${escapeHtml(era?.title || 'ERA NÃO CLASSIFICADA')} · ${escapeHtml(fields['Data no mundo'] || 'SEM DATA')}</span>
-            <h1>${escapeHtml(entry.title || 'História sem título')}</h1>
-            ${entry.summary ? `<p>${escapeHtml(entry.summary)}</p>` : ''}
-            <div>${draft ? '<span>PRÉVIA DO RASCUNHO</span>' : ''}<span>${branch ? 'REALIDADE ALTERNATIVA' : 'CÂNONE'}</span>${fields.Importância ? `<span>${escapeHtml(fields.Importância)}</span>` : ''}</div>
-          </div>
-        </header>
-        <div class="story-reader__layout">
-          <aside class="story-reader__context">
-            <span class="section__eyebrow">POSIÇÃO NO TEMPO</span>
-            <h2>${escapeHtml(era?.title || 'Não classificada')}</h2>
-            <p>${escapeHtml(fields['Data no mundo'] || 'Data não definida')}</p>
-            <div class="story-reader__mini-time"><i style="--position:${narrativePosition(entry)}%"></i></div>
-            <a href="#/Eras">Ver no Cronoscópio</a>
-            ${tags.length ? `<div>${tags.map((tag) => tagChipHTML(tag, 'story-tag')).join('')}</div>` : ''}
-          </aside>
-          <main class="story-reader__prose entry__body--rich">
-            <span class="section__eyebrow">${draft ? 'CRÔNICA EM REVISÃO' : 'RELATO PRESERVADO'}</span>
-            <div class="rt-content">${body || '<p>Esta história ainda não recebeu seu relato.</p>'}</div>
-            <footer><span>FIM DO REGISTRO</span><h2>A história termina aqui — por enquanto.</h2></footer>
-          </main>
-          <aside class="story-reader__relations">
-            <span class="section__eyebrow">OUTRAS CICATRIZES</span>
-            ${related.map((item) => `<a href="#/Historias/${encodeURIComponent(item.id)}"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.fields?.['Data no mundo'] || '')}</small></a>`).join('') || '<p>Nenhuma história relacionada nesta era.</p>'}
-          </aside>
-        </div>
-        <footer class="story-reader__actions">${edit}${remove}<a class="btn btn-ghost" href="#/Historias">Voltar às histórias</a></footer>
-      </article>`;
-  }
-
-  function viewEntry(tabId, entryId, npcCtx) {
-    const e = npcCtx ? npcCtx.entry : entryById(entryId);
-    if (!e || e.tab !== tabId) return viewNotFound(entryId);
-    if (tabId === 'Itens' && !npcCtx) return viewItemEntry(e);
-    if (LIVRO_EM_BLOCOS[tabId]) return viewFolha(tabId, e);
-    if (tabId === 'Historias') return storyReaderView(e);
-    const theme = themeOf(tabId);
-    const tab = tabById(tabId);
-    const fields = Object.entries(e.fields || {});
-    const related = npcCtx ? [] : ARCHIVE.entries.filter((x) => x.tab === tabId && x.id !== e.id).slice(0, 3);
-    const tags = sanitizeTags(e.tags);
-    const portrait = isPortrait(tabId);
-    const subtypeName = e.subtype ? subtypeLabel(e.subtype) : null;
-
-    const bodyMarkup = e.bodyHtml
-      ? `<div class="entry__body entry__body--rich">
-           <span class="section__eyebrow">${tabId === 'Itens' ? 'DESCRIÇÃO' : 'RELATO'}</span>
-           <div class="rt-content">${sanitizeHtml(e.bodyHtml)}</div>
-         </div>`
-      : (e.body || []).length
-        ? `<div class="entry__body">
-             <span class="section__eyebrow">${tabId === 'Itens' ? 'DESCRIÇÃO' : 'RELATO'}</span>
-             ${e.body.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
-           </div>`
-        : '';
-
-    const subtypeIcon = (e.subtype && ITEM_SUBTYPES[e.subtype]) ? ITEM_SUBTYPES[e.subtype].icon : '';
-    const isRacas = tabId === 'Racas';
-    const isBestiario = tabId === 'Bestiario';
-    const isSectioned = isSectionedTab(tabId);
-
-    function dossierValueHTML(key, value) {
-      if (key === 'Perigo') {
-        return `<span class="rarity-chip ${threatCssClass(value)}">${escapeHtml(value)}</span>`;
-      }
-      if (key === 'Raridade') {
-        const k = normalize(value);
-        let cls = 'rarity-chip rarity-chip--default';
-        if (/comum/.test(k) && !/inco/.test(k)) cls = 'rarity-chip rarity-chip--common';
-        else if (/incomum/.test(k)) cls = 'rarity-chip rarity-chip--uncommon';
-        else if (/raro|rara/.test(k)) cls = 'rarity-chip rarity-chip--rare';
-        else if (/epico|epica/.test(k)) cls = 'rarity-chip rarity-chip--epic';
-        else if (/lendar/.test(k)) cls = 'rarity-chip rarity-chip--legendary';
-        else if (/unico|unica/.test(k)) cls = 'rarity-chip rarity-chip--unique';
-        return `<span class="${cls}">${escapeHtml(value)}</span>`;
-      }
-      return escapeHtml(value);
-    }
-
-    function renderItensDossier() {
-      const itemFields = e.fields || {};
-      const baseFields = itemBaseFieldEntries(itemFields);
-      const extraFields = normalizeItemExtraFields(itemFields.Campos);
-      const combatRead = combatSectionHTML(e);
-      if (!baseFields.length && !extraFields.length && !combatRead) return '';
-      return `
-        <aside class="entry__dossier-side">
-          <header class="entry__dossier-head">
-            ${subtypeIcon ? `<span class="entry__dossier-icon" aria-hidden="true">${subtypeIcon}</span>` : ''}
-            <div>
-              <span class="section__eyebrow">DOSSIÊ</span>
-              ${subtypeName ? `<span class="entry__dossier-subtype">${escapeHtml(subtypeName)}</span>` : ''}
-            </div>
-          </header>
-          ${baseFields.length ? `
-            <dl class="meta-list">
-              ${baseFields.map(([k, v]) => `
-                <div class="meta-row">
-                  <dt>${escapeHtml(k)}</dt>
-                  <dd>${dossierValueHTML(k, v)}</dd>
-                </div>
-              `).join('')}
-            </dl>
-          ` : ''}
-          ${extraFields.length ? `
-            <div class="item-extra-view">
-              <span class="section__eyebrow">CAMPOS</span>
-              <dl class="meta-list">
-                ${extraFields.map((field) => `
-                  <div class="meta-row">
-                    <dt>${escapeHtml(field.key)}</dt>
-                    <dd>${dossierValueHTML(field.key, field.value)}</dd>
-                  </div>
-                `).join('')}
-              </dl>
-            </div>
-          ` : ''}
-          ${combatRead ? `<div class="item-extra-view"><span class="section__eyebrow">NO GRID</span>${combatRead}</div>` : ''}
-        </aside>
-      `;
-    }
-
-    function renderVitalsCard(section, data, sectionHead) {
-      // Bestiário: HP anatômico + defesas do sistema, Mana como callout.
-      const hpParts = beastHpPartsForView(data);
-      const stats = BEAST_VITALS.filter((k) => data[k] != null && data[k] !== '');
-      const hasMana = data['Mana'] != null && data['Mana'] !== '';
-      if (!hpParts.length && !stats.length && !hasMana) return '';
-      return `
-        <aside class="entry__dossier-side dossier-card--hpmp">
-          ${sectionHead}
-          ${(hpParts.length || stats.length) ? `
-            <div class="hp-grid">
-              ${hpParts.map((part) => `
-                <div class="hp-part">
-                  <span class="hp-part__name">${escapeHtml(part.name)}</span>
-                  <span class="hp-part__value">${escapeHtml(String(part.hp))}<em>HP</em></span>
-                </div>
-              `).join('')}
-              ${stats.map((k) => `
-                <div class="hp-part">
-                  <span class="hp-part__name">${escapeHtml(k)}</span>
-                  <span class="hp-part__value">Nível ${beastDefenseLevel(data, k)}<em>${beastDefensePercent(beastDefenseLevel(data, k))}%</em></span>
-                </div>
-              `).join('')}
-            </div>
-          ` : ''}
-          ${hasMana ? `
-            <div class="mana-callout">
-              <span class="mana-callout__rune" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1.5 3 4 5 7 6-3 1-5.5 3-7 6-1.5-3-4-5-7-6 3-1 5.5-3 7-6z"/><circle cx="12" cy="14" r="1.5"/></svg>
-              </span>
-              <span class="mana-callout__label">MANA</span>
-              <strong class="mana-callout__value">${escapeHtml(String(data['Mana']))}</strong>
-            </div>
-          ` : ''}
-        </aside>
-      `;
-    }
-
-    function renderBeastAttributesCard(section, data, sectionHead) {
-      const attrs = normalizeBeastAttributes(data['Atributos'], false);
-      const hasAny = Object.keys(attrs).length > 0;
-      if (!hasAny) return '';
-      return `
-        <aside class="entry__dossier-side beast-attr-card">
-          ${sectionHead}
-          <div class="beast-attr-grid">
-            ${CHAR_ATTRIBUTES.map((attr) => {
-              const score = attrs[attr] != null ? attrs[attr] : CHAR_ATTR_BASE;
-              return `
-                <div class="beast-attr">
-                  <span class="beast-attr__name">${escapeHtml(attr)}</span>
-                  <strong class="beast-attr__score">${beastDiceForScore(score)}d6</strong>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </aside>
-      `;
-    }
-
-    function renderBeastDropsCard(section, data, sectionHead) {
-      const drops = normalizeBeastDrops(data['Drops']);
-      const spoil = data['Espólio'] || data['Espolio'] || '';
-      if (!drops.length && !spoil) return '';
-      return `
-        <aside class="entry__dossier-side beast-drops-card">
-          ${sectionHead}
-          ${drops.length ? `
-            <ul class="beast-drop-list">
-              ${drops.map((drop) => {
-                const linked = drop.refId && entryById(drop.refId);
-                const name = drop.name || 'Item';
-                return `
-                  <li class="beast-drop-item">
-                    <div class="beast-drop-item__main">
-                      ${linked
-                        ? `<a href="#/Itens/${encodeURIComponent(drop.refId)}" class="beast-drop-item__name">${escapeHtml(name)}</a>`
-                        : `<span class="beast-drop-item__name">${escapeHtml(name)}</span>`}
-                      ${drop.summary ? `<span class="beast-drop-item__summary">${escapeHtml(drop.summary)}</span>` : ''}
-                    </div>
-                    <div class="beast-drop-item__meta">
-                      ${drop.quantity ? `<span>${escapeHtml(drop.quantity)}</span>` : ''}
-                      ${drop.chance ? `<span>${escapeHtml(drop.chance)}%</span>` : ''}
-                    </div>
-                    ${drop.note ? `<p class="beast-drop-item__note">${escapeHtml(drop.note)}</p>` : ''}
-                  </li>
-                `;
-              }).join('')}
-            </ul>
-          ` : ''}
-          ${spoil ? `<p class="beast-spoil-note">${escapeHtml(spoil)}</p>` : ''}
-        </aside>
-      `;
-    }
-
-    function renderBeastAbilitiesCard(section, data, sectionHead) {
-      const abilities = normalizeBeastAbilities(data['Habilidades']);
-      if (!abilities.length) return '';
-      return `
-        <aside class="entry__dossier-side beast-abilities-card">
-          ${sectionHead}
-          <div class="beast-ability-list">
-            ${abilities.map((ability, index) => {
-              const hasCodex = ability.source === 'magic' && ability.refId && entryById(ability.refId);
-              const detail = ability.effect || ability.summary || ability.trigger || 'Clique para ver detalhes.';
-              return `
-                <article class="beast-ability-item">
-                  <button type="button" class="beast-ability-open" data-beast-ability-index="${index}">
-                    <span class="beast-ability-open__top">
-                      <strong>${escapeHtml(ability.name)}</strong>
-                      <span class="beast-ability-kind">${escapeHtml(ability.kind)}</span>
-                    </span>
-                    <span class="beast-ability-open__text">${escapeHtml(detail)}</span>
-                  </button>
-                  ${hasCodex ? `<a class="beast-ability-codex" href="#/Magias/${encodeURIComponent(ability.refId)}">Codex</a>` : ''}
-                </article>
-              `;
-            }).join('')}
-          </div>
-        </aside>
-      `;
-    }
-
-    function renderRaceDossierView(viewTabId, rawFields, opts = {}) {
-      const data = rawFields || {};
-      const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
-      const sections = sectionsForTab(viewTabId);
-      // Campo "promoted" (Raridade/Perigo) já aparece no tagline; não repetir na lista.
-      return `
-        <div class="race-dossier-view">
-          ${sections.map((section, idx) => {
-            if (opts.skipAttributes && section.view === 'attributes') return '';
-            const numeral = ROMAN[idx] || '';
-            const sectionHead = `
-              <header class="entry__dossier-head dossier-head--ornate">
-                <span class="dossier-mark">${numeral}</span>
-                <span class="section__eyebrow">${escapeHtml(section.title.toUpperCase())}</span>
-                <span class="dossier-rule" aria-hidden="true"></span>
-              </header>
-            `;
-
-            if (viewTabId === 'Bestiario' && section.view === 'attributes') return renderBeastAttributesCard(section, data, sectionHead);
-            if (viewTabId === 'Bestiario' && section.view === 'drops') return renderBeastDropsCard(section, data, sectionHead);
-            if (viewTabId === 'Bestiario' && section.view === 'abilities') return renderBeastAbilitiesCard(section, data, sectionHead);
-            if (section.view === 'vitals') return renderVitalsCard(section, data, sectionHead);
-
-            if (section.id === 'hpmp') {
-              const hasAny = RACE_HP_PARTS.some((p) => data[p]) || data['Mana'];
-              if (!hasAny) return '';
-              return `
-                <aside class="entry__dossier-side dossier-card--hpmp">
-                  ${sectionHead}
-                  ${RACE_HP_PARTS.some((p) => data[p]) ? `
-                    <div class="hp-grid">
-                      ${RACE_HP_PARTS.filter((p) => data[p]).map((p) => `
-                        <div class="hp-part">
-                          <span class="hp-part__name">${escapeHtml(p)}</span>
-                          <span class="hp-part__value">${escapeHtml(data[p])}<em>HP</em></span>
-                        </div>
-                      `).join('')}
-                    </div>
-                  ` : ''}
-                  ${data['Mana'] ? `
-                    <div class="mana-callout">
-                      <span class="mana-callout__rune" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1.5 3 4 5 7 6-3 1-5.5 3-7 6-1.5-3-4-5-7-6 3-1 5.5-3 7-6z"/><circle cx="12" cy="14" r="1.5"/></svg>
-                      </span>
-                      <span class="mana-callout__label">MANA</span>
-                      <strong class="mana-callout__value">${escapeHtml(data['Mana'])}</strong>
-                    </div>
-                  ` : ''}
-                </aside>
-              `;
-            }
-
-            // Campo promovido (vai como destaque no tagline) não se repete na lista.
-            const visible = section.fields.filter((f) => {
-              if (f.promoted) return false;
-              const v = data[f.key];
-              if (f.type === 'list') return Array.isArray(v) && v.length > 0;
-              return v != null && v !== '';
-            });
-            if (!visible.length) return '';
-            // Lista "bare" (ex.: Habilidades): o cabeçalho da seção já nomeia,
-            // então mostramos os itens em largura total, sem repetir o rótulo.
-            const bareLists = visible.filter((f) => f.type === 'list' && f.bare);
-            const rows = visible.filter((f) => !(f.type === 'list' && f.bare));
-            return `
-              <aside class="entry__dossier-side">
-                ${sectionHead}
-                ${rows.length ? `<dl class="meta-list">
-                  ${rows.map((f) => {
-                    const v = data[f.key];
-                    if (f.type === 'list') {
-                      return `
-                        <div class="meta-row">
-                          <dt>${escapeHtml(f.key)}</dt>
-                          <dd>
-                            <ul class="meta-list-items">
-                              ${v.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}
-                            </ul>
-                          </dd>
-                        </div>
-                      `;
-                    }
-                    return `
-                      <div class="meta-row">
-                        <dt>${escapeHtml(f.key)}</dt>
-                        <dd>${dossierValueHTML(f.key, v)}</dd>
-                      </div>
-                    `;
-                  }).join('')}
-                </dl>` : ''}
-                ${bareLists.map((f) => `
-                  <ul class="ability-list">
-                    ${data[f.key].map((item) => `<li class="ability-list__item">${escapeHtml(item)}</li>`).join('')}
-                  </ul>
-                `).join('')}
-              </aside>
-            `;
-          }).join('')}
-        </div>
-      `;
-    }
-
-    function renderBestiaryEntry(actionsMarkup) {
-      const data = e.fields || {};
-      const hpParts = beastHpPartsForView(data);
-      const abilities = normalizeBeastAbilities(data.Habilidades);
-      const drops = normalizeBeastDrops(data.Drops);
-      const guideFields = ['Sinais', 'Comportamento', 'Fraquezas', 'Condução']
-        .map((key) => [key, String(data[key] || '').trim()])
-        .filter(([, value]) => value);
-      const natureFields = ['Tipo', 'Habitat', 'Instinto']
-        .map((key) => [key, String(data[key] || '').trim()])
-        .filter(([, value]) => value);
-      const attrs = normalizeBeastAttributes(data.Atributos, true);
-      const daAttr = beastDaAttribute(data);
-      const daDice = daAttr ? beastDiceForScore(attrs[daAttr]) : 0;
-      const dfLevel = beastDefenseLevel(data, 'DF');
-      const dmLevel = beastDefenseLevel(data, 'DM');
-      const description = e.bodyHtml
-        ? `<div class="rt-content">${sanitizeHtml(e.bodyHtml)}</div>`
-        : (e.body || []).map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('');
-
-      const cardHead = (label, meta = '') => `
-        <header class="beast-entry-section__head">
-          <h2>${escapeHtml(label)}</h2>
-          ${meta ? `<span>${escapeHtml(meta)}</span>` : ''}
-        </header>`;
-
-      const anatomyMarkup = `
-        <section class="beast-entry-section beast-entry-section--anatomy">
-          ${cardHead('Vitalidade e defesas', `${hpParts.length} ${hpParts.length === 1 ? 'campo de HP' : 'campos de HP'}`)}
-          ${hpParts.length ? `<div class="beast-entry-hp-grid">
-            ${hpParts.map((part) => `<div class="beast-entry-hp"><span>${escapeHtml(part.name)}</span><strong>${escapeHtml(part.hp || '—')}<small>HP</small></strong></div>`).join('')}
-          </div>` : '<p class="beast-entry-empty">Nenhum campo de HP cadastrado.</p>'}
-          <div class="beast-entry-vitals beast-entry-vitals--system">
-            <span><small>DF · dano físico</small><strong>Nível ${dfLevel}</strong><em>${beastDefensePercent(dfLevel)}% de redução</em></span>
-            <span><small>DM · dano mágico</small><strong>Nível ${dmLevel}</strong><em>${beastDefensePercent(dmLevel)}% de redução</em></span>
-            <span><small>Reserva de Mana</small><strong>${escapeHtml(data.Mana || '—')}</strong><em>${data.Mana ? 'recurso arcano' : 'não definida'}</em></span>
-          </div>
-        </section>`;
-
-      const attributesMarkup = Object.keys(attrs).length ? `
-        <section class="beast-entry-section beast-entry-section--attributes">
-          ${cardHead('Atributos', 'Pilhas de teste')}
-          <div class="beast-entry-da">
-            <span><small>DA · atributo-base</small><strong>${escapeHtml(daAttr || 'Não definida')}</strong></span>
-            <em>${daAttr ? `${daDice}d6 + 1d12 no início do combate` : 'Escolha na edição da criatura'}</em>
-          </div>
-          <div class="beast-entry-attributes">
-            ${CHAR_ATTRIBUTES.map((attr) => {
-              const score = attrs[attr] != null ? attrs[attr] : CHAR_ATTR_BASE;
-              return `<div><span>${escapeHtml(attr)}</span><strong>${beastDiceForScore(score)}d6</strong></div>`;
-            }).join('')}
-          </div>
-        </section>` : '';
-
-      const abilitiesMarkup = `
-        <section class="beast-entry-section beast-entry-section--abilities">
-          ${cardHead('Habilidades', `${abilities.length} ${abilities.length === 1 ? 'registro' : 'registros'}`)}
-          ${abilities.length ? `<div class="beast-entry-abilities">
-            ${abilities.map((ability, index) => {
-              const hasCodex = ability.source === 'magic' && ability.refId && entryById(ability.refId);
-              const detail = ability.effect || ability.summary || ability.trigger || 'Sem descrição.';
-              const meta = [ability.cost, ability.range, ability.duration].filter(Boolean);
-              return `<article class="beast-entry-ability">
-                <button type="button" data-beast-ability-index="${index}">
-                  <span class="beast-entry-ability__icon" aria-hidden="true">${ability.kind === 'Passiva' ? '◇' : '✦'}</span>
-                  <span class="beast-entry-ability__content"><span><strong>${escapeHtml(ability.name)}</strong><em>${escapeHtml(ability.kind)}</em></span><small>${escapeHtml(detail)}</small></span>
-                  ${meta.length ? `<span class="beast-entry-ability__meta">${meta.map((item) => `<b>${escapeHtml(item)}</b>`).join('')}</span>` : ''}
-                </button>
-                ${hasCodex ? `<a href="#/Magias/${encodeURIComponent(ability.refId)}" aria-label="Abrir ${escapeHtml(ability.name)} no Codex">Codex</a>` : ''}
-              </article>`;
-            }).join('')}
-          </div>` : '<p class="beast-entry-empty">Nenhuma habilidade cadastrada.</p>'}
-        </section>`;
-
-      const dropsMarkup = (drops.length || data.Espólio || data.Espolio) ? `
-        <section class="beast-entry-section beast-entry-section--drops">
-          ${cardHead('Espólios', `${drops.length} ${drops.length === 1 ? 'item' : 'itens'}`)}
-          ${drops.length ? `<div class="beast-entry-drops">${drops.map((drop) => {
-            const linked = drop.refId && entryById(drop.refId);
-            return `<div><span class="beast-entry-drop__icon">◇</span><span>${linked ? `<a href="#/Itens/${encodeURIComponent(drop.refId)}">${escapeHtml(drop.name)}</a>` : `<strong>${escapeHtml(drop.name)}</strong>`}<small>${escapeHtml([drop.quantity, drop.chance ? `${drop.chance}%` : '', drop.note].filter(Boolean).join(' · '))}</small></span></div>`;
-          }).join('')}</div>` : ''}
-          ${(data.Espólio || data.Espolio) ? `<p class="beast-entry-spoil">${escapeHtml(data.Espólio || data.Espolio)}</p>` : ''}
-        </section>` : '';
-
-      return `
-        <article class="entry beast-entry" style="--hue:${theme.hue}">
-          <section class="beast-entry__shell" data-beast-entry-id="${escapeHtml(e.id)}">
-            <header class="beast-entry__header">
-              ${npcCtx ? npcCtx.crumb : `<nav class="breadcrumb"><a href="#/Arcano">Livro do Arcano</a><span>/</span><a href="#/Bestiario">Bestiário</a><span>/</span><span class="breadcrumb__current">${escapeHtml(e.title)}</span></nav>`}
-              <div class="beast-entry__title-row">
-                <span class="beast-entry__crest" aria-hidden="true">${iconOf('Bestiario')}</span>
-                <div class="beast-entry__identity">
-                  <span class="section__eyebrow">${escapeHtml(data.Tipo || 'CRIATURA')}</span>
-                  <h1>${escapeHtml(e.title)}</h1>
-                  <div class="beast-entry__tags">
-                    ${data.Perigo ? `<span class="rarity-chip ${threatCssClass(data.Perigo)}">${escapeHtml(data.Perigo)}</span>` : ''}
-                    ${tags.map((tag) => tagChipHTML(tag, 'story-tag story-tag--hero')).join('')}
-                  </div>
-                </div>
-                <div class="beast-entry__actions">${actionsMarkup}</div>
-              </div>
-            </header>
-            <div class="beast-entry__layout">
-              <aside class="beast-entry__portrait-column">
-                <div class="beast-entry__portrait ${e.image ? '' : 'is-fallback'}">
-                  ${e.image ? `<img src="${e.image}" alt="${escapeHtml(e.title)}" onerror="this.parentElement.classList.add('is-fallback')">` : ''}
-                  <div class="beast-entry__portrait-fallback">${window.ArcanoSigilo.html(e.title)}</div>
-                </div>
-                ${e.summary ? `<p class="beast-entry__summary">${escapeHtml(e.summary)}</p>` : ''}
-                ${natureFields.length ? `<dl class="beast-entry__nature">${natureFields.map(([key, value]) => `<div><dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl>` : ''}
-              </aside>
-              <div class="beast-entry__technical">
-                ${anatomyMarkup}
-                ${attributesMarkup}
-                ${abilitiesMarkup}
-                ${dropsMarkup}
-              </div>
-              <aside class="beast-entry__guide">
-                <header><span class="section__eyebrow">INSTRUÇÕES</span><h2>Guia do Mestre</h2><p>Referências para apresentar a criatura com consistência.</p></header>
-                ${guideFields.length ? `<div class="beast-entry-guide-list">${guideFields.map(([key, value]) => `<section><h3>${escapeHtml(key)}</h3><p>${escapeHtml(value).replace(/\n/g, '<br>')}</p></section>`).join('')}</div>` : '<p class="beast-entry-empty">Nenhuma orientação específica cadastrada.</p>'}
-                ${description ? `<section class="beast-entry__description"><h3>Relato</h3>${description}</section>` : ''}
-              </aside>
-            </div>
-          </section>
-          ${relatedMarkup ? `<div class="entry__main entry__main--full">${relatedMarkup}</div>` : ''}
-      </article>`;
-    }
-
-    function renderRaceEntry(actionsMarkup) {
-      const data = e.fields || {};
-      const attributes = normalizeRaceAttributes(data);
-      const anatomy = raceAnatomy(data);
-      const abilities = normalizeRaceAbilities(data);
-      const relations = normalizeRaceRelations(data);
-      const totalHp = raceTotalHp(data);
-      const physiology = [
-        ['Constituição', data['Constituição']],
-        ['Sentidos', data.Sentidos],
-        ['Resistência', data['Resistência natural'] || data['Ponto forte']],
-        ['Limitação', data['Limitação física'] || data.Penalidade || data['Ponto fraco']]
-      ].filter(([, value]) => value);
-      const identity = [
-        ['Porte', data.Porte],
-        ['Longevidade', data.Longevidade],
-        ['Deslocamento', data.Deslocamento],
-        ['Alimentação', data['Alimentação']],
-        ['Origem', data.Origem]
-      ].filter(([, value]) => value);
-      const relationGroups = RACE_RELATION_TABS.map(({ tab: relationTab, label }) => ({
-        tab: relationTab,
-        label,
-        entries: (relations[relationTab] || []).map((id) => entryById(id)).filter(Boolean)
-      })).filter((group) => group.entries.length);
-      const description = e.bodyHtml
-        ? `<div class="rt-content">${sanitizeHtml(e.bodyHtml)}</div>`
-        : (e.body || []).map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('');
-      const statIcon = {
-        'Constituição': '⌁', Sentidos: '◉', Resistência: '◇', Limitação: '△'
-      };
-      const abilityGlyph = (kind) => kind === 'Limitação' ? '△' : (kind === 'Reação' ? '◇' : (kind === 'Passiva' ? '✦' : '◆'));
-      const modifierLabel = (value) => value ? `${value > 0 ? '+' : ''}${value}d6` : '—';
-      const manaMax = parseHpMax(data.Mana || '');
-
-      return `
-        <article class="race-entry" style="--hue:${theme.hue}">
-          <header class="race-entry__masthead">
-            <nav class="breadcrumb"><a href="#/Arcano">Livro do Arcano</a><span>/</span><a href="#/Racas">Atlas das Raças</a><span>/</span><span class="breadcrumb__current">${escapeHtml(e.title)}</span></nav>
-            <div class="race-entry__title-row">
-              <span class="race-entry__emblem" aria-hidden="true">${raceEmblem}</span>
-              <div class="race-entry__identity">
-                <span class="section__eyebrow">${escapeHtml(data.Tipo || 'POVO')}</span>
-                <h1>${escapeHtml(e.title)}</h1>
-                ${e.summary ? `<p>${escapeHtml(e.summary)}</p>` : ''}
-                <div class="race-entry__chips">
-                  ${data.Raridade ? `<span class="rarity-chip ${rarityCssClass(data.Raridade)}">${escapeHtml(data.Raridade)}</span>` : ''}
-                  ${data.Porte ? `<span>${escapeHtml(data.Porte)}</span>` : ''}
-                  ${tags.map((tag) => tagChipHTML(tag, 'story-tag story-tag--hero')).join('')}
-                </div>
-              </div>
-              <div class="race-entry__actions">${actionsMarkup}</div>
-            </div>
-          </header>
-
-          <div class="race-entry__layout">
-            <aside class="race-entry__portrait-column">
-              <div class="race-entry__portrait-sticky">
-                <div class="race-entry__portrait ${e.image ? '' : 'is-fallback'}">
-                  ${e.image ? `<img src="${e.image}" alt="${escapeHtml(e.title)}" onerror="this.parentElement.classList.add('is-fallback')">` : ''}
-                  <span class="race-entry__portrait-fallback">${iconOf('Racas')}</span>
-                  <small>ESPÉCIME · ${escapeHtml(String(e.id || '').slice(0, 8).toUpperCase())}</small>
-                </div>
-                ${identity.length ? `<section class="race-entry__specimen"><span class="section__eyebrow">IDENTIFICAÇÃO</span><dl>${identity.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(String(value))}</dd></div>`).join('')}</dl></section>` : ''}
-              </div>
-            </aside>
-
-            <div class="race-entry__folio">
-              <section class="race-folio-section">
-                <header class="race-folio-head"><b><i>I</i></b><h2>Fisiologia</h2><span></span></header>
-                ${physiology.length ? `<div class="race-biology-grid">${physiology.map(([label, value]) => `<article><i>${statIcon[label] || '◇'}</i><small>${escapeHtml(label)}</small><strong>${escapeHtml(String(value))}</strong></article>`).join('')}</div>` : '<p class="race-entry__empty">A fisiologia ainda não foi descrita.</p>'}
-              </section>
-
-              <section class="race-folio-section">
-                <header class="race-folio-head"><b><i>II</i></b><h2>Anatomia e heranças</h2><span></span></header>
-                <div class="race-anatomy-view">
-                  <div class="race-anatomy-figure" data-race-anatomy-parallax aria-hidden="true">
-                    <div class="race-anatomy-parallax__sigil"><i></i><i></i><i></i></div>
-                    <div class="race-anatomy-parallax__plane race-anatomy-parallax__plane--mist"><img src="assets/images/race-anatomy-abstract.webp" alt=""></div>
-                    <div class="race-anatomy-parallax__plane race-anatomy-parallax__plane--aura"><img src="assets/images/race-anatomy-abstract.webp" alt=""></div>
-                    <div class="race-anatomy-parallax__plane race-anatomy-parallax__plane--core"><img src="assets/images/race-anatomy-abstract.webp" alt=""></div>
-                    <div class="race-anatomy-parallax__dust">${Array.from({ length: 9 }, (_, index) => `<i style="--dust-duration:${(5.2 + index * .41).toFixed(2)}s;--dust-delay:${(-index * .67).toFixed(2)}s"></i>`).join('')}</div>
-                    <span class="race-anatomy-figure__count">${totalHp ? `${totalHp} HP` : `${anatomy.length} partes`}</span>
-                  </div>
-                  <div class="race-anatomy-parts">
-                    ${anatomy.length ? anatomy.map((part) => `<span><small>${escapeHtml(part.name)}</small><strong>${escapeHtml(part.hp || '—')}<em>HP</em></strong></span>`).join('') : '<p class="race-entry__empty">Nenhuma parte anatômica definida.</p>'}
-                  </div>
-                </div>
-                ${abilities.length ? `<div class="race-ability-view">${abilities.map((ability, index) => `<article><span class="race-ability-view__glyph">${abilityGlyph(ability.kind)}</span><div><strong>${escapeHtml(ability.name || `Aptidão ${index + 1}`)}<small>${escapeHtml(ability.kind)}</small></strong><p>${escapeHtml(ability.effect || ability.summary || ability.trigger || 'Sem descrição.')}</p>${ability.limit ? `<em>${escapeHtml(ability.limit)}</em>` : ''}</div>${ability.source === 'magic' && ability.refId && entryById(ability.refId) ? `<a href="#/Magias/${encodeURIComponent(ability.refId)}">Grimório</a>` : ''}</article>`).join('')}</div>` : ''}
-              </section>
-
-              ${relationGroups.length ? `<section class="race-folio-section"><header class="race-folio-head"><b><i>III</i></b><h2>Presença no mundo</h2><span></span></header><div class="race-relation-view">${relationGroups.map((group) => `<section><small>${escapeHtml(group.label)}</small>${group.entries.map((entry) => `<a href="#/${entry.tab}/${encodeURIComponent(entry.id)}"><strong>${escapeHtml(entry.title)}</strong><span>${escapeHtml(entry.summary || 'Abrir registro no Codex')}</span></a>`).join('')}</section>`).join('')}</div></section>` : ''}
-
-              ${description ? `<section class="race-folio-section race-folio-section--lore"><header class="race-folio-head"><b><i>${relationGroups.length ? 'IV' : 'III'}</i></b><h2>Relato</h2><span></span></header>${description}</section>` : ''}
-            </div>
-
-            <aside class="race-impact">
-              <header><span>APLICAÇÃO AUTOMÁTICA</span><h2>Impacto na ficha</h2></header>
-              <div class="race-impact__attrs">${CHAR_ATTRIBUTES.map((attr) => { const value = Number(attributes[attr]) || 0; return `<div class="${value > 0 ? 'is-boost' : (value < 0 ? 'is-penalty' : '')}"><small>${escapeHtml(attr)}</small><strong>${escapeHtml(modifierLabel(value))}</strong></div>`; }).join('')}</div>
-              <div class="race-impact__vitals">
-                <div><span>Vitalidade anatômica <b>${totalHp || '—'}${totalHp ? ' HP' : ''}</b></span><i><em style="width:${totalHp ? Math.min(100, Math.max(18, totalHp / 7)) : 0}%"></em></i></div>
-                <div><span>Reserva de Mana <b>${escapeHtml(data.Mana || '—')}</b></span><i><em style="width:${manaMax ? Math.min(100, Math.max(18, manaMax * 2.5)) : 0}%"></em></i></div>
-              </div>
-              <div class="race-impact__summary"><div><small>Movimento</small><strong>${escapeHtml(data.Deslocamento || '—')}</strong></div><div><small>Sentidos</small><strong>${escapeHtml(data.Sentidos || '—')}</strong></div><div><small>Aptidões</small><strong>${abilities.filter((ability) => ability.kind !== 'Limitação').length}</strong></div><div><small>Limitações</small><strong>${abilities.filter((ability) => ability.kind === 'Limitação').length}</strong></div></div>
-              <a class="race-impact__persona" href="#/Mesas">Usar numa mesa</a>
-            </aside>
-          </div>
-          ${relatedMarkup ? `<div class="entry__main entry__main--full race-entry__related">${relatedMarkup}</div>` : ''}
-        </article>`;
-    }
-
-    const beastAttrMarkup = isBestiario
-      ? renderBeastAttributesCard(null, e.fields || {}, `
-          <header class="entry__dossier-head dossier-head--ornate">
-            <span class="dossier-mark">II</span>
-            <span class="section__eyebrow">ATRIBUTOS</span>
-            <span class="dossier-rule" aria-hidden="true"></span>
-          </header>
-        `)
-      : '';
-
-    const dossierMarkup = isSectioned
-      ? renderRaceDossierView(tabId, e.fields, { skipAttributes: isBestiario })
-      : renderItensDossier();
-
-    const promotedKey = isSectioned ? dossierConfigFor(tabId).promotedKey : '';
-    const raceRarity = isSectioned && e.fields ? (e.fields[promotedKey] || '') : '';
-    const raceEmblem = isBestiario
-      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9c0-3.3 3.1-6 7-6s7 2.7 7 6c0 2.1-1 3.6-2.2 5.1-.8 1-1.1 1.7-1.3 3.1-.2 1.4-1.4 2.3-3.5 2.3s-3.3-.9-3.5-2.3c-.2-1.4-.5-2.1-1.3-3.1C6 12.6 5 11.1 5 9z"/><path d="M9.5 9.5l-1.5 3M14.5 9.5l1.5 3M12 14v4"/><circle cx="9.5" cy="9" r=".6" fill="currentColor"/><circle cx="14.5" cy="9" r=".6" fill="currentColor"/></svg>'
-      : (isRacas
-        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l1.7 4.6L18 8l-3.6 2.7 1.4 4.5L12 12.7 8.2 15.2l1.4-4.5L6 8l4.3-1.4L12 2z"/><circle cx="12" cy="20" r="1"/><path d="M9 17h6"/></svg>'
-        : '');
-
-    const heroPortrait = `
-      <div class="entry__portrait-card ${isSectioned ? 'entry__portrait-card--tall' : ''} ${isBestiario ? 'entry__portrait-card--beast' : ''}" ${isBestiario ? `data-beast-entry-id="${escapeHtml(e.id)}"` : ''} style="--hue:${theme.hue}">
-        ${subtypeIcon ? `<div class="entry__subtype-emblem" aria-hidden="true">${subtypeIcon}</div>` : ''}
-        ${raceEmblem ? `<div class="entry__subtype-emblem entry__subtype-emblem--race" aria-hidden="true">${raceEmblem}</div>` : ''}
-        <header class="entry__portrait-header">
-          <nav class="breadcrumb">
-            <a href="#/Arcano">Livro do Arcano</a>
-            <span>/</span>
-            <a href="#/${tabId}">${escapeHtml(tab.title)}</a>
-            <span>/</span>
-            <span class="breadcrumb__current">${escapeHtml(e.title)}</span>
-          </nav>
-          <div class="entry__tagline">
-            ${subtypeName ? `<span class="entry__cat entry__cat--subtype">${escapeHtml(subtypeName.toUpperCase())}</span>` : ''}
-            ${raceRarity ? dossierValueHTML(promotedKey, raceRarity) : ''}
-            ${tags.length
-              ? tags.map((tag) => tagChipHTML(tag, 'story-tag story-tag--hero')).join('')
-              : (subtypeName || raceRarity ? '' : `<span class="entry__cat">${escapeHtml(theme.label)}</span>`)}
-          </div>
-          <h1 class="entry__title entry__title--portrait" data-text-reveal>${escapeHtml(e.title)}</h1>
-          ${e.summary ? `<p class="entry__summary">${escapeHtml(e.summary)}</p>` : ''}
-        </header>
-        <div class="entry__portrait-grid">
-          <div class="entry__portrait-stack">
-            <div class="entry__portrait" style="aspect-ratio: ${bannerAspectFor(tabId)};">
-              ${e.image ? `<img class="entry__portrait-img" src="${e.image}" alt="" onerror="this.parentElement.classList.add('is-fallback')">` : ''}
-              <div class="entry__portrait-fallback">${iconOf(tabId)}</div>
-              <div class="entry__portrait-shine" aria-hidden="true"></div>
-            </div>
-            ${beastAttrMarkup}
-          </div>
-          ${dossierMarkup}
-        </div>
-      </div>
-    `;
-
-    const heroLandscape = `
-      <div class="entry__hero">
-        ${e.image ? `<img class="entry__img" src="${e.image}" alt="" onerror="this.parentElement.classList.add('is-fallback')">` : ''}
-        <div class="entry__fallback">${iconOf(tabId)}</div>
-        <div class="entry__shade"></div>
-        <div class="entry__hero-content">
-          <nav class="breadcrumb">
-            <a href="#/Arcano">Livro do Arcano</a>
-            <span>/</span>
-            <a href="#/${tabId}">${escapeHtml(tab.title)}</a>
-            <span>/</span>
-            <span class="breadcrumb__current">${escapeHtml(e.title)}</span>
-          </nav>
-          <div class="entry__tagline">
-            ${tags.length
-              ? tags.map((tag) => tagChipHTML(tag, 'story-tag story-tag--hero')).join('')
-              : `<span class="entry__cat">${escapeHtml(theme.label)}</span>`}
-          </div>
-          <h1 class="entry__title" data-text-reveal>${escapeHtml(e.title)}</h1>
-          ${e.summary ? `<p class="entry__summary">${escapeHtml(e.summary)}</p>` : ''}
-        </div>
-        <div class="hero__scroll" aria-hidden="true">
-          <span>scroll</span>
-          <div class="hero__scrollLine"></div>
-        </div>
-      </div>
-    `;
-
-    const relatedMarkup = related.length ? `
-      <div class="related">
-        <span class="section__eyebrow">VEJA TAMBÉM</span>
-        <div class="related__grid">
-          ${related.map((r, i) => `
-            <a href="#/${r.tab}/${r.id}" class="related__card" style="--delay:${i * 60}ms">
-              <span class="related__title">${escapeHtml(r.title)}</span>
-              <span class="related__summary">${escapeHtml(r.summary || '')}</span>
-              <span class="related__arrow">→</span>
-            </a>
-          `).join('')}
-        </div>
-      </div>
-    ` : '';
-
-    const editButton = (e.isUserCreated && auth.isAdmin) ? `
-      <a class="back-link back-link--edit" href="#/${tabId}/${encodeURIComponent(e.id)}/editar">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
-        Editar ${tabId === 'Itens' ? 'item' : (tabId === 'Racas' ? 'raça' : (tabId === 'Bestiario' ? 'criatura' : 'história'))}
-      </a>
-    ` : '';
-
-    const deleteButton = (e.isUserCreated && auth.isAdmin) ? `
-      <button type="button" class="back-link back-link--danger" data-delete-entry="${escapeHtml(e.id)}">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
-        Apagar ${tabId === 'Itens' ? 'item' : (tabId === 'Racas' ? 'raça' : (tabId === 'Bestiario' ? 'criatura' : 'história'))}
-      </button>
-    ` : '';
-
-    const backLink = `
-      <a href="#/${tabId}" class="back-link">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-        Voltar a ${escapeHtml(tab.title)}
-      </a>
-    `;
-
-    if (isBestiario) {
-      return renderBestiaryEntry(npcCtx ? npcCtx.actions : `${editButton}${deleteButton}${backLink}`);
-    }
-
-    if (isRacas) {
-      return renderRaceEntry(`${editButton}${deleteButton}${backLink}`);
-    }
-
-    if (portrait) {
-      return `
-        <article class="entry entry--portrait" style="--hue:${theme.hue}">
-          ${heroPortrait}
-          ${bodyMarkup ? `<div class="entry__main entry__main--full">${bodyMarkup}</div>` : ''}
-          ${relatedMarkup ? `<div class="entry__main entry__main--full">${relatedMarkup}</div>` : ''}
-          <div class="entry__actions-row">
-            ${editButton}
-            ${deleteButton}
-            ${backLink}
-          </div>
-        </article>
-      `;
-    }
-
-    return `
-      <article class="entry" style="--hue:${theme.hue}">
-        ${heroLandscape}
-
-        <div class="entry__layout">
-          <div class="entry__main">
-            ${bodyMarkup}
-            ${relatedMarkup}
-          </div>
-
-          <aside class="entry__aside">
-            ${fields.length ? `
-              <div class="meta-card">
-                <span class="section__eyebrow">DOSSIÊ</span>
-                <dl class="meta-list">
-                  ${fields.map(([k, v]) => `
-                    <div class="meta-row">
-                      <dt>${escapeHtml(k)}</dt>
-                      <dd>${escapeHtml(v)}</dd>
-                    </div>
-                  `).join('')}
-                </dl>
-              </div>
-            ` : ''}
-            ${editButton}
-            ${deleteButton}
-            ${backLink}
-          </aside>
-        </div>
-      </article>
-    `;
+  function viewEntry(tabId, entryId) {
+    const e = entryById(entryId);
+    return e && canonicalTabId(e.tab) === canonicalTabId(tabId) ? viewFolha(canonicalTabId(tabId), e) : viewNotFound(entryId);
   }
 
   /* ════════════════════════════════════════════════
@@ -5539,7 +3176,6 @@
   let mesaChannelId = '';
   let characterFormMesaId = '';
   let characterFormNpc = false;
-  let npcFormCtx = null;
   let viewedNpc = null;
 
   function mesaTableMissing(error) {
@@ -5758,7 +3394,7 @@
     }
     if (tab === 'itens' || tab === 'magias') {
       if (action === 'criar' && !itemId) return { view: `codex-${tab}`, mesaId };
-      if (itemId && action === 'editar') return { view: `codex-${tab}`, mesaId, itemId };
+      if (itemId) return { view: action === 'editar' ? `codex-${tab}` : 'codex-ler', mesaId, itemId };
     }
     return { view: 'mesa', mesaId, tab: MESA_TABS.some((t) => t.id === tab) ? tab : 'chat' };
   }
@@ -5817,19 +3453,20 @@
       }
       const npc = route.itemId ? (MESA_NPCS[mesa.id] || []).find((n) => n.id === route.itemId) : null;
       if (route.itemId && !npc) return viewNotFound(route.itemId);
-      npcFormCtx = { mesaId: mesa.id, npc };
       const base = `#/Mesas/${encodeURIComponent(mesa.id)}/npcs`;
-      return viewCreate('Bestiario', npc ? npc.id : null, npcFormCtx)
-        .replace('id="createForm"', `id="createForm" data-npc-mesa="${escapeHtml(mesa.id)}"`)
-        .replaceAll('href="#/Bestiario', `href="${base}`);
+      return viewOficina('Bestiario', { entry: npc, mesaId: mesa.id, npc: true, voltar: npc ? `${base}/${encodeURIComponent(npc.id)}` : base, voltarNome: npc ? npc.title : 'NPCs' });
     }
     if (route.view === 'codex-itens' || route.view === 'codex-magias') {
       if (mesa.role !== 'mestre') return viewForbidden();
       const entry = route.itemId ? CODEX_INDEX.get(route.itemId) : null;
       if (route.itemId && !entry) return viewNotFound(route.itemId);
       const base = `#/Mesas/${encodeURIComponent(mesa.id)}/${route.view === 'codex-itens' ? 'itens' : 'magias'}`;
-      if (route.view === 'codex-itens') return viewItemForm({ kind: 'mesa', mesaId: mesa.id, entry, back: base });
-      return viewOficina('Magias', { entry, mesaId: mesa.id, voltar: base, voltarNome: 'Magias da mesa' });
+      const tab = route.view === 'codex-itens' ? 'Itens' : 'Magias';
+      return viewOficina(tab, { entry, mesaId: mesa.id, voltar: base, voltarNome: `${tab} da mesa` });
+    }
+    if (route.view === 'codex-ler') {
+      const entry = CODEX_INDEX.get(route.itemId);
+      return entry && entry.mesaId === mesa.id ? viewFolha(entry.tab, entry, mesa) : viewNotFound(route.itemId);
     }
     if (route.view === 'npc') {
       const npcChar = characterById(route.itemId);
@@ -5988,8 +3625,8 @@
     const isChat = !['fichas', 'npcs', 'membros', 'itens', 'magias'].includes(tabId);
     const panel = tabId === 'fichas' ? mesaFichasPanel(mesa, characters)
       : tabId === 'npcs' ? mesaNpcsPanel(mesa, npcs)
-      : tabId === 'itens' ? mesaItensPanel(mesa)
-      : tabId === 'magias' ? mesaMagiasPanel(mesa)
+      : tabId === 'itens' ? mesaCodexPanel(mesa, 'Itens')
+      : tabId === 'magias' ? mesaCodexPanel(mesa, 'Magias')
       : tabId === 'membros' ? mesaMembersPanel(mesa, members)
       : mesaChatPanel(mesa);
     const page = MESA_TABS.find((t) => t.id === tabId);
@@ -11366,17 +9003,11 @@
     viewedNpc = npc;
     const base = `#/Mesas/${encodeURIComponent(mesa.id)}/npcs`;
     const master = mesa.role === 'mestre';
-    const crumb = `<nav class="breadcrumb"><a href="#/Mesas">Mesas</a><span>/</span><a href="#/Mesas/${encodeURIComponent(mesa.id)}">${escapeHtml(mesa.name)}</a><span>/</span><a href="${base}">NPCs</a><span>/</span><span class="breadcrumb__current">${escapeHtml(npc.title)}</span></nav>`;
-    const actions = `
-      ${master ? `
-        <button type="button" class="back-link back-link--edit" data-npc-visibility="${escapeHtml(npc.id)}">${npc.visible ? 'Ocultar dos jogadores' : 'Revelar aos jogadores'}</button>
-        <a class="back-link back-link--edit" href="${base}/${encodeURIComponent(npc.id)}/editar">Editar NPC</a>
-        <button type="button" class="back-link back-link--danger" data-npc-delete="${escapeHtml(npc.id)}">Apagar NPC</button>` : ''}
-      <a href="${base}" class="back-link">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-        Voltar aos NPCs
-      </a>`;
-    return viewEntry('Bestiario', npc.id, { entry: npc, crumb, actions });
+    const def = LIVRO_EM_BLOCOS.Bestiario, v = valorDoLivro(npc);
+    return ArcanoBlocos.pagina({
+      c: def.carta(v), marcas: [...def.marcas(v), ...(mesa.role === 'jogador' ? [] : [npc.visible ? 'revelado aos jogadores' : 'oculto dos jogadores'])], partes: def.partes(v), voltar: base, voltarNome: 'NPCs da mesa',
+      acoes: master ? `<button type="button" class="bt" data-npc-visibility="${escapeHtml(npc.id)}">${npc.visible ? 'Ocultar dos jogadores' : 'Revelar aos jogadores'}</button><a class="bt" href="${base}/${encodeURIComponent(npc.id)}/editar">Editar NPC</a><button type="button" class="bt bt--vazio" data-npc-delete="${escapeHtml(npc.id)}">Apagar</button>` : ''
+    });
   }
 
   /* ── PAINEL (#/Painel) — Platina troca o nivel das contas ── */
@@ -11714,7 +9345,6 @@
     const visible = parts.length ? parts : RACE_HP_PARTS;
     return visible.map((part) => `<label class="hp-form__row"><span class="hp-form__name">${escapeHtml(part)}</span><input type="text" inputmode="numeric" class="create-form__input hp-form__input" data-hp-part="${escapeHtml(part)}" value="${escapeHtml(data[part] != null ? data[part] : '')}" maxlength="9"></label>`).join('');
   }
-
 
   /* ── ROSTER (#/Persona) ───────────────────────── */
   function viewPersonaRoster() {
@@ -12848,80 +10478,10 @@
   /* ── RENDER ───────────────────────────────────── */
   let lastRoute = '';
   let renderSequence = 0;
-  let raceAnatomyParallaxCleanup = null;
 
   function syncAmbientMode(tabId) {
     const suspended = !!document.getElementById('authGate') || ((auth.canRead || !sb) && (tabId === 'Index' || tabId === 'Livros' || tabId === 'Arcano' || tabId === 'Mesas'));
     window.dispatchEvent(new CustomEvent('arcano:ambient-mode', { detail: { suspended } }));
-  }
-
-  function attachRaceAnatomyParallax() {
-    if (raceAnatomyParallaxCleanup) raceAnatomyParallaxCleanup();
-    raceAnatomyParallaxCleanup = null;
-    const roots = [...document.querySelectorAll('[data-race-anatomy-parallax]')];
-    if (!roots.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    let frame = 0;
-    const updateScroll = () => {
-      frame = 0;
-      roots.forEach((root) => {
-        const rect = root.getBoundingClientRect();
-        const center = rect.top + rect.height / 2;
-        const ratio = Math.max(-1, Math.min(1, (center - window.innerHeight / 2) / window.innerHeight));
-        root.style.setProperty('--anatomy-scroll', `${ratio * -16}px`);
-        root.style.setProperty('--anatomy-scroll-back', `${ratio * 5.1}px`);
-        root.style.setProperty('--anatomy-scroll-mid', `${ratio * 9.3}px`);
-        root.style.setProperty('--anatomy-scroll-sigil', `${ratio * 3.2}px`);
-      });
-    };
-    const requestScrollUpdate = () => {
-      if (!frame) frame = window.requestAnimationFrame(updateScroll);
-    };
-    const listeners = [];
-    roots.forEach((root) => {
-      const move = (event) => {
-        const rect = root.getBoundingClientRect();
-        const x = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - .5) * 2));
-        const y = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height - .5) * 2));
-        root.style.setProperty('--anatomy-x', `${x * 12}px`);
-        root.style.setProperty('--anatomy-y', `${y * 10}px`);
-        root.style.setProperty('--anatomy-x-back', `${x * -5}px`);
-        root.style.setProperty('--anatomy-y-back', `${y * -4.2}px`);
-        root.style.setProperty('--anatomy-x-mid', `${x * -2.4}px`);
-        root.style.setProperty('--anatomy-y-mid', `${y * -2}px`);
-        root.style.setProperty('--anatomy-x-sigil', `${x * -3.6}px`);
-        root.style.setProperty('--anatomy-y-sigil', `${y * -3}px`);
-        root.style.setProperty('--anatomy-x-dust', `${x * 2.2}px`);
-        root.style.setProperty('--anatomy-tilt-x', `${y * -2.2}deg`);
-        root.style.setProperty('--anatomy-tilt-y', `${x * 2.8}deg`);
-      };
-      const leave = () => {
-        root.style.setProperty('--anatomy-x', '0px');
-        root.style.setProperty('--anatomy-y', '0px');
-        root.style.setProperty('--anatomy-x-back', '0px');
-        root.style.setProperty('--anatomy-y-back', '0px');
-        root.style.setProperty('--anatomy-x-mid', '0px');
-        root.style.setProperty('--anatomy-y-mid', '0px');
-        root.style.setProperty('--anatomy-x-sigil', '0px');
-        root.style.setProperty('--anatomy-y-sigil', '0px');
-        root.style.setProperty('--anatomy-x-dust', '0px');
-        root.style.setProperty('--anatomy-tilt-x', '0deg');
-        root.style.setProperty('--anatomy-tilt-y', '0deg');
-      };
-      root.addEventListener('pointermove', move);
-      root.addEventListener('pointerleave', leave);
-      listeners.push([root, move, leave]);
-    });
-    window.addEventListener('scroll', requestScrollUpdate, { passive: true });
-    updateScroll();
-    raceAnatomyParallaxCleanup = () => {
-      window.removeEventListener('scroll', requestScrollUpdate);
-      if (frame) window.cancelAnimationFrame(frame);
-      listeners.forEach(([root, move, leave]) => {
-        root.removeEventListener('pointermove', move);
-        root.removeEventListener('pointerleave', leave);
-      });
-    };
   }
 
   async function render(force) {
@@ -12937,7 +10497,6 @@
 
     characterFormMesaId = '';
     characterFormNpc = false;
-    npcFormCtx = null;
     viewedNpc = null;
     const mesaRoute = tab === 'Mesas' ? parseMesaRoute(entry, action) : null;
     if (!mesaRoute || mesaRoute.view !== 'mesa' || mesaRoute.tab !== 'chat') unsubscribeMesaChat();
@@ -12954,16 +10513,11 @@
         const owner = entry ? characterById(entry) : null;
         if (owner && owner.mesaId) await loadMesaCodex(owner.mesaId);
       }
-      else if (action && (tab === 'Historias' || tab === 'Eras')) {
-        await Promise.all([
-          entry ? loadEntryDetails(entryById(entry)) : Promise.resolve(),
-          loadTabFields('Eras'),
-          loadTabFields('Historias')
-        ]);
+      else if (tabById(tab)) {
+        /* Histórias seguem a linha do tempo; habilidades podem ser magias do livro. */
+        const junto = { Historias: ['Historias', 'Eras'], Eras: ['Eras', 'Historias'], Bestiario: ['Magias'], Racas: ['Magias'] }[tab] || [];
+        await Promise.all([entry && loadEntryDetails(entryById(entry)), ...(action || entry ? junto : [tab, ...junto]).map((t) => loadTabFields(t))]);
       }
-      else if (entry) await loadEntryDetails(entryById(entry));
-      else if (tab === 'Eras' && !action) await Promise.all([loadTabFields('Eras'), loadTabFields('Historias')]);
-      else if (tab !== 'Index' && !action && tabById(tab)) await loadTabFields(tab);
       if (sequence !== renderSequence) return;
     }
 
@@ -12989,8 +10543,7 @@
     else if (action === 'editar' && entry) html = viewCreate(tab, entry);
     else if (entry) html = viewEntry(tab, entry);
     else {
-      const state = categoryState[tab] || {};
-      html = viewCategory(tab, state.query || '', state.tag || '');
+      html = viewCategory(tab);
     }
 
     view.classList.add('is-leaving');
@@ -13005,14 +10558,9 @@
       requestAnimationFrame(() => {
         view.classList.remove('is-entering');
         animateView();
-        attachCategoryFilter();
         attachChronoscope();
-        attachStoryReader();
-        attachCreateForm();
         attachOficina();
         document.querySelectorAll('[data-acervo]').forEach(ArcanoBlocos.ligarLista);
-        attachItemForm();
-        attachItemShelves();
         attachCharacterForm();
         attachEditIndexForm();
         attachIndexEditButton();
@@ -13023,35 +10571,9 @@
         attachMesaHandlers();
         attachPanelHandlers();
         attachLevelPanel();
-        attachBeastAbilityCards();
-        attachRaceAnatomyParallax();
       });
       window.scrollTo({ top: 0, behavior: 'instant' });
     }, 180);
-  }
-
-  function beastAbilityRowsHTML(ability) {
-    const rows = [
-      ['Ativação', ability.trigger],
-      ['Custo', ability.cost],
-      ['Alcance', ability.range],
-      ['Duração', ability.duration],
-      ['Limite', ability.limit]
-    ].filter(([, value]) => value);
-    const combat = combatOfAbility(ability);
-    const combatRead = combat.combat ? combatBadgeHTML(combat.combat, { useForm: combat.useForm }) : '';
-    if (!rows.length && !combatRead) return '';
-    return `
-      ${rows.length ? `<dl class="ability-modal__meta">
-        ${rows.map(([label, value]) => `
-          <div>
-            <dt>${escapeHtml(label)}</dt>
-            <dd>${escapeHtml(value)}</dd>
-          </div>
-        `).join('')}
-      </dl>` : ''}
-      ${combatRead ? `<div class="combat-read">${combatRead}${combat.derived ? '<small class="combat-read__note">Lido do texto. Ao editar a besta, o Mestre confirma e salva.</small>' : ''}</div>` : ''}
-    `;
   }
 
   /* Uso em combate de uma habilidade de besta: a magia vinculada manda. */
@@ -13065,71 +10587,6 @@
     if (saved) return { combat: saved, derived: false, doubts: [] };
     const r = combatFromBeastAbility(a);
     return { combat: r.combat, derived: true, doubts: r.doubts };
-  }
-
-  function openBeastAbilityModal(ability) {
-    const existing = document.getElementById('beastAbilityModal');
-    if (existing) existing.remove();
-    const linked = ability.source === 'magic' && ability.refId && entryById(ability.refId);
-    const overlay = document.createElement('div');
-    overlay.id = 'beastAbilityModal';
-    overlay.className = 'ability-modal';
-    overlay.style.setProperty('--hue', themeOf('Bestiario').hue);
-    overlay.innerHTML = `
-      <div class="ability-modal__backdrop" data-ability-close></div>
-      <article class="ability-modal__panel" role="dialog" aria-modal="true" aria-label="${escapeHtml(ability.name)}">
-        <header class="ability-modal__head">
-          <div class="ability-modal__titlewrap">
-            <span class="section__eyebrow">HABILIDADE</span>
-            <h2>${escapeHtml(ability.name)}</h2>
-          </div>
-          <button type="button" class="ability-modal__close" data-ability-close aria-label="Fechar">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-          </button>
-        </header>
-        <div class="ability-modal__chips">
-          <span class="beast-ability-kind">${escapeHtml(ability.kind)}</span>
-          <span class="ability-modal__origin">${ability.source === 'magic' ? 'Magia vinculada' : 'Avulsa'}</span>
-          ${linked ? `<a class="beast-ability-codex beast-ability-codex--modal" href="#/Magias/${encodeURIComponent(ability.refId)}">Codex</a>` : ''}
-        </div>
-        ${beastAbilityRowsHTML(ability)}
-        ${ability.effect ? `
-          <section class="ability-modal__effect">
-            <span class="section__eyebrow">EFEITO</span>
-            <p>${escapeHtml(ability.effect)}</p>
-          </section>
-        ` : ''}
-        ${ability.summary && ability.summary !== ability.effect ? `<p class="ability-modal__summary">${escapeHtml(ability.summary)}</p>` : ''}
-      </article>
-    `;
-    document.body.appendChild(overlay);
-    document.body.classList.add('is-modal-open');
-    const close = () => {
-      overlay.remove();
-      document.body.classList.remove('is-modal-open');
-      document.removeEventListener('keydown', onKey);
-    };
-    const onKey = (e) => { if (e.key === 'Escape') close(); };
-    overlay.addEventListener('click', (e) => {
-      if (e.target.closest('[data-ability-close]')) { close(); return; }
-      if (e.target.closest('.beast-ability-codex')) close();
-    });
-    document.addEventListener('keydown', onKey);
-  }
-
-  function attachBeastAbilityCards() {
-    const root = document.querySelector('[data-beast-entry-id]');
-    if (!root || root.dataset.abilitiesBound) return;
-    root.dataset.abilitiesBound = '1';
-    const entry = entryById(root.dataset.beastEntryId) || (viewedNpc && viewedNpc.id === root.dataset.beastEntryId ? viewedNpc : null);
-    if (!entry) return;
-    root.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-beast-ability-index]');
-      if (!btn) return;
-      const abilities = normalizeBeastAbilities((entry.fields || {})['Habilidades']);
-      const ability = abilities[Number(btn.dataset.beastAbilityIndex)];
-      if (ability) openBeastAbilityModal(ability);
-    });
   }
 
   /* ── ANIMATIONS ───────────────────────────────── */
@@ -13237,166 +10694,6 @@
     if (first) selectEvent(first.id);
   }
 
-  function attachStoryReader(scope = document) {
-    const reader = scope.querySelector('[data-story-reader]');
-    if (!reader || reader.dataset.bound) return;
-    reader.dataset.bound = '1';
-    const focusButton = reader.querySelector('[data-reader-focus]');
-    focusButton?.addEventListener('click', () => {
-      const active = !reader.classList.contains('is-focused');
-      reader.classList.toggle('is-focused', active);
-      focusButton.setAttribute('aria-pressed', String(active));
-      focusButton.textContent = active ? 'Sair do foco' : 'Modo focado';
-    });
-    const progress = reader.querySelector('[data-reading-progress]');
-    const update = () => {
-      if (!progress || !reader.isConnected) return;
-      const start = reader.offsetTop;
-      const total = Math.max(1, reader.offsetHeight - innerHeight);
-      progress.style.width = `${Math.max(0, Math.min(100, ((scrollY - start) / total) * 100))}%`;
-    };
-    addEventListener('scroll', update, { passive: true });
-    update();
-  }
-
-  function attachCategoryFilter() {
-    const input = document.getElementById('catSearch');
-    const tagButtons = document.querySelectorAll('[data-tag-filter]');
-    const beastFilterButtons = document.querySelectorAll('[data-beast-filter]');
-    const beastFilterReset = document.querySelector('[data-beast-filter-reset]');
-    const beastFilterToggle = document.querySelector('[data-beast-filter-toggle]');
-    const raceFilterButtons = document.querySelectorAll('[data-race-filter]');
-    const raceFilterReset = document.querySelector('[data-race-filter-reset]');
-    const raceFilterToggle = document.querySelector('[data-race-filter-toggle]');
-    if (!input && !tagButtons.length && !beastFilterButtons.length && !beastFilterReset && !beastFilterToggle && !raceFilterButtons.length && !raceFilterReset && !raceFilterToggle) return;
-
-    const refreshCategory = ({ keepFocus = false, cursor = null } = {}) => {
-      const { tab } = parseHash();
-      const state = categoryState[tab] || {};
-      view.innerHTML = viewCategory(tab, state.query || '', state.tag || '');
-      animateView();
-      attachCategoryFilter();
-      if (keepFocus) {
-        const fresh = document.getElementById('catSearch');
-        if (fresh) {
-          fresh.focus();
-          if (cursor !== null) fresh.setSelectionRange(cursor, cursor);
-        }
-      }
-    };
-
-    if (input && !input.dataset.bound) {
-      input.dataset.bound = '1';
-      let t;
-      input.addEventListener('input', (e) => {
-        clearTimeout(t);
-        t = setTimeout(() => {
-          const { tab } = parseHash();
-          categoryState[tab] = {
-            ...(categoryState[tab] || {}),
-            query: e.target.value
-          };
-          refreshCategory({ keepFocus: true, cursor: e.target.selectionStart });
-        }, 110);
-      });
-    }
-
-    tagButtons.forEach((btn) => {
-      if (btn.dataset.bound) return;
-      btn.dataset.bound = '1';
-      btn.addEventListener('click', () => {
-        const { tab } = parseHash();
-        categoryState[tab] = {
-          ...(categoryState[tab] || {}),
-          tag: btn.dataset.tagFilter || ''
-        };
-        refreshCategory();
-      });
-    });
-
-    beastFilterButtons.forEach((btn) => {
-      if (btn.dataset.bound) return;
-      btn.dataset.bound = '1';
-      btn.addEventListener('click', () => {
-        const { tab } = parseHash();
-        const state = categoryState[tab] || {};
-        const current = normalizeBeastFilters(state.beast);
-        const key = btn.dataset.beastFilter;
-        if (!Object.prototype.hasOwnProperty.call(current, key)) return;
-        categoryState[tab] = {
-          ...state,
-          beastFiltersOpen: true,
-          beast: { ...current, [key]: btn.dataset.beastFilterValue || '' }
-        };
-        refreshCategory();
-      });
-    });
-
-    if (beastFilterReset && !beastFilterReset.dataset.bound) {
-      beastFilterReset.dataset.bound = '1';
-      beastFilterReset.addEventListener('click', () => {
-        const { tab } = parseHash();
-        categoryState[tab] = {
-          ...(categoryState[tab] || {}),
-          beastFiltersOpen: true,
-          beast: { ...EMPTY_BEAST_FILTERS }
-        };
-        refreshCategory();
-      });
-    }
-
-    if (beastFilterToggle && !beastFilterToggle.dataset.bound) {
-      beastFilterToggle.dataset.bound = '1';
-      beastFilterToggle.addEventListener('click', () => {
-        const { tab } = parseHash();
-        const state = categoryState[tab] || {};
-        categoryState[tab] = { ...state, beastFiltersOpen: !state.beastFiltersOpen };
-        refreshCategory();
-      });
-    }
-
-    raceFilterButtons.forEach((btn) => {
-      if (btn.dataset.bound) return;
-      btn.dataset.bound = '1';
-      btn.addEventListener('click', () => {
-        const { tab } = parseHash();
-        const state = categoryState[tab] || {};
-        const current = normalizeRaceFilters(state.race);
-        const key = btn.dataset.raceFilter;
-        if (!Object.prototype.hasOwnProperty.call(current, key)) return;
-        categoryState[tab] = {
-          ...state,
-          raceFiltersOpen: true,
-          race: { ...current, [key]: btn.dataset.raceFilterValue || '' }
-        };
-        refreshCategory();
-      });
-    });
-
-    if (raceFilterReset && !raceFilterReset.dataset.bound) {
-      raceFilterReset.dataset.bound = '1';
-      raceFilterReset.addEventListener('click', () => {
-        const { tab } = parseHash();
-        categoryState[tab] = {
-          ...(categoryState[tab] || {}),
-          raceFiltersOpen: true,
-          race: { ...EMPTY_RACE_FILTERS }
-        };
-        refreshCategory();
-      });
-    }
-
-    if (raceFilterToggle && !raceFilterToggle.dataset.bound) {
-      raceFilterToggle.dataset.bound = '1';
-      raceFilterToggle.addEventListener('click', () => {
-        const { tab } = parseHash();
-        const state = categoryState[tab] || {};
-        categoryState[tab] = { ...state, raceFiltersOpen: !state.raceFiltersOpen };
-        refreshCategory();
-      });
-    }
-  }
-
   /* ── FORM HELPERS ──────────────────────────────── */
   function bindBannerDrop({ initialUrl } = {}) {
     const drop = document.getElementById('bannerDrop');
@@ -13471,882 +10768,6 @@
     };
   }
 
-  function bindTagBuilder({ tabId = '', initialTags = [], excludeEntryId = '' } = {}) {
-    const root = document.getElementById('tagBuilder');
-    if (!root) return { getTags: () => [] };
-
-    const nameInput = document.getElementById('tagNameInput');
-    const colorInput = document.getElementById('tagColorInput');
-    const colorPreview = document.getElementById('tagColorPreview');
-    const addBtn = document.getElementById('tagAddBtn');
-    const list = document.getElementById('tagList');
-    const suggestions = document.getElementById('tagSuggestions');
-    let tags = sanitizeTags(initialTags);
-
-    /* Coleta tags ja usadas em outras entries da mesma categoria.
-       Cada sugestao tem {label, color, count} e a cor mais recente. */
-    function collectKnownTags() {
-      if (!tabId) return [];
-      const map = new Map();
-      ARCHIVE.entries.forEach((entry) => {
-        if (entry.id === excludeEntryId) return;
-        if (canonicalTabId(entry.tab) !== canonicalTabId(tabId)) return;
-        sanitizeTags(entry.tags).forEach((t) => {
-          const key = tagKey(t.label);
-          const cur = map.get(key) || { label: t.label, color: t.color, count: 0, key };
-          cur.count += 1;
-          // Atualiza para a cor mais recente vista (entries vem em ordem de criação desc).
-          cur.color = t.color;
-          map.set(key, cur);
-        });
-      });
-      return [...map.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'pt-BR'));
-    }
-
-    const known = collectKnownTags();
-
-    function renderTags() {
-      list.innerHTML = tags.length
-        ? tags.map((tag, i) => `
-            <span class="story-tag story-tag--editable" style="--tag:${safeTagColor(tag.color)}">
-              ${escapeHtml(tag.label)}
-              <button type="button" data-remove-tag="${i}" aria-label="Remover tag ${escapeHtml(tag.label)}">
-                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-              </button>
-            </span>
-          `).join('')
-        : '<span class="tag-builder__empty">Nenhuma tag adicionada</span>';
-    }
-
-    function activeKeys() {
-      return new Set(tags.map((t) => tagKey(t.label)));
-    }
-
-    function renderSuggestions() {
-      if (!suggestions) return;
-      const used = activeKeys();
-      const q = normalize(nameInput.value || '').trim();
-      const pool = known.filter((s) => !used.has(s.key));
-      const filtered = q
-        ? pool.filter((s) => normalize(s.label).includes(q)).slice(0, 12)
-        : pool.slice(0, 12);
-      if (!filtered.length) {
-        suggestions.innerHTML = q
-          ? `<span class="tag-suggest__empty">Nenhuma tag existente. Pressione Adicionar para criar “${escapeHtml(q.slice(0, 32))}”.</span>`
-          : (known.length
-              ? '<span class="tag-suggest__empty">Todas as tags da categoria já foram usadas aqui.</span>'
-              : '<span class="tag-suggest__empty">Sem tags ainda nesta categoria. Crie a primeira ao lado.</span>');
-        return;
-      }
-      suggestions.innerHTML = `
-        <span class="tag-suggest__label">Tags da categoria</span>
-        <div class="tag-suggest__list">
-          ${filtered.map((s) => `
-            <button type="button" class="story-tag story-tag--suggest" data-suggest-label="${escapeHtml(s.label)}" data-suggest-color="${s.color}" style="--tag:${s.color}" title="Usar tag existente">
-              ${escapeHtml(s.label)}
-              ${s.count > 1 ? `<em class="tag-suggest__count">${s.count}</em>` : ''}
-            </button>
-          `).join('')}
-        </div>
-      `;
-    }
-
-    function addFromInputs() {
-      const label = cleanTagLabel(nameInput.value);
-      if (!label) {
-        nameInput.focus();
-        return;
-      }
-      const knownMatch = known.find((s) => s.key === tagKey(label));
-      const color = knownMatch ? knownMatch.color : safeTagColor(colorInput.value);
-      addTag(label, color);
-    }
-
-    function addTag(label, color) {
-      const key = tagKey(label);
-      const existing = tags.find((tag) => tagKey(tag.label) === key);
-      if (existing) existing.color = safeTagColor(color);
-      else if (tags.length < 8) tags.push({ label, color: safeTagColor(color) });
-      else {
-        toast('Use no máximo 8 tags por história.');
-        return;
-      }
-      nameInput.value = '';
-      renderTags();
-      renderSuggestions();
-      nameInput.focus();
-    }
-
-    colorInput.addEventListener('input', () => {
-      colorPreview.style.background = safeTagColor(colorInput.value);
-    });
-    addBtn.addEventListener('click', addFromInputs);
-    nameInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        addFromInputs();
-      }
-    });
-    nameInput.addEventListener('input', renderSuggestions);
-    list.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-remove-tag]');
-      if (!btn) return;
-      tags.splice(Number(btn.dataset.removeTag), 1);
-      renderTags();
-      renderSuggestions();
-    });
-    if (suggestions) {
-      suggestions.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-suggest-label]');
-        if (!btn) return;
-        addTag(btn.dataset.suggestLabel, btn.dataset.suggestColor);
-      });
-    }
-
-    renderTags();
-    renderSuggestions();
-    return { getTags: () => sanitizeTags(tags) };
-  }
-
-  /* Dossier dinâmico para a categoria Itens (subtype + campos). */
-  function bindDossierFields({ subtype = '', fields = {} } = {}) {
-    const tabs = document.getElementById('subtypeTabs');
-    const wrap = document.getElementById('dossierFields');
-    if (!tabs || !wrap) return { getFields: () => ({}), getSubtype: () => null };
-
-    let current = (subtype && ITEM_SUBTYPES[subtype]) ? subtype : ITEM_SUBTYPE_KEYS[0];
-    let extraFields = itemExtraFieldsForForm(fields);
-    /* Uso em combate: o salvo, ou o convertido do texto ao editar um item antigo. */
-    let combat = normalizeCombat(fields && fields.Combate);
-    if (!combat && fields && Object.keys(fields).length) {
-      combat = combatFromItem(fields, current).combat;
-    }
-    const cache = {};
-    Object.keys(ITEM_SUBTYPES).forEach((k) => {
-      cache[k] = {};
-      ITEM_SUBTYPES[k].fields.forEach((f) => {
-        const direct = (fields && fields[f] != null) ? String(fields[f]) : '';
-        const legacyDf = f === 'DF' ? itemFieldValue(fields, 'Defesa Fisica') || itemFieldValue(fields, 'Defesa Física') || itemFieldValue(fields, 'Defesa') : '';
-        const legacyDm = f === 'DM' ? itemFieldValue(fields, 'Defesa Magica') || itemFieldValue(fields, 'Defesa Mágica') : '';
-        cache[k][f] = direct || legacyDf || legacyDm || '';
-      });
-    });
-
-    function placeholderFor(field) {
-      switch (field) {
-        case 'Valor': return 'Ex.: 30 moedas, Inestimável';
-        case 'Efeito': return 'O que ele faz quando usado';
-        case 'Slot': return 'Cabeça, Mão, Peito, Anel…';
-        case 'DF': return '0 a 6; reduz dano fisico na ficha';
-        case 'DM': return '0 a 6; reduz dano magico na ficha';
-        case 'Defesa': return 'Campo antigo; prefira DF/DM';
-        default: return field;
-      }
-    }
-
-    function readValue(el) {
-      if (!el) return '';
-      if (el.classList && el.classList.contains('rarity-picker')) return el.dataset.value || '';
-      return (el.value || '').toString();
-    }
-
-    function readExtraFieldsFromDOM() {
-      const list = wrap.querySelector('[data-item-fields-list]');
-      if (!list) return extraFields.slice();
-      return Array.from(list.querySelectorAll('[data-item-field-row]'))
-        .map((row) => {
-          const selector = row.querySelector('[data-item-field-key]');
-          const custom = row.querySelector('[data-item-field-custom]');
-          const valueInput = row.querySelector('[data-item-field-value]');
-          const selected = selector ? selector.value : '';
-          const key = (selected === ITEM_EXTRA_FIELD_CUSTOM ? (custom?.value || '') : selected).trim();
-          const value = String(valueInput?.value || '').trim();
-          return key && value ? { key, value } : null;
-        })
-        .filter(Boolean);
-    }
-
-    function persistCurrent() {
-      wrap.querySelectorAll('[data-dossier-field]').forEach((el) => {
-        const k = el.dataset.dossierField;
-        if (cache[current]) cache[current][k] = readValue(el);
-      });
-      extraFields = readExtraFieldsFromDOM();
-      const combatRoot = wrap.querySelector('[data-combat-form]');
-      if (combatRoot) combat = readCombatForm(combatRoot);
-    }
-
-    function usedFieldKeys() {
-      const used = new Set(subtypeFieldsFor(current).map((key) => normalize(key)));
-      extraFields.forEach((field) => used.add(normalize(field.key)));
-      return used;
-    }
-
-    function addExtraField(key) {
-      extraFields = readExtraFieldsFromDOM();
-      const used = new Set(extraFields.map((field) => normalize(field.key)));
-      if (used.has(normalize(key)) || subtypeFieldsFor(current).some((field) => normalize(field) === normalize(key))) return false;
-      extraFields.push({ key, value: '' });
-      return true;
-    }
-
-    function nextExtraFieldKey() {
-      const used = new Set([
-        ...subtypeFieldsFor(current).map((key) => normalize(key)),
-        ...extraFields.map((field) => normalize(field.key))
-      ]);
-      const guide = itemSubtypeGuide(current);
-      const suggested = guide.suggestions.find((key) => !used.has(normalize(key)));
-      if (suggested) return suggested;
-      const fallback = ITEM_EXTRA_FIELD_OPTIONS.find((opt) => !used.has(normalize(opt.key)));
-      return fallback ? fallback.key : ITEM_EXTRA_FIELD_OPTIONS[0].key;
-    }
-
-    function guideHTML() {
-      const guide = itemSubtypeGuide(current);
-      return `
-        <section class="item-guide" aria-live="polite">
-          <div class="item-guide__mark" aria-hidden="true">${ITEM_SUBTYPES[current].icon}</div>
-          <div class="item-guide__body">
-            <div class="item-guide__top">
-              <strong>${escapeHtml(guide.title)}</strong>
-              <span>${escapeHtml(subtypeLabel(current))}</span>
-            </div>
-            <p>${escapeHtml(guide.text)}</p>
-            <div class="item-guide__checks">
-              ${guide.checks.map((check) => `<span>${escapeHtml(check)}</span>`).join('')}
-            </div>
-          </div>
-        </section>
-      `;
-    }
-
-    function fieldHTML(field) {
-      const value = cache[current][field] || '';
-      if (field === 'Raridade') {
-        return `
-          <div class="dossier-field">
-            ${hintedLabel(field, itemHintFor(field))}
-            <div class="rarity-picker" data-dossier-field="${escapeHtml(field)}" data-value="${escapeHtml(value)}" role="radiogroup" aria-label="Raridade">
-              ${RARITY_OPTIONS.map((opt) => `
-                <button type="button"
-                        class="rarity-chip ${opt.cssClass} rarity-pick ${opt.value === value ? 'is-selected' : ''}"
-                        data-rarity="${escapeHtml(opt.value)}"
-                        role="radio"
-                        aria-checked="${opt.value === value ? 'true' : 'false'}">
-                  ${escapeHtml(opt.value)}
-                </button>
-              `).join('')}
-            </div>
-          </div>
-        `;
-      }
-      return `
-        <label class="dossier-field">
-          ${hintedLabel(field, itemHintFor(field))}
-          <input type="text" class="create-form__input" data-dossier-field="${escapeHtml(field)}"
-                 placeholder="${escapeHtml(placeholderFor(field))}"
-                 title="${escapeHtml(itemHintFor(field))}"
-                 value="${escapeHtml(value)}" maxlength="160">
-        </label>
-      `;
-    }
-
-    function extraFieldOptionsHTML(selected) {
-      const known = itemExtraFieldOption(selected);
-      const selectedValue = known ? known.key : ITEM_EXTRA_FIELD_CUSTOM;
-      return `
-        ${ITEM_EXTRA_FIELD_OPTIONS.map((opt) => `
-          <option value="${escapeHtml(opt.key)}" ${opt.key === selectedValue ? 'selected' : ''}>${escapeHtml(opt.key)}</option>
-        `).join('')}
-        <option value="${escapeHtml(ITEM_EXTRA_FIELD_CUSTOM)}" ${selectedValue === ITEM_EXTRA_FIELD_CUSTOM ? 'selected' : ''}>Campo personalizado</option>
-      `;
-    }
-
-    function extraFieldRowHTML(field = {}) {
-      const rawKey = field.key || ITEM_EXTRA_FIELD_OPTIONS[0].key;
-      const known = itemExtraFieldOption(rawKey);
-      const customHidden = known ? 'hidden' : '';
-      const customValue = known ? '' : rawKey;
-      const placeholder = itemExtraFieldPlaceholder(rawKey);
-      const hint = itemHintFor(rawKey);
-      return `
-        <div class="item-field-row" data-item-field-row>
-          <select class="create-form__input char-select item-field-select" data-item-field-key aria-label="Campo adicional" title="Escolha um campo comum ou personalize.">
-            ${extraFieldOptionsHTML(rawKey)}
-          </select>
-          <input type="text" class="create-form__input item-field-custom" data-item-field-custom ${customHidden}
-                 placeholder="Nome do campo" value="${escapeHtml(customValue)}" maxlength="48" title="Nome curto do campo personalizado.">
-          <input type="text" class="create-form__input item-field-value" data-item-field-value
-                 placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(field.value || '')}" maxlength="220"
-                 aria-label="${escapeHtml(rawKey)}" title="${escapeHtml(hint || placeholder)}">
-          <button type="button" class="item-field-remove" data-item-field-remove aria-label="Remover campo">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-          </button>
-        </div>
-      `;
-    }
-
-    function extraFieldsHTML() {
-      const used = usedFieldKeys();
-      const guide = itemSubtypeGuide(current);
-      const suggestions = guide.suggestions.filter((key) => !used.has(normalize(key)));
-      return `
-        <section class="item-field-builder">
-          <header class="item-field-builder__head">
-            <span class="item-field-builder__title">${hintedLabel('Campos adicionais', 'Use campos extras para regras específicas sem sobrecarregar todos os itens.')}</span>
-            <button type="button" class="item-field-add" data-item-field-add>
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-              <span>Adicionar campo</span>
-            </button>
-          </header>
-          ${suggestions.length ? `
-            <div class="item-field-suggestions" aria-label="Campos sugeridos para ${escapeHtml(subtypeLabel(current))}">
-              <span>Adicionar rápido</span>
-              <div class="item-field-suggestions__list">
-                ${suggestions.map((key) => `
-                  <button type="button" class="item-field-suggest" data-item-field-suggest="${escapeHtml(key)}" title="${escapeHtml(itemHintFor(key) || itemExtraFieldPlaceholder(key))}">
-                    ${escapeHtml(key)}
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-          ` : ''}
-          <div class="item-field-list" data-item-fields-list>
-            ${extraFields.length
-              ? extraFields.map(extraFieldRowHTML).join('')
-              : '<p class="item-field-empty">Nenhum campo adicional. Use as sugestões acima apenas quando o item precisar de regra extra.</p>'}
-          </div>
-        </section>
-      `;
-    }
-
-    function render(options = {}) {
-      if (options.persist !== false) persistCurrent();
-      const fields = subtypeFieldsFor(current);
-      wrap.innerHTML = `
-        ${guideHTML()}
-        <div class="dossier-fields__base">
-          ${fields.map(fieldHTML).join('')}
-        </div>
-        ${extraFieldsHTML()}
-        ${current === 'item' ? '' : combatFormHTML(combat || { uso: 'nenhum' }, 'item')}
-      `;
-    }
-
-    tabs.addEventListener('click', (e) => {
-      const btn = e.target.closest('.subtype-tab');
-      if (!btn) return;
-      persistCurrent();
-      tabs.querySelectorAll('.subtype-tab').forEach((b) => b.classList.toggle('is-active', b === btn));
-      tabs.querySelectorAll('.subtype-tab').forEach((b) => b.setAttribute('aria-selected', b === btn ? 'true' : 'false'));
-      current = btn.dataset.subtype;
-      render({ persist: false });
-    });
-
-    // Delegacao: chips de raridade e campos adicionais.
-    wrap.addEventListener('click', (e) => {
-      const addBtn = e.target.closest('[data-item-field-add]');
-      if (addBtn) {
-        e.preventDefault();
-        addExtraField(nextExtraFieldKey());
-        render({ persist: false });
-        return;
-      }
-      const suggestBtn = e.target.closest('[data-item-field-suggest]');
-      if (suggestBtn) {
-        e.preventDefault();
-        addExtraField(suggestBtn.dataset.itemFieldSuggest || ITEM_EXTRA_FIELD_OPTIONS[0].key);
-        render({ persist: false });
-        return;
-      }
-      const removeBtn = e.target.closest('[data-item-field-remove]');
-      if (removeBtn) {
-        e.preventDefault();
-        const row = removeBtn.closest('[data-item-field-row]');
-        if (row) row.remove();
-        extraFields = readExtraFieldsFromDOM();
-        return;
-      }
-      const btn = e.target.closest('.rarity-pick');
-      if (!btn) return;
-      e.preventDefault();
-      const picker = btn.closest('.rarity-picker');
-      if (!picker) return;
-      const value = btn.dataset.rarity || '';
-      const newValue = picker.dataset.value === value ? '' : value;
-      picker.dataset.value = newValue;
-      picker.querySelectorAll('.rarity-pick').forEach((b) => {
-        const active = b.dataset.rarity === newValue;
-        b.classList.toggle('is-selected', active);
-        b.setAttribute('aria-checked', active ? 'true' : 'false');
-      });
-    });
-
-    wrap.addEventListener('change', (e) => {
-      const selector = e.target.closest('[data-item-field-key]');
-      if (!selector) return;
-      const row = selector.closest('[data-item-field-row]');
-      if (!row) return;
-      const custom = row.querySelector('[data-item-field-custom]');
-      const valueInput = row.querySelector('[data-item-field-value]');
-      const isCustom = selector.value === ITEM_EXTRA_FIELD_CUSTOM;
-      if (custom) {
-        custom.hidden = !isCustom;
-        if (!isCustom) custom.value = '';
-      }
-      if (valueInput) {
-        const placeholder = itemExtraFieldPlaceholder(selector.value);
-        const key = isCustom ? (custom?.value || 'Campo personalizado') : selector.value;
-        valueInput.placeholder = placeholder;
-        valueInput.title = itemHintFor(selector.value) || placeholder;
-        valueInput.setAttribute('aria-label', key);
-      }
-    });
-
-    render({ persist: false });
-
-    return {
-      getSubtype: () => current,
-      getFields: () => {
-        persistCurrent();
-        const out = {};
-        wrap.querySelectorAll('[data-dossier-field]').forEach((el) => {
-          const v = readValue(el).trim();
-          if (v) out[el.dataset.dossierField] = v;
-        });
-        const extras = readExtraFieldsFromDOM();
-        if (extras.length) out.Campos = extras;
-        if (current !== 'item' && combat) out.Combate = combat;
-        return out;
-      },
-      getCombatErrors: () => combatFormErrors(wrap.querySelector('[data-combat-form]'))
-    };
-  }
-
-  function raceRulesFormHTML(values) {
-    const attrs = normalizeRaceAttributes(values);
-    const options = [-2, -1, 0, 1, 2];
-    return `
-      <div class="race-rule-note"><strong>Dados raciais</strong><span>Cada ponto soma ou remove 1d6 dos testes do atributo na ficha de Personagem.</span></div>
-      <div class="race-attr-form">
-        ${CHAR_ATTRIBUTES.map((attr) => `<label class="race-attr-field"><span>${escapeHtml(attr)}</span><select class="create-form__input char-select" data-race-attr="${escapeHtml(attr)}">${options.map((value) => `<option value="${value}" ${attrs[attr] === value ? 'selected' : ''}>${value === 0 ? 'Sem alteração' : `${value > 0 ? '+' : ''}${value}d6`}</option>`).join('')}</select></label>`).join('')}
-      </div>
-      <label class="dossier-field dossier-field--mana race-mana-field"><span>Reserva de Mana</span><input type="text" class="create-form__input" data-dossier-field="Mana" value="${escapeHtml(values.Mana != null ? values.Mana : '15/15')}" placeholder="15/15" maxlength="20"><small>Define a reserva inicial para personagens que aceitam o Despertar.</small></label>`;
-  }
-
-  function raceAnatomyFormHTML(values) {
-    const parts = raceAnatomy(values, true);
-    return `
-      <div class="beast-part-builder race-anatomy-builder" data-beast-parts>
-        <div class="beast-part-builder__head"><div><strong>Partes do corpo</strong><span>A anatomia pode ser humanoide, alada, quadrúpede ou inteiramente própria.</span></div><small>${parts.length} ${parts.length === 1 ? 'parte' : 'partes'}</small></div>
-        <div class="beast-part-list" data-beast-part-list>${parts.map((part, index) => beastHpPartRowHTML(part, index)).join('')}</div>
-        <div class="beast-part-add">
-          <select class="create-form__input char-select" data-beast-part-preset aria-label="Tipo de parte"><option value="Cabeça">Cabeça</option><option value="Peito">Peito</option><option value="Abdômen">Abdômen</option>${BEAST_EXTRA_PARTS.map((part) => `<option value="${escapeHtml(part)}">${escapeHtml(part)}</option>`).join('')}</select>
-          <input type="text" class="create-form__input" data-beast-part-custom placeholder="ou nome personalizado..." maxlength="80">
-          <button type="button" class="btn btn-ghost" data-beast-part-add><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span>Adicionar parte</span></button>
-        </div>
-      </div>`;
-  }
-
-  function raceAbilitiesFormHTML(values) {
-    const abilities = normalizeRaceAbilities(values);
-    return `
-      <div class="beast-ability-builder race-ability-builder" data-beast-abilities>
-        <div class="race-rule-note"><strong>Aptidões estruturadas</strong><span>Registre talento, gatilho, efeito e limite. Magias do Grimório também podem ser vinculadas.</span></div>
-        <div class="beast-ability-list-form" data-beast-ability-list>${abilities.map((ability, index) => beastAbilityRowHTML(ability, index)).join('')}</div>
-        <button type="button" class="btn btn-ghost beast-ability-add" data-beast-ability-add><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span>Adicionar aptidão</span></button>
-      </div>`;
-  }
-
-  function raceRelationsFormHTML(values) {
-    const relations = normalizeRaceRelations(values);
-    return `
-      <div class="race-relation-builder">
-        <div class="race-rule-note"><strong>Raça não é cultura</strong><span>Vincule povos, territórios e crenças sem transformá-los em características biológicas obrigatórias.</span></div>
-        ${RACE_RELATION_TABS.map(({ tab, label }) => {
-          const entries = entriesIn(tab);
-          const selected = new Set(relations[tab] || []);
-          return `<section class="race-relation-group" data-race-relation="${tab}" data-selected='${escapeHtml(JSON.stringify([...selected]))}'>
-            <header><span>${escapeHtml(label)}</span><small>${selected.size} vinculado${selected.size === 1 ? '' : 's'}</small></header>
-            ${entries.length ? `<div>${entries.map((entry) => `<button type="button" class="race-relation-chip ${selected.has(entry.id) ? 'is-selected' : ''}" data-race-relation-id="${escapeHtml(entry.id)}" aria-pressed="${selected.has(entry.id) ? 'true' : 'false'}">${escapeHtml(entry.title)}</button>`).join('')}</div>` : `<p>Nenhum registro disponível em ${escapeHtml(label)}.</p>`}
-          </section>`;
-        }).join('')}
-      </div>`;
-  }
-
-  /* Dossier sectioned (Racas / Bestiario): seções com tipos de campo variados. */
-  function raceDossierFormHTML(tabId, values) {
-    const v = values || {};
-    const cfg = dossierConfigFor(tabId);
-    const sectionContent = (section) => tabId === 'Racas' && section.view === 'raceRules'
-      ? raceRulesFormHTML(v)
-      : tabId === 'Racas' && section.view === 'raceAnatomy'
-        ? raceAnatomyFormHTML(v)
-        : tabId === 'Racas' && section.view === 'raceAbilities'
-          ? raceAbilitiesFormHTML(v)
-          : tabId === 'Racas' && section.view === 'raceRelations'
-            ? raceRelationsFormHTML(v)
-            : tabId === 'Bestiario' && section.view === 'attributes'
-      ? beastAttributesFormHTML(v)
-      : tabId === 'Bestiario' && section.view === 'vitals'
-        ? beastVitalsFormHTML(v)
-        : tabId === 'Bestiario' && section.view === 'drops'
-          ? beastDropsFormHTML(v)
-          : tabId === 'Bestiario' && section.view === 'abilities'
-            ? beastAbilitiesFormHTML(v)
-            : section.id === 'hpmp'
-              ? raceHpFormHTML(v)
-              : `<div class="dossier-section__fields">
-                   ${section.fields.map((f) => raceFieldFormHTML(f, v[f.key])).join('')}
-                 </div>`;
-    const beastSectionHints = {
-      natureza: 'Identidade, território e instinto da criatura.',
-      atributos: 'Valores usados pelo sistema para testes e resistências.',
-      vitalidade: 'Defina HP anatômico, DF, DM e a reserva de Mana.',
-      orientacao: 'Instruções para apresentar e conduzir a criatura na história.',
-      drops: 'Itens e espólios que podem ser obtidos.',
-      habilidades: 'Poderes próprios ou magias vinculadas ao Codex.'
-    };
-    const raceSectionHints = {
-      identidade: 'Nome, natureza e procedência reconhecível.',
-      fisiologia: 'Corpo, sentidos, longevidade e limitações físicas.',
-      regras: 'Modificadores aplicados diretamente à ficha de Personagem.',
-      anatomia: 'Partes do corpo e vitalidade, sem anatomia obrigatoriamente humanoide.',
-      aptidoes: 'Talentos, passivas, reações e limitações inatas.',
-      mundo: 'Países, biomas, culturas, facções e deuses relacionados.'
-    };
-    if (tabId === 'Racas') {
-      const pageGroups = [
-        { page: 0, roman: 'I', eyebrow: 'IDENTIDADE', title: 'Classificação do Atlas', hint: 'Defina a natureza e a procedência reconhecível deste povo.', ids: ['identidade'], compact: true },
-        { page: 1, roman: 'II', eyebrow: 'SEGUNDO CAPÍTULO', title: 'Fisiologia e percepção', hint: 'Descreva o corpo, os sentidos, a longevidade e os limites físicos.', ids: ['fisiologia'] },
-        { page: 2, roman: 'III', eyebrow: 'TERCEIRO CAPÍTULO', title: 'Corpo e regras', hint: 'Modele o impacto na ficha e uma anatomia que pode fugir do humanoide.', ids: ['regras', 'anatomia'] },
-        { page: 3, roman: 'IV', eyebrow: 'QUARTO CAPÍTULO', title: 'Heranças e aptidões', hint: 'Registre talentos, passivas, reações e limitações inatas.', ids: ['aptidoes'] },
-        { page: 4, roman: 'V', eyebrow: 'QUINTO CAPÍTULO', title: 'Presença no mundo', hint: 'Conecte a raça a territórios, culturas, facções e crenças.', ids: ['mundo'] }
-      ];
-      return `
-        <div class="race-dossier" id="${cfg.rootId}">
-          ${pageGroups.map((group) => {
-            const sections = group.ids.map((id) => cfg.sections.find((section) => section.id === id)).filter(Boolean);
-            return `
-              <section class="race-creator__page race-creator__chapter ${group.compact ? 'race-creator__chapter--compact' : ''}" data-race-wizard-page="${group.page}" ${group.page === 0 ? '' : 'hidden'}>
-                ${group.compact ? `
-                  <div class="race-creator__subchapter"><span>${escapeHtml(group.eyebrow)}</span><strong>${escapeHtml(group.title)}</strong><small>${escapeHtml(group.hint)}</small></div>
-                ` : `
-                  <header class="race-creator__page-head"><b><i>${group.roman}</i></b><span><small>${escapeHtml(group.eyebrow)}</small><h2>${escapeHtml(group.title)}</h2><p>${escapeHtml(group.hint)}</p></span></header>
-                `}
-                ${sections.map((section) => `
-                  <div class="race-form-section" data-race-section="${escapeHtml(section.id)}">
-                    ${sections.length > 1 ? `<header class="race-form-section__head"><span>${escapeHtml(section.title)}</span><small>${escapeHtml(raceSectionHints[section.id] || '')}</small></header>` : ''}
-                    <div class="beast-form-section__body">${sectionContent(section)}</div>
-                  </div>
-                `).join('')}
-              </section>`;
-          }).join('')}
-        </div>`;
-    }
-    return `
-      <div class="race-dossier" id="${cfg.rootId}">
-        ${cfg.sections.map((section, index) => tabId === 'Bestiario' ? `
-          <details class="dossier-section beast-form-section" ${index === 0 ? 'open' : ''}>
-            <summary class="beast-form-section__summary">
-              <span class="beast-form-section__number">${String(index + 1).padStart(2, '0')}</span>
-              <span><strong>${escapeHtml(section.title)}</strong><small>${escapeHtml(beastSectionHints[section.id] || '')}</small></span>
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
-            </summary>
-            <div class="beast-form-section__body">${sectionContent(section)}</div>
-          </details>
-        ` : `
-          <div class="dossier-section">
-            <header class="dossier-section__head"><span class="section__eyebrow">${escapeHtml(section.title.toUpperCase())}</span></header>
-            ${sectionContent(section)}
-          </div>
-        `).join('')}
-      </div>`;
-  }
-
-  function raceFieldFormHTML(field, value) {
-    const v = value != null ? value : (field.default || '');
-    if (field.type === 'rarity' || field.type === 'threat') {
-      const opts = field.type === 'threat' ? BEAST_THREATS : RARITY_OPTIONS;
-      return `
-        <div class="dossier-field">
-          <span>${escapeHtml(field.key)}</span>
-          <div class="rarity-picker" data-dossier-field="${escapeHtml(field.key)}" data-value="${escapeHtml(v)}" role="radiogroup" aria-label="${escapeHtml(field.key)}">
-            ${opts.map((opt) => `
-              <button type="button"
-                      class="rarity-chip ${opt.cssClass} rarity-pick ${opt.value === v ? 'is-selected' : ''}"
-                      data-rarity="${escapeHtml(opt.value)}"
-                      role="radio"
-                      aria-checked="${opt.value === v ? 'true' : 'false'}">
-                ${escapeHtml(opt.value)}
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      `;
-    }
-    if (field.type === 'textarea') {
-      return `
-        <label class="dossier-field dossier-field--textarea">
-          <span>${escapeHtml(field.key)}</span>
-          <textarea class="create-form__input" data-dossier-field="${escapeHtml(field.key)}"
-                    placeholder="${escapeHtml(field.placeholder || '')}" maxlength="900" rows="4">${escapeHtml(v)}</textarea>
-        </label>
-      `;
-    }
-    if (field.type === 'select') {
-      const options = Array.isArray(field.options) ? field.options : [];
-      return `<label class="dossier-field"><span>${escapeHtml(field.key)}</span><select class="create-form__input char-select" data-dossier-field="${escapeHtml(field.key)}"><option value="">— ${escapeHtml(field.placeholder || 'selecionar')} —</option>${options.map((option) => `<option value="${escapeHtml(option)}" ${option === v ? 'selected' : ''}>${escapeHtml(option)}</option>`).join('')}</select></label>`;
-    }
-    if (field.type === 'list') {
-      const items = Array.isArray(v) ? v : [];
-      return `
-        <div class="dossier-field dossier-field--list">
-          <span>${escapeHtml(field.key)}</span>
-          <div class="list-builder" data-dossier-field="${escapeHtml(field.key)}" data-items='${escapeHtml(JSON.stringify(items))}'>
-            <div class="list-builder__row">
-              <input type="text" class="create-form__input list-builder__input" placeholder="${escapeHtml(field.placeholder || '')}" maxlength="120">
-              <button type="button" class="btn btn-ghost list-builder__add">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-                <span>Adicionar</span>
-              </button>
-            </div>
-            <div class="list-builder__items" aria-live="polite">
-              ${items.map((item, i) => listBuilderItemHTML(item, i)).join('')}
-            </div>
-          </div>
-        </div>
-      `;
-    }
-    return `
-      <label class="dossier-field">
-        <span>${escapeHtml(field.key)}</span>
-        <input type="text" class="create-form__input" data-dossier-field="${escapeHtml(field.key)}"
-               placeholder="${escapeHtml(field.placeholder || field.default || '')}"
-               value="${escapeHtml(v)}" maxlength="200">
-      </label>
-    `;
-  }
-
-  function beastAttributesFormHTML(values) {
-    const attrs = normalizeBeastAttributes(values['Atributos'], true);
-    const daAttr = beastDaAttribute(values);
-    const diceOptions = Array.from({ length: 11 }, (_, index) => index + 1);
-    return `
-      <label class="beast-da-picker">
-        <span class="beast-da-picker__copy">
-          <strong>Atributo-base da DA</strong>
-          <small>Escolha como a criatura evita ser atingida.</small>
-        </span>
-        <select class="create-form__input char-select" data-dossier-field="DA Base" aria-label="Atributo-base da DA" required>
-          <option value="" disabled ${daAttr ? '' : 'selected'}>— escolher atributo —</option>
-          ${CHAR_ATTRIBUTES.map((attr) => `<option value="${escapeHtml(attr)}" ${attr === daAttr ? 'selected' : ''}>${escapeHtml(attr)}</option>`).join('')}
-        </select>
-        <span class="beast-da-picker__result" data-beast-da-preview>${daAttr ? `${beastDiceForScore(attrs[daAttr])}d6 + 1d12` : 'Escolha obrigatória'}</span>
-      </label>
-      <div class="beast-attr-form">
-        ${CHAR_ATTRIBUTES.map((attr) => `
-          <label class="beast-attr-field">
-            <span>${escapeHtml(attr)}</span>
-            <select class="create-form__input char-select" data-beast-attr="${escapeHtml(attr)}" aria-label="Dados de ${escapeHtml(attr)}">
-              ${diceOptions.map((dice) => {
-                const score = beastScoreForDice(dice);
-                return `<option value="${score}" ${dice === beastDiceForScore(attrs[attr]) ? 'selected' : ''}>${dice}d6</option>`;
-              }).join('')}
-            </select>
-          </label>
-        `).join('')}
-      </div>
-    `;
-  }
-
-  function beastHpPartRowHTML(part, index) {
-    const p = part || {};
-    return `
-      <div class="beast-part-row" data-beast-part-row>
-        <input type="text" class="create-form__input" data-beast-part-name
-               value="${escapeHtml(p.name || '')}" placeholder="Parte do corpo" maxlength="80"
-               aria-label="Nome da parte ${index + 1}">
-        <input type="text" inputmode="numeric" class="create-form__input hp-form__input" data-beast-part-hp
-               value="${escapeHtml(p.hp || '')}" placeholder="HP" maxlength="8"
-               aria-label="HP da parte ${index + 1}">
-        <span class="hp-form__suffix">HP</span>
-        <button type="button" class="beast-row-remove" data-beast-part-remove aria-label="Remover parte">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-        </button>
-      </div>
-    `;
-  }
-
-  function beastVitalsFormHTML(values) {
-    const parts = beastHpPartsForForm(values);
-    const defenseSelect = (key, label) => {
-      const selected = beastDefenseLevel(values, key);
-      return `
-        <label class="dossier-field beast-defense-field">
-          <span>${escapeHtml(label)}</span>
-          <select class="create-form__input char-select" data-dossier-field="${escapeHtml(key)}">
-            ${BEAST_DEFENSE_REDUCTION.map((pct, level) => `<option value="${level}" ${level === selected ? 'selected' : ''}>Nível ${level} · ${pct}%</option>`).join('')}
-          </select>
-          <em>${key === 'DF' ? 'Reduz dano físico após o acerto.' : 'Reduz dano mágico após o acerto.'}</em>
-        </label>`;
-    };
-    return `
-      <div class="beast-part-builder" data-beast-parts>
-        <div class="beast-part-builder__head">
-          <div><strong>Campos de HP</strong><span>Crie uma anatomia simples ou detalhada.</span></div>
-          <small>Sem limite de campos</small>
-        </div>
-        <div class="beast-part-list" data-beast-part-list>
-          ${parts.map((part, i) => beastHpPartRowHTML(part, i)).join('')}
-        </div>
-        <div class="beast-part-add">
-          <select class="create-form__input char-select" data-beast-part-preset aria-label="Tipo de parte">
-            ${BEAST_EXTRA_PARTS.map((part) => `<option value="${escapeHtml(part)}">${escapeHtml(part)}</option>`).join('')}
-          </select>
-          <input type="text" class="create-form__input" data-beast-part-custom placeholder="ou nome personalizado..." maxlength="80">
-          <button type="button" class="btn btn-ghost" data-beast-part-add>
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-            <span>Adicionar campo de HP</span>
-          </button>
-        </div>
-      </div>
-      <div class="create-form__row beast-vitals-row">
-        ${defenseSelect('DF', 'Defesa Física · DF')}
-        ${defenseSelect('DM', 'Defesa Mágica · DM')}
-        <label class="dossier-field dossier-field--mana">
-          <span>Reserva de Mana</span>
-          <input type="text" class="create-form__input" data-dossier-field="Mana"
-                 value="${escapeHtml(values['Mana'] != null ? values['Mana'] : '')}"
-                 placeholder="Opcional — ex.: 30/30" maxlength="20">
-        </label>
-      </div>
-    `;
-  }
-
-  function beastDropOptionsHTML(selectedId, fallbackName) {
-    const items = entriesIn('Itens');
-    const hasSelected = selectedId && items.some((item) => item.id === selectedId);
-    return `
-      <option value="">— escolher item —</option>
-      ${selectedId && !hasSelected ? `<option value="${escapeHtml(selectedId)}" selected>${escapeHtml(fallbackName || 'Item removido')}</option>` : ''}
-      ${items.map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === selectedId ? 'selected' : ''}>${escapeHtml(item.title)}</option>`).join('')}
-    `;
-  }
-
-  function beastDropRowHTML(drop, index) {
-    const d = normalizeBeastDrops([drop])[0] || { refId: '', name: '', summary: '', quantity: '', chance: '', note: '' };
-    return `
-      <div class="beast-drop-row" data-beast-drop-row data-drop-name="${escapeHtml(d.name)}" data-drop-summary="${escapeHtml(d.summary)}">
-        <select class="create-form__input char-select beast-drop-select" data-beast-drop-ref aria-label="Item do drop ${index + 1}">
-          ${beastDropOptionsHTML(d.refId, d.name)}
-        </select>
-        <input type="text" class="create-form__input beast-drop-qty" data-beast-drop-qty
-               value="${escapeHtml(d.quantity)}" placeholder="Qtd." maxlength="20" aria-label="Quantidade do drop ${index + 1}">
-        <input type="number" class="create-form__input beast-drop-chance" data-beast-drop-chance
-               value="${escapeHtml(d.chance)}" min="0" max="100" placeholder="%" aria-label="Chance do drop ${index + 1}">
-        <input type="text" class="create-form__input beast-drop-note" data-beast-drop-note
-               value="${escapeHtml(d.note)}" placeholder="Condição / observação" maxlength="120" aria-label="Observação do drop ${index + 1}">
-        <button type="button" class="beast-row-remove" data-beast-drop-remove aria-label="Remover drop">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-        </button>
-      </div>
-    `;
-  }
-
-  function beastDropsFormHTML(values) {
-    const drops = normalizeBeastDrops(values['Drops']);
-    const hasItems = entriesIn('Itens').length > 0;
-    const spoil = values['Espólio'] || values['Espolio'] || '';
-    return `
-      <div class="beast-drop-builder" data-beast-drops>
-        <div class="beast-drop-list-form" data-beast-drop-list>
-          ${drops.map((drop, i) => beastDropRowHTML(drop, i)).join('')}
-        </div>
-        ${hasItems ? `
-          <button type="button" class="btn btn-ghost beast-drop-add" data-beast-drop-add>
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-            <span>Adicionar drop</span>
-          </button>
-        ` : '<p class="beast-builder-hint">Nenhum item cadastrado. Crie itens na aba Itens para vincular drops.</p>'}
-      </div>
-      <label class="dossier-field beast-spoil-field">
-        <span>Nota de espólio</span>
-        <input type="text" class="create-form__input" data-dossier-field="Espólio"
-               value="${escapeHtml(spoil)}" placeholder="Espólio narrativo opcional / legado" maxlength="200">
-      </label>
-    `;
-  }
-
-  function beastMagicOptionsHTML(selectedId, fallbackName) {
-    const magias = entriesIn('Magias');
-    const hasSelected = selectedId && magias.some((spell) => spell.id === selectedId);
-    return `
-      <option value="">— escolher magia —</option>
-      ${selectedId && !hasSelected ? `<option value="${escapeHtml(selectedId)}" selected>${escapeHtml(fallbackName || 'Magia removida')}</option>` : ''}
-      ${magias.map((spell) => `<option value="${escapeHtml(spell.id)}" ${spell.id === selectedId ? 'selected' : ''}>${escapeHtml(spell.title)}</option>`).join('')}
-    `;
-  }
-
-  function beastAbilityRowHTML(ability, index) {
-    const a = normalizeBeastAbilities([ability])[0] || {
-      source: 'custom', refId: '', name: '', kind: 'Ativa',
-      trigger: '', cost: '', range: '', duration: '', effect: '', limit: '', summary: ''
-    };
-    return `
-      <div class="beast-ability-row" data-beast-ability-row data-ability-name="${escapeHtml(a.name)}" data-ability-summary="${escapeHtml(a.summary)}">
-        <div class="beast-ability-row__top">
-          <select class="create-form__input char-select" data-beast-ability-source aria-label="Origem da habilidade ${index + 1}">
-            <option value="custom" ${a.source === 'custom' ? 'selected' : ''}>Avulsa</option>
-            <option value="magic" ${a.source === 'magic' ? 'selected' : ''}>Magia do Codex</option>
-          </select>
-          <select class="create-form__input char-select" data-beast-ability-kind aria-label="Tipo da habilidade ${index + 1}">
-            ${BEAST_ABILITY_KINDS.map((kind) => `<option value="${escapeHtml(kind)}" ${a.kind === kind ? 'selected' : ''}>${escapeHtml(kind)}</option>`).join('')}
-          </select>
-          <button type="button" class="beast-row-remove" data-beast-ability-remove aria-label="Remover habilidade">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-          </button>
-        </div>
-        <div class="beast-ability-row__codex" ${a.source === 'magic' ? '' : 'hidden'}>
-          <select class="create-form__input char-select" data-beast-ability-ref aria-label="Magia vinculada ${index + 1}">
-            ${beastMagicOptionsHTML(a.refId, a.name)}
-          </select>
-        </div>
-        <input type="text" class="create-form__input" data-beast-ability-name
-               value="${escapeHtml(a.source === 'custom' ? a.name : '')}" placeholder="Nome da habilidade avulsa" maxlength="120"
-               ${a.source === 'magic' ? 'hidden' : ''} aria-label="Nome da habilidade ${index + 1}">
-        <div class="beast-ability-row__grid">
-          <input type="text" class="create-form__input" data-beast-ability-trigger value="${escapeHtml(a.trigger)}" placeholder="Ativação / condição" maxlength="120">
-          <input type="text" class="create-form__input" data-beast-ability-cost value="${escapeHtml(a.cost)}" placeholder="Custo" maxlength="60">
-          <input type="text" class="create-form__input" data-beast-ability-range value="${escapeHtml(a.range)}" placeholder="Alcance" maxlength="60">
-          <input type="text" class="create-form__input" data-beast-ability-duration value="${escapeHtml(a.duration)}" placeholder="Duração" maxlength="60">
-        </div>
-        <textarea class="create-form__input beast-ability-row__effect" data-beast-ability-effect rows="2" placeholder="Efeito completo da habilidade" maxlength="700">${escapeHtml(a.effect)}</textarea>
-        <input type="text" class="create-form__input" data-beast-ability-limit value="${escapeHtml(a.limit)}" placeholder="Limite / recarga / observação" maxlength="160">
-        <details class="combat-details" data-beast-ability-combat ${a.source === 'magic' ? 'hidden' : ''}>
-          <summary>Uso em combate${a.combat ? '' : ' <small>convertido do texto, revise</small>'}</summary>
-          ${combatFormHTML(a.combat || combatFromBeastAbility(a).combat || { uso: 'nenhum' }, 'habilidade', { compact: true })}
-        </details>
-      </div>
-    `;
-  }
-
-  function beastAbilitiesFormHTML(values) {
-    const abilities = normalizeBeastAbilities(values['Habilidades']);
-    return `
-      <div class="beast-ability-builder" data-beast-abilities>
-        <div class="beast-ability-list-form" data-beast-ability-list>
-          ${abilities.map((ability, i) => beastAbilityRowHTML(ability, i)).join('')}
-        </div>
-        <button type="button" class="btn btn-ghost beast-ability-add" data-beast-ability-add>
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-          <span>Adicionar habilidade</span>
-        </button>
-      </div>
-    `;
-  }
-
   function listBuilderItemHTML(item, index) {
     return `
       <span class="list-builder__item">
@@ -14356,391 +10777,6 @@
         </button>
       </span>
     `;
-  }
-
-  function raceHpFormHTML(values) {
-    return `
-      <div class="hp-form">
-        ${RACE_HP_PARTS.map((p) => `
-          <label class="hp-form__row">
-            <span class="hp-form__name">${escapeHtml(p)}</span>
-            <input type="text" inputmode="numeric" class="create-form__input hp-form__input"
-                   data-dossier-field="${escapeHtml(p)}"
-                   value="${escapeHtml(values[p] != null ? values[p] : defaultHpFor(p))}"
-                   maxlength="6">
-            <span class="hp-form__suffix">HP</span>
-          </label>
-        `).join('')}
-      </div>
-      <label class="dossier-field dossier-field--mana">
-        <span>Mana</span>
-        <input type="text" class="create-form__input" data-dossier-field="Mana"
-               value="${escapeHtml(values['Mana'] != null ? values['Mana'] : '15/15')}"
-               placeholder="15/15" maxlength="20">
-      </label>
-    `;
-  }
-
-  function bindRaceDossier(rootId) {
-    const root = document.getElementById(rootId || 'raceDossier');
-    if (!root) return { getFields: () => ({}) };
-
-    function readListItems(builder) {
-      try { return JSON.parse(builder.dataset.items || '[]') || []; } catch { return []; }
-    }
-
-    function refreshListItems(builder, items) {
-      builder.dataset.items = JSON.stringify(items);
-      const list = builder.querySelector('.list-builder__items');
-      list.innerHTML = items.map((item, i) => listBuilderItemHTML(item, i)).join('');
-    }
-
-    function readBeastPartRows() {
-      return [...root.querySelectorAll('[data-beast-part-row]')]
-        .map((row) => ({
-          name: (row.querySelector('[data-beast-part-name]')?.value || '').trim(),
-          hp: (row.querySelector('[data-beast-part-hp]')?.value || '').trim()
-        }))
-        .filter((part) => part.name);
-    }
-
-    function refreshBeastParts(parts) {
-      const list = root.querySelector('[data-beast-part-list]');
-      if (list) list.innerHTML = parts.map((part, i) => beastHpPartRowHTML(part, i)).join('');
-    }
-
-    function uniquePartName(name, parts) {
-      let next = name;
-      let n = 2;
-      const exists = (candidate) => parts.some((part) => normalize(part.name) === normalize(candidate));
-      while (exists(next)) next = `${name} ${n++}`;
-      return next;
-    }
-
-    function addBeastPart() {
-      const builder = root.querySelector('[data-beast-parts]');
-      if (!builder) return;
-      const select = builder.querySelector('[data-beast-part-preset]');
-      const custom = builder.querySelector('[data-beast-part-custom]');
-      const raw = ((custom && custom.value.trim()) || (select && select.value) || '').trim();
-      if (!raw || raw === 'Personalizada') {
-        if (custom) custom.focus();
-        return;
-      }
-      const parts = readBeastPartRows();
-      parts.push({ name: uniquePartName(raw, parts), hp: '' });
-      refreshBeastParts(parts);
-      if (custom) custom.value = '';
-      const lastHp = root.querySelector('[data-beast-part-list] [data-beast-part-row]:last-child [data-beast-part-hp]');
-      if (lastHp) lastHp.focus();
-    }
-
-    function readBeastDropRows() {
-      return [...root.querySelectorAll('[data-beast-drop-row]')]
-        .map((row) => {
-          const select = row.querySelector('[data-beast-drop-ref]');
-          const refId = (select?.value || '').trim();
-          if (!refId) return null;
-          const item = entryById(refId);
-          const selectedLabel = select && select.selectedOptions[0] ? select.selectedOptions[0].textContent.trim() : '';
-          return {
-            refId,
-            name: (item && item.title) || row.dataset.dropName || selectedLabel,
-            summary: (item && item.summary) || row.dataset.dropSummary || '',
-            quantity: (row.querySelector('[data-beast-drop-qty]')?.value || '').trim(),
-            chance: (row.querySelector('[data-beast-drop-chance]')?.value || '').trim(),
-            note: (row.querySelector('[data-beast-drop-note]')?.value || '').trim()
-          };
-        })
-        .filter(Boolean);
-    }
-
-    function refreshBeastDrops(drops) {
-      const list = root.querySelector('[data-beast-drop-list]');
-      if (list) list.innerHTML = drops.map((drop, i) => beastDropRowHTML(drop, i)).join('');
-    }
-
-    function addBeastDrop() {
-      if (!entriesIn('Itens').length) {
-        toast('Crie ao menos um item na aba Itens antes de vincular drops.');
-        return;
-      }
-      const drops = readBeastDropRows();
-      drops.push({ refId: '', name: '', summary: '', quantity: '1', chance: '', note: '' });
-      refreshBeastDrops(drops);
-      const lastSelect = root.querySelector('[data-beast-drop-list] [data-beast-drop-row]:last-child [data-beast-drop-ref]');
-      if (lastSelect) lastSelect.focus();
-    }
-
-    function readBeastAbilityRows() {
-      return [...root.querySelectorAll('[data-beast-ability-row]')]
-        .map((row) => {
-          const source = row.querySelector('[data-beast-ability-source]')?.value || 'custom';
-          const refId = (row.querySelector('[data-beast-ability-ref]')?.value || '').trim();
-          const linked = source === 'magic' && refId ? entryById(refId) : null;
-          const name = source === 'magic'
-            ? ((linked && linked.title) || row.dataset.abilityName || '')
-            : (row.querySelector('[data-beast-ability-name]')?.value || '').trim();
-          const ability = {
-            source,
-            refId: source === 'magic' ? refId : '',
-            name,
-            kind: beastAbilityKindFrom(row.querySelector('[data-beast-ability-kind]')?.value || 'Ativa'),
-            trigger: (row.querySelector('[data-beast-ability-trigger]')?.value || '').trim(),
-            cost: (row.querySelector('[data-beast-ability-cost]')?.value || '').trim(),
-            range: (row.querySelector('[data-beast-ability-range]')?.value || '').trim(),
-            duration: (row.querySelector('[data-beast-ability-duration]')?.value || '').trim(),
-            effect: (row.querySelector('[data-beast-ability-effect]')?.value || '').trim(),
-            limit: (row.querySelector('[data-beast-ability-limit]')?.value || '').trim(),
-            summary: (linked && linked.summary) || row.dataset.abilitySummary || '',
-            combat: source === 'magic' ? null : readCombatForm(row.querySelector('[data-combat-form]'))
-          };
-          if (ability.source === 'magic' && !ability.refId) return null;
-          if (ability.source === 'custom' && !ability.name && !ability.effect) return null;
-          return ability;
-        })
-        .filter(Boolean);
-    }
-
-    function refreshBeastAbilities(abilities) {
-      const list = root.querySelector('[data-beast-ability-list]');
-      if (list) list.innerHTML = abilities.map((ability, i) => beastAbilityRowHTML(ability, i)).join('');
-    }
-
-    function addBeastAbility() {
-      const abilities = readBeastAbilityRows();
-      abilities.push({
-        source: entriesIn('Magias').length ? 'magic' : 'custom',
-        refId: '', name: '', kind: 'Ativa',
-        trigger: '', cost: '', range: '', duration: '', effect: '', limit: '', summary: ''
-      });
-      refreshBeastAbilities(abilities);
-      const last = root.querySelector('[data-beast-ability-list] [data-beast-ability-row]:last-child');
-      const focusable = last && last.querySelector('[data-beast-ability-ref], [data-beast-ability-name]');
-      if (focusable) focusable.focus();
-    }
-
-    function toggleBeastAbilitySource(row) {
-      if (!row) return;
-      const source = row.querySelector('[data-beast-ability-source]')?.value || 'custom';
-      const codex = row.querySelector('.beast-ability-row__codex');
-      const name = row.querySelector('[data-beast-ability-name]');
-      if (codex) codex.hidden = source !== 'magic';
-      if (name) name.hidden = source === 'magic';
-      const combatBox = row.querySelector('[data-beast-ability-combat]');
-      if (combatBox) combatBox.hidden = source === 'magic';
-    }
-
-    function addItemFrom(input) {
-      const builder = input.closest('.list-builder');
-      if (!builder) return;
-      const v = (input.value || '').trim();
-      if (!v) { input.focus(); return; }
-      const items = readListItems(builder);
-      const lower = v.toLowerCase();
-      if (items.some((x) => x.toLowerCase() === lower)) {
-        input.value = '';
-        input.focus();
-        return;
-      }
-      if (items.length >= 12) {
-        toast('Máximo de 12 itens por lista.');
-        return;
-      }
-      items.push(v);
-      refreshListItems(builder, items);
-      input.value = '';
-      input.focus();
-    }
-
-    root.addEventListener('click', (e) => {
-      const rarityBtn = e.target.closest('.rarity-pick');
-      if (rarityBtn) {
-        e.preventDefault();
-        const picker = rarityBtn.closest('.rarity-picker');
-        if (picker) {
-          const value = rarityBtn.dataset.rarity || '';
-          const newValue = picker.dataset.value === value ? '' : value;
-          picker.dataset.value = newValue;
-          picker.querySelectorAll('.rarity-pick').forEach((b) => {
-            const active = b.dataset.rarity === newValue;
-            b.classList.toggle('is-selected', active);
-            b.setAttribute('aria-checked', active ? 'true' : 'false');
-          });
-        }
-        return;
-      }
-      const addBtn = e.target.closest('.list-builder__add');
-      if (addBtn) {
-        e.preventDefault();
-        const input = addBtn.parentElement.querySelector('.list-builder__input');
-        if (input) addItemFrom(input);
-        return;
-      }
-      const removeBtn = e.target.closest('[data-remove-list]');
-      if (removeBtn) {
-        e.preventDefault();
-        const builder = removeBtn.closest('.list-builder');
-        if (!builder) return;
-        const idx = Number(removeBtn.dataset.removeList);
-        const items = readListItems(builder);
-        items.splice(idx, 1);
-        refreshListItems(builder, items);
-        return;
-      }
-      const relationChip = e.target.closest('[data-race-relation-id]');
-      if (relationChip) {
-        e.preventDefault();
-        const group = relationChip.closest('[data-race-relation]');
-        const selected = !relationChip.classList.contains('is-selected');
-        relationChip.classList.toggle('is-selected', selected);
-        relationChip.setAttribute('aria-pressed', selected ? 'true' : 'false');
-        if (group) {
-          const count = group.querySelectorAll('[data-race-relation-id].is-selected').length;
-          const counter = group.querySelector('header small');
-          if (counter) counter.textContent = `${count} vinculado${count === 1 ? '' : 's'}`;
-        }
-        return;
-      }
-      if (e.target.closest('[data-beast-part-add]')) {
-        e.preventDefault();
-        addBeastPart();
-        return;
-      }
-      const partRemove = e.target.closest('[data-beast-part-remove]');
-      if (partRemove) {
-        e.preventDefault();
-        partRemove.closest('[data-beast-part-row]')?.remove();
-        return;
-      }
-      if (e.target.closest('[data-beast-drop-add]')) {
-        e.preventDefault();
-        addBeastDrop();
-        return;
-      }
-      const dropRemove = e.target.closest('[data-beast-drop-remove]');
-      if (dropRemove) {
-        e.preventDefault();
-        dropRemove.closest('[data-beast-drop-row]')?.remove();
-        return;
-      }
-      if (e.target.closest('[data-beast-ability-add]')) {
-        e.preventDefault();
-        addBeastAbility();
-        return;
-      }
-      const abilityRemove = e.target.closest('[data-beast-ability-remove]');
-      if (abilityRemove) {
-        e.preventDefault();
-        abilityRemove.closest('[data-beast-ability-row]')?.remove();
-      }
-    });
-
-    root.addEventListener('change', (e) => {
-      if (e.target.matches('[data-beast-attr], [data-dossier-field="DA Base"]')) {
-        const daSelect = root.querySelector('[data-dossier-field="DA Base"]');
-        const scoreSelect = daSelect && root.querySelector(`[data-beast-attr="${CSS.escape(daSelect.value)}"]`);
-        const preview = root.querySelector('[data-beast-da-preview]');
-        if (daSelect && daSelect.value) daSelect.classList.remove('is-invalid');
-        if (preview) preview.textContent = `${beastDiceForScore(scoreSelect && scoreSelect.value)}d6 + 1d12`;
-      } else if (e.target.matches('[data-beast-ability-source]')) {
-        toggleBeastAbilitySource(e.target.closest('[data-beast-ability-row]'));
-      } else if (e.target.matches('[data-beast-ability-ref]')) {
-        const row = e.target.closest('[data-beast-ability-row]');
-        const spell = entryById(e.target.value);
-        if (row && spell) {
-          const base = abilityFromMagicEntry(spell);
-          row.dataset.abilityName = base.name;
-          row.dataset.abilitySummary = base.summary;
-          const kind = row.querySelector('[data-beast-ability-kind]');
-          const trigger = row.querySelector('[data-beast-ability-trigger]');
-          const cost = row.querySelector('[data-beast-ability-cost]');
-          const range = row.querySelector('[data-beast-ability-range]');
-          const duration = row.querySelector('[data-beast-ability-duration]');
-          const effect = row.querySelector('[data-beast-ability-effect]');
-          const limit = row.querySelector('[data-beast-ability-limit]');
-          if (kind) kind.value = base.kind;
-          if (trigger && !trigger.value) trigger.value = base.trigger;
-          if (cost && !cost.value) cost.value = base.cost;
-          if (range && !range.value) range.value = base.range;
-          if (duration && !duration.value) duration.value = base.duration;
-          if (effect && !effect.value) effect.value = base.effect;
-          if (limit && !limit.value) limit.value = base.limit;
-        }
-      }
-    });
-
-    root.addEventListener('keydown', (e) => {
-      if (e.target.classList.contains('list-builder__input') && e.key === 'Enter') {
-        e.preventDefault();
-        addItemFrom(e.target);
-      } else if (e.target.matches('[data-beast-part-custom]') && e.key === 'Enter') {
-        e.preventDefault();
-        addBeastPart();
-      }
-    });
-
-    return {
-      getFields: () => {
-        const out = {};
-        root.querySelectorAll('input[data-dossier-field], textarea[data-dossier-field], select[data-dossier-field]').forEach((inp) => {
-          const k = inp.dataset.dossierField;
-          const v = (inp.value || '').trim();
-          if (v) out[k] = v;
-        });
-        root.querySelectorAll('.rarity-picker[data-dossier-field]').forEach((el) => {
-          const v = (el.dataset.value || '').trim();
-          if (v) out[el.dataset.dossierField] = v;
-        });
-        root.querySelectorAll('.list-builder[data-dossier-field]').forEach((el) => {
-          const items = readListItems(el).map((s) => String(s).trim()).filter(Boolean);
-          if (items.length) out[el.dataset.dossierField] = items;
-        });
-        if (root.id === 'beastDossier') {
-          const attrs = {};
-          root.querySelectorAll('[data-beast-attr]').forEach((inp) => {
-            const key = inp.dataset.beastAttr;
-            const value = parseInt(inp.value, 10);
-            attrs[key] = Number.isFinite(value) ? value : CHAR_ATTR_BASE;
-          });
-          if (Object.keys(attrs).length) out['Atributos'] = attrs;
-
-          const hpParts = readBeastPartRows();
-          if (hpParts.length) out['PartesHP'] = hpParts;
-
-          const drops = readBeastDropRows();
-          if (drops.length) out['Drops'] = drops;
-
-          const abilities = readBeastAbilityRows();
-          if (abilities.length) out['Habilidades'] = abilities;
-        } else if (root.id === 'raceDossier') {
-          const attrs = {};
-          root.querySelectorAll('[data-race-attr]').forEach((input) => {
-            attrs[input.dataset.raceAttr] = Math.max(-2, Math.min(2, parseInt(input.value, 10) || 0));
-          });
-          out.Atributos = attrs;
-          const modifier = raceModifierText(attrs);
-          if (modifier) out.Modificador = modifier;
-
-          const anatomy = readBeastPartRows();
-          if (anatomy.length) out.Anatomia = anatomy;
-
-          const abilities = readBeastAbilityRows();
-          if (abilities.length) out.Aptidoes = abilities;
-
-          const relations = {};
-          root.querySelectorAll('[data-race-relation]').forEach((group) => {
-            const ids = [...group.querySelectorAll('[data-race-relation-id].is-selected')]
-              .map((button) => button.dataset.raceRelationId || '')
-              .filter(Boolean);
-            if (ids.length) relations[group.dataset.raceRelation] = ids;
-          });
-          if (Object.keys(relations).length) out.Relacoes = relations;
-          out.SchemaRaca = 2;
-        }
-        return out;
-      }
-    };
   }
 
   /* ── ENTRY LINK PICKER (modal) ────────────────── */
@@ -15266,370 +11302,7 @@
     return editor;
   }
 
-  function bindRaceCreator(form) {
-    if (!form || form.dataset.tab !== 'Racas') return null;
-    const labels = ['Identidade', 'Fisiologia', 'Corpo e regras', 'Heranças', 'Presença no mundo', 'Relato'];
-    const pageCount = labels.length;
-    const pages = [...form.querySelectorAll('[data-race-wizard-page]')];
-    const navButtons = [...form.querySelectorAll('[data-race-wizard-go]')];
-    const previous = form.querySelector('[data-race-wizard-prev]');
-    const next = form.querySelector('[data-race-wizard-next]');
-    const progress = form.querySelector('[data-race-wizard-progress]');
-    const mobileLabel = form.querySelector('[data-race-wizard-label]');
-    const mobileCount = form.querySelector('[data-race-wizard-count]');
-    const currentLabel = form.querySelector('[data-race-wizard-current]');
-    const titleInput = form.querySelector('#titleInput');
-    const summaryInput = form.querySelector('#summaryInput');
-    let current = 0;
-
-    const review = () => {
-      const name = form.querySelector('[data-race-review-name]');
-      const summary = form.querySelector('[data-race-review-summary]');
-      const parts = form.querySelector('[data-race-review-parts]');
-      const abilities = form.querySelector('[data-race-review-abilities]');
-      const relations = form.querySelector('[data-race-review-relations]');
-      const partCount = form.querySelectorAll('[data-beast-part-row]').length;
-      const abilityCount = form.querySelectorAll('[data-beast-ability-row]').length;
-      const relationCount = form.querySelectorAll('[data-race-relation-id].is-selected').length;
-      if (name) name.textContent = titleInput?.value.trim() || 'Raça sem nome';
-      if (summary) summary.textContent = summaryInput?.value.trim() || 'Adicione uma frase de identidade.';
-      if (parts) parts.textContent = partCount ? String(partCount) : '—';
-      if (abilities) abilities.textContent = abilityCount ? String(abilityCount) : '—';
-      if (relations) relations.textContent = relationCount ? String(relationCount) : '—';
-    };
-
-    const validateIdentity = () => {
-      if (titleInput?.value.trim()) {
-        titleInput.classList.remove('is-invalid');
-        return true;
-      }
-      titleInput?.classList.add('is-invalid');
-      titleInput?.focus();
-      return false;
-    };
-
-    const go = (requested, options = {}) => {
-      const target = Math.max(0, Math.min(pageCount - 1, Number(requested) || 0));
-      if (target > current && current === 0 && !validateIdentity()) return false;
-      current = target;
-      pages.forEach((page) => { page.hidden = Number(page.dataset.raceWizardPage) !== current; });
-      navButtons.forEach((button, index) => {
-        const active = index === current;
-        button.classList.toggle('is-active', active);
-        button.classList.toggle('is-complete', index < current);
-        if (active) button.setAttribute('aria-current', 'step');
-        else button.removeAttribute('aria-current');
-      });
-      if (progress) progress.style.width = `${((current + 1) / pageCount) * 100}%`;
-      if (mobileLabel) mobileLabel.textContent = `${String(current + 1).padStart(2, '0')} · ${labels[current]}`;
-      if (mobileCount) mobileCount.textContent = `${current + 1} de ${pageCount}`;
-      if (currentLabel) currentLabel.textContent = String(current + 1).padStart(2, '0');
-      if (previous) previous.hidden = current === 0;
-      if (next) next.hidden = current === pageCount - 1;
-      review();
-      if (options.scroll !== false) {
-        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const top = Math.max(0, form.getBoundingClientRect().top + window.scrollY - 82);
-        window.scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });
-      }
-      return true;
-    };
-
-    navButtons.forEach((button) => button.addEventListener('click', () => go(button.dataset.raceWizardGo)));
-    previous?.addEventListener('click', () => go(current - 1));
-    next?.addEventListener('click', () => go(current + 1));
-    form.addEventListener('input', review);
-    form.addEventListener('change', review);
-    form.addEventListener('click', () => window.requestAnimationFrame(review));
-    titleInput?.addEventListener('input', () => titleInput.classList.remove('is-invalid'));
-    go(0, { scroll: false });
-    return { isFinal: () => current === pageCount - 1, next: () => go(current + 1), go, review };
-  }
-
   /* ── CREATE / EDIT FORM ───────────────────────── */
-  function attachCreateForm() {
-    const form = document.getElementById('createForm');
-    if (!form || form.dataset.bound) return;
-    form.dataset.bound = '1';
-
-    const tabId = form.dataset.tab;
-    const editId = form.dataset.editId || '';
-    const editing = !!editId;
-    const npcMesaId = form.dataset.npcMesa || '';
-    const existing = editing ? (npcMesaId ? npcFormCtx?.npc : entryById(editId)) : null;
-
-    const titleInput = document.getElementById('titleInput');
-    const summaryInput = document.getElementById('summaryInput');
-    const submitBtn = form.querySelector('[type="submit"]');
-    const banner = bindBannerDrop({ initialUrl: existing?.image || '' });
-    const tagBuilder = bindTagBuilder({
-      tabId,
-      initialTags: existing?.tags || [],
-      excludeEntryId: editId
-    });
-    const editor = bindEditor();
-    let dossier;
-    if (tabId === 'Historias') {
-      const position = document.getElementById('narrativePosition');
-      const positionLabel = form.querySelector('[data-narrative-position-label]');
-      const syncPosition = () => { if (positionLabel && position) positionLabel.textContent = `${position.value}%`; };
-      position?.addEventListener('input', syncPosition);
-      syncPosition();
-      dossier = {
-        getSubtype: () => null,
-        getFields: () => ({
-          Era: document.getElementById('narrativeEra')?.value || '',
-          'Data no mundo': document.getElementById('narrativeDate')?.value.trim() || '',
-          'Posição temporal': Number(document.getElementById('narrativePosition')?.value || 50),
-          Realidade: document.getElementById('narrativeReality')?.value || 'Cânone',
-          Importância: document.getElementById('narrativeImportance')?.value || 'Vestígio',
-          'Ponto de divergência': document.getElementById('narrativeDivergence')?.value || ''
-        })
-      };
-    } else if (tabId === 'Eras') {
-      dossier = {
-        getSubtype: () => null,
-        getFields: () => ({
-          Ordem: Number(document.getElementById('eraOrder')?.value || 1),
-          Início: document.getElementById('eraStart')?.value.trim() || '',
-          Fim: document.getElementById('eraEnd')?.value.trim() || '',
-          Cor: document.getElementById('eraColor')?.value || '#a78bfa'
-        })
-      };
-    } else if (tabId === 'Itens') {
-      dossier = bindDossierFields({
-        subtype: existing?.subtype || '',
-        fields: existing?.fields || {}
-      });
-    } else if (isSectionedTab(tabId)) {
-      const r = bindRaceDossier(dossierConfigFor(tabId).rootId);
-      dossier = { getFields: r.getFields, getSubtype: () => null };
-    } else {
-      dossier = { getFields: () => ({}), getSubtype: () => null };
-    }
-    const raceCreator = bindRaceCreator(form);
-
-    form.querySelector('[data-story-preview]')?.addEventListener('click', () => {
-      const title = titleInput.value.trim();
-      if (!title) {
-        titleInput.classList.add('is-invalid');
-        titleInput.focus();
-        return;
-      }
-      const overlay = document.createElement('div');
-      overlay.className = 'story-preview-modal';
-      overlay.innerHTML = `<button type="button" class="story-preview-modal__close" aria-label="Fechar prévia">×</button><div class="story-preview-modal__scroll">${storyReaderView({
-        id: 'draft-preview', tab: 'Historias', title,
-        summary: summaryInput.value.trim(), image: banner.getDataUrl(),
-        bodyHtml: editor.innerHTML, tags: tagBuilder.getTags(), fields: dossier.getFields(),
-        isUserCreated: false
-      }, { draft: true })}</div>`;
-      document.body.appendChild(overlay);
-      document.body.classList.add('is-modal-open');
-      const close = () => {
-        overlay.remove();
-        document.body.classList.remove('is-modal-open');
-        document.removeEventListener('keydown', onKey);
-      };
-      const onKey = (event) => { if (event.key === 'Escape') close(); };
-      overlay.querySelector('.story-preview-modal__close').addEventListener('click', close);
-      document.addEventListener('keydown', onKey);
-      attachStoryReader(overlay);
-      overlay.querySelector('.story-preview-modal__close').focus();
-    });
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (raceCreator && !raceCreator.isFinal()) {
-        raceCreator.next();
-        return;
-      }
-      const title = titleInput.value.trim();
-      if (!title) {
-        titleInput.focus();
-        titleInput.classList.add('is-invalid');
-        return;
-      }
-      titleInput.classList.remove('is-invalid');
-
-      const summary = summaryInput.value.trim();
-      const tags = tagBuilder.getTags();
-      const bodyHtml = sanitizeHtml(editor.innerHTML).trim();
-      const subtype = dossier.getSubtype();
-      const fields = dossier.getFields();
-
-      const combatBad = dossier.getCombatErrors ? dossier.getCombatErrors() : [];
-      if (combatBad.length) {
-        combatBad[0].focus();
-        toast('Escreva os dados de dano no formato 3d6.');
-        return;
-      }
-
-      if (tabId === 'Historias' && !fields.Era) {
-        const eraSelect = document.getElementById('narrativeEra');
-        eraSelect?.classList.add('is-invalid');
-        eraSelect?.focus();
-        return;
-      }
-
-      if (tabId === 'Bestiario' && !fields['DA Base']) {
-        const daSelect = form.querySelector('[data-dossier-field="DA Base"]');
-        const section = daSelect && daSelect.closest('details');
-        if (section) section.open = true;
-        if (daSelect) {
-          daSelect.classList.add('is-invalid');
-          daSelect.focus();
-        }
-        return;
-      }
-
-      if (!sb) {
-        toast('Supabase não configurado. Edite assets/js/config.js com sua URL e anon key.');
-        return;
-      }
-
-      submitBtn.disabled = true;
-      const originalLabel = submitBtn.innerHTML;
-      submitBtn.innerHTML = '<span>Salvando…</span>';
-
-      if (npcMesaId) {
-        await handleNpcSubmit({ title, summary, tags, bodyHtml, fields });
-      } else if (editing) {
-        await handleEditSubmit({ existing, title, summary, tags, bodyHtml, subtype, fields });
-      } else {
-        await handleCreateSubmit({ title, summary, tags, bodyHtml, subtype, fields });
-      }
-
-      async function handleNpcSubmit(payload) {
-        let uploadedPath = '';
-        let inlinePaths = [];
-        try {
-          const inline = await prepareInlineImages(editor, `${npcMesaId}/npcs`, 'mesas');
-          payload.bodyHtml = inline.html;
-          inlinePaths = inline.uploadedPaths;
-          let image = existing?.image || '';
-          let imagePath = existing?.imagePath || '';
-          const oldPaths = [];
-          const file = banner.getFile();
-          if (file) {
-            const up = await uploadBanner(file, `mesas/${npcMesaId}/npcs/retrato`);
-            uploadedPath = up.path;
-            if (imagePath) oldPaths.push(imagePath);
-            image = up.url;
-            imagePath = up.path;
-          } else if (editing && !banner.getDataUrl() && image) {
-            if (imagePath) oldPaths.push(imagePath);
-            image = '';
-            imagePath = '';
-          }
-          const saved = await saveMesaNpc(npcMesaId, existing, { ...payload, image, imagePath });
-          for (const path of oldPaths) await removeBanner(path);
-          location.hash = `#/Mesas/${encodeURIComponent(npcMesaId)}/npcs/${encodeURIComponent(saved.id)}`;
-        } catch (err) {
-          console.error(err);
-          toast('Erro ao salvar NPC: ' + (err.message || err));
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = originalLabel;
-          if (uploadedPath) await removeBanner(uploadedPath);
-          for (const path of inlinePaths) await removeBanner(path);
-        }
-      }
-
-      async function handleCreateSubmit(payload) {
-        let imageUrl = '';
-        let imagePath = '';
-        let inlinePaths = [];
-        const id = uniqueId(slugify(payload.title));
-        try {
-          const inline = await prepareInlineImages(editor, id);
-          payload.bodyHtml = inline.html;
-          inlinePaths = inline.uploadedPaths;
-          const file = banner.getFile();
-          if (file) {
-            const up = await uploadBanner(file, `stories/${id}`);
-            imageUrl = up.url;
-            imagePath = up.path;
-          }
-          const newEntry = {
-            id, tab: tabId,
-            title: payload.title, summary: payload.summary,
-            image: imageUrl, imagePath,
-            bodyHtml: payload.bodyHtml, tags: payload.tags,
-            subtype: payload.subtype, fields: payload.fields,
-            createdAt: Date.now(), isUserCreated: true
-          };
-          await persistUserEntry(newEntry);
-          ARCHIVE.entries.push(newEntry);
-          location.hash = `#/${tabId}/${id}`;
-        } catch (err) {
-          console.error(err);
-          toast('Erro ao salvar: ' + (err.message || err));
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = originalLabel;
-          if (imagePath) await removeBanner(imagePath);
-          for (const path of inlinePaths) await removeBanner(path);
-        }
-      }
-
-      async function handleEditSubmit(payload) {
-        const file = banner.getFile();
-        const currentDataUrl = banner.getDataUrl();
-        let nextImage = payload.existing.image || '';
-        let nextImagePath = payload.existing.imagePath || '';
-        let uploadedPath = '';
-        let inlinePaths = [];
-        const oldPathToRemove = [];
-
-        try {
-          const inline = await prepareInlineImages(editor, payload.existing.id);
-          payload.bodyHtml = inline.html;
-          inlinePaths = inline.uploadedPaths;
-          if (file) {
-            // nova imagem foi carregada — substitui
-            const up = await uploadBanner(file, `stories/${payload.existing.id}`);
-            uploadedPath = up.path;
-            if (payload.existing.imagePath) oldPathToRemove.push(payload.existing.imagePath);
-            nextImage = up.url;
-            nextImagePath = up.path;
-          } else if (!currentDataUrl && payload.existing.image) {
-            // usuário removeu a imagem (preview limpo)
-            if (payload.existing.imagePath) oldPathToRemove.push(payload.existing.imagePath);
-            nextImage = '';
-            nextImagePath = '';
-          }
-
-          const updated = {
-            ...payload.existing,
-            tab: tabId,
-            title: payload.title,
-            summary: payload.summary,
-            image: nextImage,
-            imagePath: nextImagePath,
-            bodyHtml: payload.bodyHtml,
-            tags: payload.tags,
-            subtype: payload.subtype || payload.existing.subtype || '',
-            fields: payload.fields
-          };
-          await updateUserEntry(updated);
-
-          // commit em memória (mantém referência)
-          Object.assign(payload.existing, updated);
-
-          // remove imagens antigas só após persistir com sucesso
-          for (const p of oldPathToRemove) await removeBanner(p);
-          location.hash = `#/${tabId}/${payload.existing.id}`;
-          render(true);
-        } catch (err) {
-          console.error(err);
-          toast('Erro ao salvar alterações: ' + (err.message || err));
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = originalLabel;
-          if (uploadedPath) await removeBanner(uploadedPath);
-          for (const path of inlinePaths) await removeBanner(path);
-        }
-      }
-    });
-  }
 
   /* ── LIST-BUILDER genérico (perícias) ─────────── */
   function bindSimpleListBuilder(rootId) {
@@ -17126,14 +12799,17 @@
       if (imp) { openCodexImport(mesa, imp.dataset.codexImport); return; }
       const entry = CODEX_INDEX.get(del.dataset.codexDel);
       if (!entry || !(await askConfirm(`Apagar "${entry.title}" desta mesa?`, { confirmLabel: 'Apagar', danger: true }))) return;
-      try { await deleteMesaCodex(mesa.id, entry.id); render(true); } catch (er) { toast(er.message); }
+      try {
+        await deleteMesaCodex(mesa.id, entry.id);
+        if (entry.imagePath && !entry.sourceId) await removeBanner(entry.imagePath);
+        location.hash = rotaMesa(mesa.id, entry.tab); render(true);
+      } catch (er) { toast(er.message); }
     });
   }
 
   async function init() {
     bindEvents();
     bindCodexEvents();
-    bindCombatForms();
 
     const topbar = document.querySelector('.topbar');
     window.addEventListener('scroll', () => {

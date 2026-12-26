@@ -2,33 +2,43 @@
    Aqui não há regra de jogo nenhuma. Tudo vem da definição (assets/js/sistemas/).
 
    Definição de uma parte:
-     nome, artigo      'magia', 'a'
+     nome, artigo, plural   'item', 'o', 'itens'  (sem artigo vale 'a'; sem plural, soma um s)
      blocos            { id: { nome, campos: [...], linhas?, fixo?, dica?, quando? } } na ordem da tela; 'base' é o primeiro
      moldes            { tipo: [ids] }  com que blocos cada tipo começa (o tipo é base.tipo; sem tipos, use '')
      partida           { tipo: { bloco: {...} } }  valores iniciais que fogem do padrão
      carta(v)          { nome, img, cor, numeros: [[valor, rótulo]], frase }
+   Um bloco em linhas pode ter outra definição dentro (dentro: habilidade): cada linha é um painel completo,
+   com resumo(v) = [nome, detalhe] na linha fechada.
 
    Campo: { id, nome, tipo, ops, vazio, inicial, pede, dica, exemplo, min, max, largo, alto, quando(v, linha) }
-     tipo: texto | area | numero | dados (3d6) | lista | opcoes (botões) | imagem */
+     tipo: texto (sugere: [..]) | area | numero | dados (3d6) | lista | opcoes (botões) | varios (botões, mais de um)
+           | cor | rico (texto com formatação) | imagem
+     ops também pode ser uma função, para listas que vêm do livro (ganchos.fonte). */
 (() => {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const copia = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
   const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const pares = (ops) => (Array.isArray(ops) ? ops.map((o) => (Array.isArray(o) ? o : [o, o])) : Object.entries(ops || {}));
+  const pares = (ops) => (typeof ops === 'function' ? pares(ops()) : Array.isArray(ops) ? ops.map((o) => (Array.isArray(o) ? o : [o, o])) : Object.entries(ops || {}));
   const icone = (d, t = 18) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  /* O app preenche: editor de texto, listas do livro e limpeza de HTML. */
+  const ganchos = { rico: () => '', ligarRico: () => {}, fonte: () => [], limpa: () => '', magia: () => null };
   const X = 'M18 6 6 18M6 6l12 12', MAIS = 'M12 5v14M5 12h14', VOLTA = 'M15 18l-6-6 6-6', VAI = 'M9 18l6-6-6-6';
 
   /* ── Valores ─────────────────────────────────── */
   const tipoDe = (v) => v.base.tipo || '';
-  const linhaVazia = (b) => Object.fromEntries(b.campos.map((c) => [c.id, c.inicial ?? '']));
+  const vazioDe = (c) => copia(c.inicial ?? (c.tipo === 'varios' ? [] : ''));
+  const linhaVazia = (b) => (b.dentro ? novo(b.dentro, b.inicio) : Object.fromEntries(b.campos.map((c) => [c.id, vazioDe(c)])));
   const blocoVazio = (def, id, tipo) => {
     const b = def.blocos[id];
-    const dado = { ...linhaVazia(b), ...(def.partida?.[tipo]?.[id] || {}) };
+    const pronto = def.partida?.[tipo]?.[id];
+    if (Array.isArray(pronto)) return copia(pronto);
+    if (b.dentro) return [];
+    const dado = { ...linhaVazia(b), ...(pronto || {}) };
     return b.linhas ? [dado] : dado;
   };
   const cabe = (b, v, linha) => !b.quando || b.quando(v, linha);
-  const temLinha = (b, l) => b.campos.some((c) => c.inicial === undefined && String(l[c.id] ?? '').trim() !== '');
+  const temLinha = (b, l) => !!b.dentro || b.campos.some((c) => c.inicial === undefined && String(l[c.id] ?? '').trim() !== '');
 
   function novo(def, tipo = Object.keys(def.moldes)[0]) {
     const v = { blocos: [...def.moldes[tipo]] };
@@ -39,6 +49,7 @@
   /* Trocar o tipo troca o molde, sem perder o que já foi escrito. */
   function trocarTipo(def, v, antes) {
     const agora = tipoDe(v), sai = def.moldes[antes] || [], entra = def.moldes[agora] || [];
+    if (!def.moldes[agora]) return;
     const mexido = (id) => !igual(v[id], blocoVazio(def, id, antes));
     v.blocos = Object.keys(def.blocos).filter((id) => id !== 'base' && cabe(def.blocos[id], v)
       && (entra.includes(id) || (v.blocos.includes(id) && (!sai.includes(id) || mexido(id)))));
@@ -46,19 +57,28 @@
   }
 
   const DADOS = /^\s*\d{1,2}\s*d\s*\d{1,3}\s*$/i;
-  function faltas(def, v) {
+  function faltas(def, v, pre = '') {
     const out = [];
     ['base', ...v.blocos].forEach((id) => {
       const b = def.blocos[id];
+      if (!cabe(b, v)) return;
+      if (b.dentro) { v[id].forEach((l, i) => out.push(...faltas(b.dentro, l, `${pre}${id}.${i}.`).map((f) => ({ ...f, nome: `${f.nome} em ${b.dentro.resumo(l)[0]}` })))); return; }
       (b.linhas ? v[id] : [v[id]]).forEach((l, i) => b.campos.forEach((c) => {
         if (!cabe(c, v, l)) return;
         const txt = String(l[c.id] ?? '').trim();
-        const chave = b.linhas ? `${id}.${i}.${c.id}` : `${id}.${c.id}`;
+        const chave = pre + (b.linhas ? `${id}.${i}.${c.id}` : `${id}.${c.id}`);
         if (c.pede && !txt && (!b.linhas || temLinha(b, l))) out.push({ chave, nome: c.nome });
         if (c.tipo === 'dados' && txt && !DADOS.test(txt)) out.push({ chave, nome: `${c.nome} no formato 3d6` });
       }));
     });
     return out;
+  }
+  /* 'habilidades.0.dano.1.dados' → a habilidade 0, bloco dano, linha 1, campo dados. */
+  function achar(def, v, chave) {
+    let p = chave.split('.'), pre = '';
+    while (def.blocos[p[0]].dentro && p.length > 2) { pre += `${p[0]}.${p[1]}.`; v = v[p[0]][+p[1]]; def = def.blocos[p[0]].dentro; p = p.slice(2); }
+    const id = p[0], b = def.blocos[id];
+    return { def, v, pre, id, b, i: b.linhas ? +p[1] : -1, campo: b.linhas ? p[2] : p[1], dono: b.linhas ? v[id][+p[1]] : v[id] };
   }
 
   /* ── Carta ───────────────────────────────────── */
@@ -80,9 +100,18 @@
     const at = `id="${id}" data-c="${chave}"`;
     const rotulo = `${esc(c.nome)}${c.dica ? ` <small>${esc(c.dica)}</small>` : ''}`;
     if (c.tipo === 'opcoes') {
+      const ops = pares(c.ops);
+      if (val && !ops.some(([k]) => k === val)) ops.push([val, val]);
       return `<div class="campo campo--largo" role="group" aria-label="${esc(c.nome)}"><span>${rotulo}</span><div class="opcoes" ${at} tabindex="-1">
-        ${pares(c.ops).map(([k, n]) => `<button type="button" class="opcao" data-op="${esc(k)}" aria-pressed="${k === val}">${esc(n)}</button>`).join('')}</div></div>`;
+        ${ops.map(([k, n]) => `<button type="button" class="opcao" data-op="${esc(k)}" aria-pressed="${k === val}">${esc(n)}</button>`).join('')}</div></div>`;
     }
+    if (c.tipo === 'varios') {
+      const ops = pares(c.ops);
+      val.forEach((x) => { if (!ops.some(([k]) => k === x)) ops.push([x, x]); });
+      return ops.length ? `<div class="campo campo--largo" role="group" aria-label="${esc(c.nome)}"><span>${rotulo}</span><div class="opcoes" ${at} data-varios tabindex="-1">
+        ${ops.map(([k, n]) => `<button type="button" class="opcao" data-op="${esc(k)}" aria-pressed="${val.includes(k)}">${esc(n)}</button>`).join('')}</div></div>` : '';
+    }
+    if (c.tipo === 'rico') return `<div class="rico" ${at} data-rico>${ganchos.rico(val)}</div>`;
     if (c.tipo === 'imagem') {
       return `<div class="campo campo--largo imagem" data-solta><input type="file" accept="image/*" ${at} hidden>
         <label class="bt" for="${id}">${val ? 'Trocar imagem' : 'Escolher imagem'}</label>
@@ -95,30 +124,35 @@
       campo = `<select ${at}>${c.vazio !== undefined ? `<option value="">${esc(c.vazio)}</option>` : ''}${ops.map(([k, n]) => `<option value="${esc(k)}" ${k === val ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
     } else if (c.tipo === 'area') campo = `<textarea ${at} rows="${c.alto || 4}" placeholder="${esc(c.exemplo)}">${esc(val)}</textarea>`;
     else if (c.tipo === 'numero') campo = `<input type="number" inputmode="numeric" ${at} value="${esc(val)}" min="${c.min ?? 0}" max="${c.max ?? 999}" placeholder="${esc(c.exemplo)}">`;
-    else campo = `<input type="text" ${at} value="${esc(val)}" maxlength="${c.max || 200}" placeholder="${esc(c.exemplo)}" autocomplete="off">`;
+    else if (c.tipo === 'cor') campo = `<input type="color" ${at} value="${esc(val || '#8b5cf6')}">`;
+    else campo = `${c.sugere ? `<datalist id="${id}-s">${c.sugere.map((s) => `<option value="${esc(s)}">`).join('')}</datalist>` : ''}<input type="text" ${at} ${c.sugere ? `list="${id}-s"` : ''} value="${esc(val)}" maxlength="${c.max || 200}" placeholder="${esc(c.exemplo)}" autocomplete="off">`;
     return `<label class="campo ${c.largo || c.tipo === 'area' ? 'campo--largo' : ''}"><span>${rotulo}</span>${campo}</label>`;
   }
 
-  function blocoHTML(def, v, id) {
-    const b = def.blocos[id];
+  const abertos = new WeakSet(); // linhas com painel dentro que estão abertas
+  const resumoHTML = (def, l) => { const [nome, meta] = def.resumo(l); return `<strong>${esc(nome)}</strong>${meta ? ` <small>${esc(meta)}</small>` : ''}`; };
+  function blocoHTML(def, v, id, pre) {
+    const b = def.blocos[id], chave = pre + id;
     const campos = (l, k) => b.campos.map((c) => campoHTML(c, v, l, `${k}.${c.id}`)).join('');
     const dica = typeof b.dica === 'function' ? b.dica(v) : b.dica;
-    return `<section class="bloco" data-bloco="${id}">
-      <header><h2>${esc(b.nome)}</h2>${b.fixo || id === 'base' ? '' : `<button type="button" class="bloco__x" data-tira="${id}" aria-label="Tirar ${esc(b.nome)}">${icone(X)}</button>`}</header>
+    const xis = (i) => `<button type="button" class="bloco__x" data-tira-linha="${chave}.${i}" aria-label="Tirar ${esc(b.linhas)} ${i + 1}">${icone(X)}</button>`;
+    const linhas = () => v[id].map((l, i) => (b.dentro
+      ? `<div class="bloco__linha"><details class="dentro" data-linha="${chave}.${i}" ${abertos.has(l) ? 'open' : ''}><summary>${resumoHTML(b.dentro, l)}</summary><div>${blocosHTML(b.dentro, l, `${chave}.${i}.`)}</div></details>${xis(i)}</div>`
+      : `<div class="bloco__linha"><div class="bloco__campos">${campos(l, `${chave}.${i}`)}</div>${v[id].length > 1 ? xis(i) : ''}</div>`)).join('');
+    const T = pre ? 'h3' : 'h2';
+    return `<section class="bloco" data-bloco="${chave}">
+      <header><${T}>${esc(b.nome)}</${T}>${b.fixo || id === 'base' ? '' : `<button type="button" class="bloco__x" data-tira="${chave}" aria-label="Tirar ${esc(b.nome)}">${icone(X)}</button>`}</header>
       ${dica ? `<p class="bloco__dica">${esc(dica)}</p>` : ''}
-      ${b.linhas
-        ? `${v[id].map((l, i) => `<div class="bloco__linha"><div class="bloco__campos">${campos(l, `${id}.${i}`)}</div>
-            ${v[id].length > 1 ? `<button type="button" class="bloco__x" data-tira-linha="${id}.${i}" aria-label="Tirar ${esc(b.linhas)} ${i + 1}">${icone(X)}</button>` : ''}</div>`).join('')}
-          <button type="button" class="bt bt--p bt--vazio bloco__mais" data-mais-linha="${id}">${icone(MAIS, 16)}${esc(b.linhas)}</button>`
-        : `<div class="bloco__campos">${campos(v[id], id)}</div>`}
+      ${b.linhas ? `${linhas()}<button type="button" class="bt bt--p bt--vazio bloco__mais" data-mais-linha="${chave}">${icone(MAIS, 16)}${esc(b.linhas)}</button>`
+        : `<div class="bloco__campos">${campos(v[id], chave)}</div>`}
     </section>`;
   }
 
-  function blocosHTML(def, v) {
+  function blocosHTML(def, v, pre = '') {
     const sobra = Object.keys(def.blocos).filter((id) => id !== 'base' && !v.blocos.includes(id) && cabe(def.blocos[id], v));
-    return ['base', ...v.blocos].map((id) => blocoHTML(def, v, id)).join('') + (sobra.length ? `
-      <section class="bloco bloco--soma"><header><h2>Adicionar</h2></header><div class="opcoes">
-        ${sobra.map((id) => `<button type="button" class="opcao" data-poe="${id}">${icone(MAIS, 16)}${esc(def.blocos[id].nome)}</button>`).join('')}</div></section>` : '');
+    return ['base', ...v.blocos].filter((id) => cabe(def.blocos[id], v)).map((id) => blocoHTML(def, v, id, pre)).join('') + (sobra.length ? `
+      <section class="bloco bloco--soma"><header><${pre ? 'h3' : 'h2'}>Adicionar</${pre ? 'h3' : 'h2'}></header><div class="opcoes">
+        ${sobra.map((id) => `<button type="button" class="opcao" data-poe="${pre}${id}">${icone(MAIS, 16)}${esc(def.blocos[id].nome)}</button>`).join('')}</div></section>` : '');
   }
 
   function form({ def, valor, titulo, voltar, voltarNome, avisos = [], dados = '' }) {
@@ -139,10 +173,7 @@
   function ligar(raiz, { def, valor, salvar, imagemOk = async () => true }) {
     const v = valor, corpo = raiz.querySelector('.oficina__blocos');
     let arquivo = null, tentou = false;
-    const onde = (chave) => {
-      const p = chave.split('.');
-      return p.length === 3 ? [v[p[0]][+p[1]], p[2], def.blocos[p[0]].campos.find((c) => c.id === p[2])] : [v[p[0]], p[1], def.blocos[p[0]].campos.find((c) => c.id === p[1])];
-    };
+    const onde = (chave) => { const a = achar(def, v, chave); return [a.dono, a.campo, a]; };
     const erros = () => {
       const f = tentou ? faltas(def, v) : [];
       raiz.querySelectorAll('[data-c]').forEach((el) => { if (f.some((x) => x.chave === el.dataset.c)) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid'); });
@@ -150,19 +181,29 @@
       return f;
     };
     const verCarta = () => { raiz.querySelector('[data-carta]').innerHTML = carta(def.carta(v)); };
-    const mudou = () => { verCarta(); erros(); };
+    const mudou = () => {
+      corpo.querySelectorAll('[data-linha] > summary').forEach((s) => { const a = achar(def, v, s.parentNode.dataset.linha); s.innerHTML = resumoHTML(a.b.dentro, a.dono); });
+      verCarta(); erros();
+    };
     const refaz = (foco) => {
+      const rico = corpo.querySelector('[data-rico]'); // o editor continua o mesmo, com o cursor e o desfazer dele
       corpo.innerHTML = blocosHTML(def, v);
+      if (rico) corpo.querySelector('[data-rico]')?.replaceWith(rico);
       mudou();
       if (foco) corpo.querySelector(foco)?.focus();
     };
     /* Só redesenha os blocos quando um campo aparece ou some por causa de outro. */
-    const desenho = () => ['base', ...v.blocos].map((id) => { const b = def.blocos[id]; return (b.linhas ? v[id] : [v[id]]).map((l) => b.campos.map((c) => (cabe(c, v, l) ? 1 : 0)).join('')).join('/') + (typeof b.dica === 'function' ? b.dica(v) : ''); }).join('|');
+    const desenho = (d = def, x = v) => ['base', ...x.blocos].map((id) => {
+      const b = d.blocos[id];
+      if (!cabe(b, x)) return '-';
+      if (b.dentro) return x[id].map((l) => desenho(b.dentro, l)).join('/');
+      return (b.linhas ? x[id] : [x[id]]).map((l) => b.campos.map((c) => (cabe(c, x, l) ? 1 : 0)).join('')).join('/') + (typeof b.dica === 'function' ? b.dica(x) : '');
+    }).join('|');
     const poe = (chave, novoValor) => {
-      const antes = desenho(), tipo = tipoDe(v), [obj, id] = onde(chave);
+      const [obj, id, a] = onde(chave), antes = desenho(), tipo = tipoDe(a.v), ehTipo = a.id === 'base' && id === 'tipo';
       obj[id] = novoValor;
-      if (chave === 'base.tipo' && tipo !== novoValor) trocarTipo(def, v, tipo);
-      if (desenho() !== antes || chave === 'base.tipo') refaz(`[data-c="${chave}"]${corpo.querySelector(`[data-c="${chave}"]`)?.matches('.opcoes') ? ` [data-op="${CSS.escape(novoValor)}"]` : ''}`);
+      if (ehTipo && tipo !== novoValor) trocarTipo(a.def, a.v, tipo);
+      if (desenho() !== antes || ehTipo) refaz(`[data-c="${chave}"]${corpo.querySelector(`[data-c="${chave}"]`)?.matches('.opcoes') ? ` [data-op="${CSS.escape(novoValor)}"]` : ''}`);
       else mudou();
     };
     const imagem = async (chave, f) => {
@@ -172,7 +213,10 @@
       refaz();
     };
 
-    raiz.addEventListener('input', (e) => { const c = e.target.closest('[data-c]'); if (c && e.target.type !== 'file') poe(c.dataset.c, e.target.value); });
+    raiz.addEventListener('input', (e) => { const c = e.target.closest('[data-c]'); if (!c || e.target.type === 'file') return; if ('rico' in c.dataset) lerRico(); else poe(c.dataset.c, e.target.value); });
+    const lerRico = () => { const c = corpo.querySelector('[data-rico]'), t = c?.querySelector('[contenteditable]'); if (t) { const [o, id] = onde(c.dataset.c); o[id] = t.innerHTML === ricoAntes[0] ? ricoAntes[1] : t.innerHTML; } };
+    const ricoAntes = (() => { const c = corpo.querySelector('[data-rico]'), t = c?.querySelector('[contenteditable]'); if (!t) return []; const [o, id] = onde(c.dataset.c); return [t.innerHTML, o[id]]; })(); // sem mexer, o texto volta idêntico
+    corpo.addEventListener('toggle', (e) => { const d = e.target; if (!d.dataset?.linha) return; const l = achar(def, v, d.dataset.linha).dono; if (d.open) abertos.add(l); else abertos.delete(l); }, true);
     raiz.addEventListener('change', (e) => { if (e.target.type === 'file') imagem(e.target.dataset.c, e.target.files[0]); });
     raiz.addEventListener('dragover', (e) => { if (e.target.closest('[data-solta]')) e.preventDefault(); });
     raiz.addEventListener('drop', (e) => {
@@ -181,6 +225,7 @@
       e.preventDefault();
       imagem(solta.querySelector('[data-c]').dataset.c, e.dataTransfer.files[0]);
     });
+    const abrir = (l) => { abertos.add(l); return l; };
     const verNoCelular = (abre) => { raiz.classList.toggle('mostra-carta', abre); raiz.querySelector('[data-ver-carta]').setAttribute('aria-expanded', abre); raiz.querySelector('[data-ver-carta]').textContent = abre ? 'Fechar carta' : 'Ver carta'; };
     raiz.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && e.target.matches('input')) e.preventDefault();
@@ -192,25 +237,35 @@
       const d = b.dataset;
       if (d.op !== undefined) {
         const alvo = b.closest('[data-c]');
+        if ('varios' in alvo.dataset) {
+          const [o, id] = onde(alvo.dataset.c), liga = !o[id].includes(d.op);
+          b.setAttribute('aria-pressed', liga);
+          poe(alvo.dataset.c, liga ? [...o[id], d.op] : o[id].filter((x) => x !== d.op));
+          return;
+        }
         alvo.querySelectorAll('[data-op]').forEach((o) => o.setAttribute('aria-pressed', o === b));
         poe(alvo.dataset.c, d.op);
       } else if (d.poe) {
-        v.blocos = Object.keys(def.blocos).filter((id) => id === d.poe || v.blocos.includes(id));
-        if (def.blocos[d.poe].linhas && !v[d.poe].length) v[d.poe] = blocoVazio(def, d.poe, tipoDe(v));
+        const a = achar(def, v, d.poe);
+        a.v.blocos = Object.keys(a.def.blocos).filter((id) => id === a.id || a.v.blocos.includes(id));
+        if (a.b.linhas && !a.v[a.id].length) a.v[a.id] = a.b.dentro ? [abrir(linhaVazia(a.b))] : blocoVazio(a.def, a.id, tipoDe(a.v));
         refaz(`[data-bloco="${d.poe}"] :is(input:not([hidden]), select, textarea, .opcao)`);
         corpo.querySelector(`[data-bloco="${d.poe}"]`).scrollIntoView({ block: 'nearest' });
-      } else if (d.tira) { v.blocos = v.blocos.filter((id) => id !== d.tira); refaz(`[data-poe="${d.tira}"]`); }
-      else if (d.maisLinha) { v[d.maisLinha].push(linhaVazia(def.blocos[d.maisLinha])); refaz(`[data-c^="${d.maisLinha}.${v[d.maisLinha].length - 1}."]`); }
-      else if (d.tiraLinha) { const [id, i] = d.tiraLinha.split('.'); v[id].splice(+i, 1); refaz(`[data-mais-linha="${id}"]`); }
+      } else if (d.tira) { const a = achar(def, v, d.tira); a.v.blocos = a.v.blocos.filter((id) => id !== a.id); refaz(`[data-poe="${d.tira}"]`); }
+      else if (d.maisLinha) { const a = achar(def, v, d.maisLinha), l = linhaVazia(a.b); a.v[a.id].push(a.b.dentro ? abrir(l) : l); refaz(`[data-c^="${d.maisLinha}.${a.v[a.id].length - 1}."]`); }
+      else if (d.tiraLinha) { const a = achar(def, v, d.tiraLinha); a.v[a.id].splice(a.i, 1); refaz(`[data-mais-linha="${a.pre}${a.id}"]`); }
       else if (d.semImagem) { arquivo = null; const [o, id] = onde(d.semImagem); o[id] = ''; refaz(); }
       else if ('verCarta' in d) verNoCelular(!raiz.classList.contains('mostra-carta'));
     });
+    if (corpo.querySelector('[data-rico]')) ganchos.ligarRico();
     raiz.addEventListener('submit', async (e) => {
       e.preventDefault();
       tentou = true;
+      lerRico();
       const f = erros();
       if (f.length) {
         verNoCelular(false);
+        corpo.querySelectorAll('details').forEach((x) => { if (f[0].chave.startsWith(`${x.dataset.linha}.`)) x.open = true; });
         const alvo = corpo.querySelector(`[data-c="${f[0].chave}"]`);
         alvo?.scrollIntoView({ block: 'center' });
         alvo?.focus({ preventScroll: true });
@@ -230,16 +285,23 @@
   /* ── Lista ───────────────────────────────────── */
   const guardado = {}; // busca e filtros de cada lista, enquanto a página estiver aberta
   /* pecas: [{ href, carta, busca, filtros: { chave: valor } }]; filtros: [{ id, nome, ops }] */
-  function lista({ id, titulo, criar, criarNome, pecas, filtros, vazio }) {
-    const usados = filtros.map((f) => ({ ...f, ops: pares(f.ops).filter(([k]) => pecas.some((p) => p.filtros[f.id] === k)) })).filter((f) => f.ops.length > 1);
+  function lista({ id, titulo, criar, criarNome, pecas, filtros, vazio, acoes = '', frase = false }) {
+    const valores = (p, f) => [].concat(p.filtros[f.id] ?? []).filter(Boolean);
+    /* Filtro sem ops: os valores que mais se repetem na lista. */
+    const comuns = (f) => {
+      const m = new Map();
+      pecas.forEach((p) => valores(p, f).forEach((x) => { const o = m.get(norm(x)) || [x, 0]; o[1] += 1; m.set(norm(x), o); }));
+      return [...m.values()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([x]) => [x, x]);
+    };
+    const usados = filtros.map((f) => ({ ...f, ops: f.ops ? pares(f.ops).filter(([k]) => pecas.some((p) => valores(p, f).includes(k))) : comuns(f) })).filter((f) => f.ops.length > 1);
     return `<section class="acervo" data-acervo="${esc(id)}">
-      <header class="acervo__topo"><h1>${esc(titulo)}</h1>${criar ? `<a class="bt bt--lacre" href="${esc(criar)}">${icone(MAIS)}${esc(criarNome)}</a>` : ''}</header>
+      <header class="acervo__topo"><h1>${esc(titulo)}</h1>${criar || acoes ? `<div class="acervo__acoes">${acoes}${criar ? `<a class="bt bt--lacre" href="${esc(criar)}">${icone(MAIS)}${esc(criarNome)}</a>` : ''}</div>` : ''}</header>
       ${pecas.length ? `
       <div class="acervo__filtros">
         <label class="campo"><input type="search" data-acha placeholder="Buscar em ${esc(titulo)}" aria-label="Buscar em ${esc(titulo)}"></label>
         ${usados.map((f) => `<div class="opcoes" role="group" aria-label="${esc(f.nome)}">${f.ops.map(([k, n]) => `<button type="button" class="opcao" data-f="${esc(f.id)}" data-op="${esc(k)}" aria-pressed="false">${esc(n)}</button>`).join('')}</div>`).join('')}
       </div>
-      <div class="acervo__grade">${pecas.map((p) => `<a class="acervo__peca" href="${esc(p.href)}" data-busca="${esc(norm(p.busca))}" data-filtros="${esc(JSON.stringify(p.filtros))}">${carta(p.carta, { frase: false })}</a>`).join('')}</div>
+      <div class="acervo__grade ${frase ? 'acervo__grade--texto' : ''}">${pecas.map((p) => `<a class="acervo__peca" href="${esc(p.href)}" data-busca="${esc(norm(p.busca))}" data-filtros="${esc(JSON.stringify(p.filtros))}">${carta(p.carta, { frase })}</a>`).join('')}</div>
       <p class="acervo__nada" role="status" data-nada hidden>Nada com esses filtros. <button type="button" class="bt bt--p" data-limpa>Limpar</button></p>`
       : `<p class="acervo__nada">${esc(vazio)}</p>`}
     </section>`;
@@ -254,7 +316,7 @@
     const aplica = () => {
       const q = norm(est.busca).trim();
       let n = 0;
-      pecas.forEach((p) => { const ok = (!q || p.busca.includes(q)) && Object.entries(est.f).every(([k, x]) => !x || p.f[k] === x); p.el.hidden = !ok; n += ok; });
+      pecas.forEach((p) => { const ok = (!q || p.busca.includes(q)) && Object.entries(est.f).every(([k, x]) => !x || [].concat(p.f[k] ?? []).some((y) => norm(y) === norm(x))); p.el.hidden = !ok; n += ok; });
       raiz.querySelectorAll('[data-f]').forEach((b) => b.setAttribute('aria-pressed', est.f[b.dataset.f] === b.dataset.op));
       raiz.querySelector('[data-nada]').hidden = n > 0;
     };
@@ -270,18 +332,24 @@
   }
 
   /* ── Página ──────────────────────────────────── */
-  /* partes: [{ titulo, texto }] ou [{ titulo, itens: [{ nome, meta, texto }] }] */
-  function pagina({ c, marcas, partes, voltar, voltarNome, antes, depois, acoes = '', nota = '' }) {
-    const lado = (p, dir) => (p ? `<a class="bt bt--p" href="${esc(p.href)}" data-vizinho="${dir}" aria-label="${dir === 'antes' ? 'Anterior' : 'Próxima'}: ${esc(p.nome)}" title="${esc(p.nome)}">${icone(dir === 'antes' ? VOLTA : VAI)}</a>` : '');
+  /* partes, na ordem: { titulo, e um de: texto | itens: [{ nome, meta, texto, regra, href }] | numeros: [[valor, rótulo]] | html (já limpo) }
+     leitura: texto corrido no lugar da carta, para regras, histórias e lugares. */
+  function pagina({ c, marcas, partes, voltar, voltarNome, antes, depois, acoes = '', nota = '', artigo = 'a', leitura = false }) {
+    const lado = (p, dir) => (p ? `<a class="bt bt--p" href="${esc(p.href)}" data-vizinho="${dir}" aria-label="${dir === 'antes' ? 'Anterior' : `Próxim${artigo}`}: ${esc(p.nome)}" title="${esc(p.nome)}">${icone(dir === 'antes' ? VOLTA : VAI)}</a>` : '');
     const texto = (t) => String(t).split(/\n+/).filter((x) => x.trim()).map((x) => `<p>${esc(x)}</p>`).join('');
-    return `<article class="folha">
+    const nome = (i) => (i.href ? `<a href="${esc(i.href)}">${esc(i.nome)}</a>` : esc(i.nome));
+    const parte = (p) => (p.texto ? texto(p.texto) : p.html ? `<div class="rt-content">${p.html}</div>`
+      : p.numeros ? `<div class="folha__nums">${p.numeros.map(([n, r]) => `<span><b>${esc(n)}</b><small>${esc(r)}</small></span>`).join('')}</div>`
+      : `<dl>${p.itens.map((i) => `<div><dt>${nome(i)}${i.meta ? ` <small>${esc(i.meta)}</small>` : ''}</dt><dd>${texto(i.texto || '')}${i.regra ? `<p class="folha__regra">${esc(i.regra)}</p>` : ''}</dd></div>`).join('')}</dl>`);
+    return `<article class="folha ${leitura ? 'folha--leitura' : ''}">
       <nav class="folha__topo"><a class="bt bt--p" href="${esc(voltar)}">${icone(VOLTA, 16)}${esc(voltarNome)}</a><span>${lado(antes, 'antes')}${lado(depois, 'depois')}</span></nav>
-      <div class="folha__carta">${carta(c, { titulo: 'h1', frase: false })}</div>
+      ${leitura ? '' : `<div class="folha__carta">${carta(c, { titulo: 'h1', frase: false })}</div>`}
       <div class="folha__texto">
+        ${leitura ? `${c.img ? `<img class="folha__capa" src="${esc(c.img)}" alt="" decoding="async" onerror="this.remove()">` : ''}<h1>${esc(c.nome)}</h1>` : ''}
         ${marcas.length ? `<p class="folha__marcas">${marcas.map(esc).join(' · ')}</p>` : ''}
         ${c.frase ? `<p class="folha__frase">${esc(c.frase)}</p>` : ''}
         ${nota ? `<p class="folha__nota">${esc(nota)}</p>` : ''}
-        ${partes.filter((p) => p.texto || p.itens?.length).map((p) => `<section><h2>${esc(p.titulo)}</h2>${p.texto ? texto(p.texto) : `<dl>${p.itens.map((i) => `<div><dt>${esc(i.nome)}${i.meta ? ` <small>${esc(i.meta)}</small>` : ''}</dt><dd>${texto(i.texto)}</dd></div>`).join('')}</dl>`}</section>`).join('')}
+        ${partes.filter((p) => p.texto || p.html || p.numeros?.length || p.itens?.length).map((p) => `<section>${p.titulo ? `<h2>${esc(p.titulo)}</h2>` : ''}${parte(p)}</section>`).join('')}
         ${acoes ? `<div class="folha__acoes">${acoes}</div>` : ''}
       </div>
     </article>`;
@@ -292,5 +360,5 @@
   });
 
   window.ArcanoSistemas = window.ArcanoSistemas || {};
-  window.ArcanoBlocos = { novo, faltas, carta, form, ligar, lista, ligarLista, pagina, temLinha };
+  window.ArcanoBlocos = { novo, faltas, carta, form, ligar, lista, ligarLista, pagina, temLinha, pares, cabe, linhaVazia, trocarTipo, vazioDe, ganchos, esc, norm, copia };
 })();
