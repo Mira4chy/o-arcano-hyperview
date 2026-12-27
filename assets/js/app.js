@@ -3227,7 +3227,9 @@
     };
   }
 
-  const mesaById = (id) => MESAS.find((m) => m.id === id) || MESAS_OBSERVED.find((m) => m.id === id) || null;
+  /* 'mapa:<id>' é um mapa da pessoa, fora de mesa: usa as mesmas ferramentas do combate, sem peças nem turnos. */
+  const ehMapa = (id) => String(id || '').startsWith('mapa:');
+  const mesaById = (id) => (ehMapa(id) ? { id, role: 'mestre', isMapa: true, name: MAPA_NOMES[id] || '' } : null) || MESAS.find((m) => m.id === id) || MESAS_OBSERVED.find((m) => m.id === id) || null;
   const MESA_ROLE_LABELS = { mestre: 'Mestre', jogador: 'Jogador', observador: 'Platina · observando' };
   const mesaRoleLabel = (role) => MESA_ROLE_LABELS[role] || 'Jogador';
   const isMesaMaster = (id) => !!id && mesaById(id)?.role === 'mestre';
@@ -3610,11 +3612,102 @@
       </section>`;
   }
 
-  /* ── TOPO: Mesas, Livros e Painel ────────────── */
+  /* ── MAPAS (#/Mapas): construtor de grid fora da mesa ── */
+  const MAPA_NOMES = {};
+  function viewMapas() {
+    const L = combatUi.library || [];
+    return `
+      <section class="mapas">
+        <header class="mapas__topo"><div><h1>Mapas</h1><p>Construa com calma. Na mesa, eles aparecem na Biblioteca do combate.</p></div><a href="#/Mapas/criar" class="bt bt--lacre bt--g">${COMBAT_ICONS.plus}Criar mapa</a></header>
+        ${L.length ? `<ul class="mapas__lista">${L.map((m) => { const map = normalizeCombatRow({ map: m.map }).map; return `
+          <li class="mapa-cartao" data-mapa="${escapeHtml(m.id)}">
+            <a href="#/Mapas/${encodeURIComponent(m.id)}"><span class="mapa-cartao__arte">${map.bg ? `<img src="${escapeHtml(map.bg.url)}" alt="" loading="lazy">` : '<canvas data-retrato></canvas>'}</span><strong>${escapeHtml(m.name)}</strong><small>${map.w} × ${map.h}</small></a>
+            <span class="mapa-cartao__acoes"><button type="button" class="ctool" data-mapa-copia data-tip="Duplicar" aria-label="Duplicar ${escapeHtml(m.name)}">${CI('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>')}</button><button type="button" class="ctool ctool--danger" data-mapa-apaga data-tip="Excluir" aria-label="Excluir ${escapeHtml(m.name)}">${CI('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button></span>
+          </li>`; }).join('')}</ul>` : '<p class="mapas__vazio">Nenhum mapa ainda. Crie o primeiro e ele fica guardado aqui.</p>'}
+      </section>`;
+  }
+  function viewConstrutor(id) {
+    const mesaId = `mapa:${id || 'novo'}`;
+    chatState.mesaId = mesaId;
+    if (!id) { combatForget(mesaId); delete MAPA_NOMES[mesaId]; }
+    const nome = MAPA_NOMES[mesaId] || (combatUi.library || []).find((m) => m.id === id)?.name || '';
+    return `
+      <section class="chat construtor" data-chat="${escapeHtml(mesaId)}" data-construtor>
+        <header class="mesa-topo">
+          <a class="mesa-topo__volta" href="#/Mapas" aria-label="Voltar para os mapas"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
+          <input class="construtor__nome" type="text" maxlength="80" placeholder="Nome do mapa" aria-label="Nome do mapa" value="${escapeHtml(nome)}" data-mapa-nome>
+          <button type="button" class="cbtn construtor__ajustes" data-mapa-ajustes aria-expanded="false">Ajustes</button>
+        </header>
+        <div class="combat-stage" data-combat-stage hidden></div>
+        <aside class="construtor__lado" data-mapa-lado></aside>
+      </section>`;
+  }
+  function ajustesMapaHTML(cb) {
+    if (!cb) return '<p class="combat-note">Mapa não encontrado. Ele pode ter sido excluído.</p>';
+    if (!mapStarted(cb)) return '<p class="combat-note">Escolha como começar. Depois os ajustes do mapa aparecem aqui.</p>';
+    const grid = cb.map.style && cb.map.style.grid != null ? Number(cb.map.style.grid) : 30, op = cb.map.bg ? Number(cb.map.bg.opacity) || 100 : 0;
+    return `<div class="combat-panel">
+      <h2>Ajustes</h2>
+      <div class="combat-size"><label>Largura<input type="number" inputmode="numeric" min="4" max="${COMBAT_MAX_SIDE}" value="${cb.map.w}" data-combat-w></label><label>Altura<input type="number" inputmode="numeric" min="4" max="${COMBAT_MAX_SIDE}" value="${cb.map.h}" data-combat-h></label><button type="button" class="cbtn" data-combat-resize>Aplicar</button></div>
+      <label class="combat-range"><span>Linhas do grid</span><input type="range" min="0" max="100" value="${grid}" data-map-grid aria-label="Opacidade das linhas do grid"><b>${grid}%</b></label>
+      ${cb.map.bg ? `<label class="combat-range"><span>Imagem</span><input type="range" min="10" max="100" value="${op}" data-map-bgop aria-label="Opacidade da imagem"><b>${op}%</b></label><button type="button" class="cbtn cbtn--sm" data-map-recalib>Recalibrar grid</button>` : ''}
+      <button type="button" class="cbtn cbtn--sm" data-map-new>Começar de novo</button>
+      <p class="combat-note">Tudo é salvo sozinho. Na mesa, abra Combate e escolha este mapa na Biblioteca.</p>
+    </div>`;
+  }
+  function attachMapas() {
+    const lista = document.querySelector('.mapas');
+    if (lista && !lista.dataset.bound) {
+      lista.dataset.bound = '1';
+      lista.querySelectorAll('[data-retrato]').forEach((k) => { const m = (combatUi.library || []).find((x) => x.id === k.closest('[data-mapa]').dataset.mapa); if (m) ArcanoTerreno.retrato(k, normalizeCombatRow({ map: m.map }).map); });
+      lista.addEventListener('click', async (e) => {
+        const b = e.target.closest('button'), m = b && (combatUi.library || []).find((x) => x.id === b.closest('[data-mapa]')?.dataset.mapa);
+        if (!m) return;
+        if (b.matches('[data-mapa-copia]')) {
+          b.disabled = true;
+          const { error } = await sb.from('combate_mapas').insert({ name: `${m.name} (cópia)`.slice(0, 80), map: m.map });
+          if (error) { b.disabled = false; toast('Não foi possível duplicar: ' + error.message); return; }
+        } else {
+          if (!(await askConfirm(`"${m.name}" será apagado e não dá para recuperar. As mesas que já usam este mapa continuam com a cópia delas.`, { title: 'Excluir este mapa?', confirmLabel: 'Excluir', danger: true }))) return;
+          const { error } = await sb.from('combate_mapas').delete().eq('id', m.id);
+          if (error) { toast('Não foi possível excluir: ' + error.message); return; }
+        }
+        render(true);
+      });
+    }
+    const root = document.querySelector('[data-construtor]');
+    if (!root || root.dataset.bound) return;
+    root.dataset.bound = '1';
+    document.body.classList.add('is-mesa-chat');
+    const mesaId = root.dataset.chat, lado = root.querySelector('[data-mapa-lado]'), nome = root.querySelector('[data-mapa-nome]');
+    chatState.renderTool = () => {
+      if (lado.contains(document.activeElement) && document.activeElement.matches('input')) return;
+      const cb = combatOf(mesaId), html = ajustesMapaHTML(cb);
+      if (lado.dataset.sig !== html) { lado.innerHTML = html; lado.dataset.sig = html; }
+      if (document.activeElement !== nome && MAPA_NOMES[mesaId]) nome.value = MAPA_NOMES[mesaId];
+      root.classList.toggle('is-perdido', !cb);
+    };
+    nome.addEventListener('change', async () => {
+      const valor = nome.value.trim() || 'Mapa sem nome';
+      nome.value = MAPA_NOMES[mesaId] = valor;
+      await combatFlush(mesaId); // mapa novo ainda sendo gravado já sai com o nome certo
+      const id = combatOf(mesaId)?.id;
+      if (!id) return;
+      const { error } = await sb.from('combate_mapas').update({ name: valor }).eq('id', id);
+      if (error) toast('Não foi possível mudar o nome: ' + error.message);
+    });
+    nome.addEventListener('keydown', (e) => { if (e.key === 'Enter') nome.blur(); });
+    const ajustes = root.querySelector('[data-mapa-ajustes]');
+    ajustes.addEventListener('click', () => { const abre = root.classList.toggle('is-ajustes'); ajustes.setAttribute('aria-expanded', abre); });
+    chatState.renderTool();
+    attachCombat(root, mesaById(mesaId));
+  }
+
+  /* ── TOPO: Mesas, Mapas, Livros e Painel ─────── */
   function renderTopo(tab, action) {
-    const area = (tab === 'Index' && !action) || tab === 'Mesas' || tab === 'Persona' ? 'mesas' : tab === 'Painel' ? 'painel' : 'livro';
+    const area = (tab === 'Index' && !action) || tab === 'Mesas' || tab === 'Persona' ? 'mesas' : tab === 'Painel' ? 'painel' : tab === 'Mapas' ? 'mapas' : 'livro';
     document.body.dataset.area = area;
-    const itens = [['mesas', '#/', 'Mesas', iconOf('Mesas')], ['livro', '#/Livros', 'Livros', iconOf('Arcano')]];
+    const itens = [['mesas', '#/', 'Mesas', iconOf('Mesas')], ['mapas', '#/Mapas', 'Mapas', COMBAT_ICONS.map], ['livro', '#/Livros', 'Livros', iconOf('Arcano')]];
     if (auth.isPlatina) itens.push(['painel', '#/Painel', 'Painel', iconOf('Painel')]);
     const html = itens.map(([id, href, nome, icone]) => `<a href="${href}" ${id === area ? 'aria-current="page"' : ''}>${icone}<span>${nome}</span></a>`).join('');
     document.getElementById('topoNav').innerHTML = html;
@@ -4102,7 +4195,7 @@
     const raw = npc.combat && typeof npc.combat === 'object' ? npc.combat : {};
     const max = Number(raw.max) > 0 ? Number(raw.max) : (Math.round(beastHpTotal(npc.fields || {})) || 10);
     const cur = Number.isFinite(Number(raw.cur)) ? Math.max(0, Math.min(max, Number(raw.cur))) : max;
-    return { cur, max, conds: Array.isArray(raw.conds) ? raw.conds : [] };
+    return { cur, max, conds: Array.isArray(raw.conds) ? raw.conds : [], ...(raw.token ? { token: raw.token } : {}), ...(raw.mini ? { mini: raw.mini } : {}) };
   }
 
   /* ── Fichas: jogadores e NPCs ── */
@@ -4210,6 +4303,7 @@
           ${isNpc ? `<button type="button" class="${sub === 'sobre' ? 'is-on' : ''}" data-ficha-sub="sobre">Sobre</button>` : `<a href="${editHref}">Editar</a>`}
         </nav>
         <div class="tool-sub tool-anim" data-ficha-body>${body}</div>
+        ${mesa.role === 'mestre' || (isChar && sel.c.userId === auth.user?.id) ? botaoAtelie(`${isChar ? 'c' : 'n'}:${isChar ? sel.c.id : sel.n.id}`) : ''}
       </div>`;
   }
 
@@ -4422,8 +4516,9 @@
      Uma linha em mesa_combates por combate aberto. O Mestre edita mapa e peças
      direto na tabela; jogadores agem por RPC (mover, correr, agir, fim do turno,
      iniciativa). 1 quadrado = 1 metro. Regras: Sistemas › Combate em Grid.
-     map.cells: um caractere por quadrado — ' ' fora, '0' chão, '1' parede,
-     '2' terreno difícil. map.revealed: '1' onde o Mestre revelou a névoa.
+     map.cells: um caractere por quadrado — ' ' fora, '0' livre, '1' bloqueado,
+     '2' terreno difícil. map.piso e map.obj dizem o que se vê ali (assets/js/terreno.js).
+     map.revealed: '1' onde o Mestre revelou a névoa.
      ══════════════════════════════════════════════ */
   const MESA_COMBATS = {};
   const COMBAT_DEFAULT_W = 24;
@@ -4435,7 +4530,7 @@
   const combatUi = {
     brush: '', zoom: 0, view: 'grid', selected: '', placing: '', reach: null, hover: null,
     saveTimer: null, painting: false, imgCache: {}, act: null, fitted: '', pointers: new Map(), pinch: null,
-    tool: 'select', terrain: '1', rectMode: 'sala', fogMode: 'revelar', undo: [], redo: [], picked: [], region: null,
+    tres: false, tool: 'select', terrain: '1', palette: 'obj', rectMode: 'sala', fogMode: 'revelar', undo: [], redo: [], picked: [], region: null,
     calib: null, gesture: null, trayTab: 'jogadores', trayQuery: '', trayQty: 1, trayVary: true, trayOpen: true,
     placingKey: '', library: [], popEdit: false
   };
@@ -4450,12 +4545,40 @@
     minus: CI('<path d="M5 12h14"/>'),
     fit: CI('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
     dice: CI('<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="15" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="9" cy="15" r="1"/>'),
+    gira: CI('<path d="M20 12a8 8 0 11-2.6-5.9"/><path d="M20 3v5h-5"/>'),
     x: CI('<path d="M18 6L6 18M6 6l12 12"/>'),
     check: CI('<path d="M20 6L9 17l-5-5"/>'),
     shield: CI('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'),
     map: CI('<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>')
   };
 
+  /* ── Mapas fora da mesa ── gravam em combate_mapas, a mesma biblioteca que o Mestre abre no combate. */
+  const linhaDoMapa = (mesaId, r) => normalizeCombatRow({ id: r.id || '', mesa_id: mesaId, status: 'preparando', map: r.map || {}, pieces: [], turn: { round: 1, index: 0, order: [] }, created_at: r.created_at || new Date().toISOString(), updated_at: new Date().toISOString() });
+  async function loadMapaSolto(mesaId) {
+    const id = mesaId.slice(5);
+    if (id === 'novo') { if (!MESA_COMBATS[mesaId]) combatAdopt(mesaId, linhaDoMapa(mesaId, {})); return MESA_COMBATS[mesaId]; }
+    const { data, error } = await sb.from('combate_mapas').select('id,name,map,created_at').eq('id', id).limit(1);
+    if (error) console.error('Erro ao abrir o mapa:', error);
+    const r = (data || [])[0];
+    if (!r) { combatForget(mesaId); return null; }
+    MAPA_NOMES[mesaId] = r.name;
+    combatAdopt(mesaId, linhaDoMapa(mesaId, r));
+    return MESA_COMBATS[mesaId];
+  }
+  /* Mapa novo só entra no banco quando ganha o primeiro desenho; dali em diante cada traço é salvo. */
+  async function gravaMapa(mesaId, cb) {
+    if (!mapStarted(cb)) return { data: [linhaDoMapa(mesaId, { ...cb, map: cb.map })], error: null };
+    const { w, h, cells, piso, obj, bg, style, fog, vision, seed } = cb.map, map = { w, h, cells, piso, obj, bg, style, fog, vision, seed, started: true };
+    const grava = cb.id ? sb.from('combate_mapas').update({ map }).eq('id', cb.id) : sb.from('combate_mapas').insert({ name: MAPA_NOMES[mesaId] || 'Mapa sem nome', map });
+    const { data, error } = await grava.select('id,name,map,created_at');
+    if (error) return { data: null, error };
+    if (!data || !data.length) return { data: null, error: { message: 'este mapa não existe mais.' } };
+    if (!cb.id) {
+      const s = combatSync(mesaId); s.server.id = data[0].id; if (MESA_COMBATS[mesaId]) MESA_COMBATS[mesaId].id = data[0].id;
+      if (location.hash === '#/Mapas/criar') history.replaceState(null, '', `#/Mapas/${encodeURIComponent(data[0].id)}`);
+    }
+    return { data: [linhaDoMapa(mesaId, data[0])], error: null };
+  }
   function combatOf(mesaId) {
     const c = MESA_COMBATS[mesaId];
     return c && c.status !== 'encerrado' ? c : null;
@@ -4469,6 +4592,7 @@
     map.h = Math.max(4, Math.min(COMBAT_MAX_SIDE, parseInt(map.h, 10) || COMBAT_DEFAULT_H));
     const n = map.w * map.h;
     map.cells = String(map.cells || '').padEnd(n, ' ').slice(0, n);
+    ArcanoTerreno.normaliza(map);
     map.revealed = String(map.revealed || '').padEnd(n, '0').slice(0, n);
     map.fog = COMBAT_FOG_MODES[map.fog] ? map.fog : 'ambos';
     map.vision = Math.max(1, Math.min(60, parseInt(map.vision, 10) || 12));
@@ -4483,6 +4607,7 @@
 
   async function loadMesaCombat(mesaId) {
     if (!sb) return null;
+    if (ehMapa(mesaId)) return loadMapaSolto(mesaId);
     const { data, error } = await sb.from('mesa_combates').select('*').eq('mesa_id', mesaId)
       .in('status', ['preparando', 'ativo']).order('created_at', { ascending: false }).limit(1);
     if (error) { console.error('Erro ao carregar o combate:', error); return null; }
@@ -4560,7 +4685,7 @@
     best.delete(key(p.x, p.y));
     return best;
   }
-  /* Linha de visão entre centros de quadrados: paredes no meio bloqueiam. */
+  /* Linha de visão entre centros de quadrados: parede, porta fechada e árvore no meio bloqueiam. */
   function lineCells(x0, y0, x1, y1) {
     const out = [];
     let dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
@@ -4575,7 +4700,7 @@
     }
     return out;
   }
-  const lineOfSight = (map, x0, y0, x1, y1) => !lineCells(x0, y0, x1, y1).some(([x, y]) => cellAt(map, x, y) === '1');
+  const lineOfSight = (map, x0, y0, x1, y1) => !lineCells(x0, y0, x1, y1).some(([x, y]) => ArcanoTerreno.tapa(map, x, y));
   /* Quadrados que um conjunto de peças enxerga (Set de índices). */
   function visionOf(cb, pieces) {
     const map = cb.map;
@@ -4602,7 +4727,7 @@
   /* null = tudo visível. O Mestre recebe a visão somada de todos os jogadores. */
   function visibleCellsFor(cb, mesa) {
     const map = cb.map;
-    if (map.fog === 'nenhuma') return null;
+    if (map.fog === 'nenhuma' || (mesa && mesa.isMapa)) return null;
     const me = auth.user?.id;
     const owners = isCombatMaster(mesa) ? cb.pieces.filter((p) => p.owner) : cb.pieces.filter((p) => p.owner && p.owner === me);
     const set = (map.fog === 'visao' || map.fog === 'ambos') ? visionOf(cb, owners) : new Set();
@@ -4686,7 +4811,8 @@
         hpVisible: !c.isNpc, attrs, scores, daAttr: daAttrOf(c), sheetDa: Number(da.value) || 0,
         hp: Object.keys(hp).length ? hp : { Corpo: { cur: 10, max: 10 } }, down: isDownHp(hp),
         mp: v.mana && Number(v.mana.max) > 0 ? { cur: Number(v.mana.cur) || 0, max: Number(v.mana.max) } : null,
-        df: totalDf(c), dm: totalDm(c)
+        df: totalDf(c), dm: totalDm(c),
+        ...(c.identity?.token ? { token: c.identity.token } : {}), ...(c.identity?.mini ? { mini: c.identity.mini } : {}), raca: c.raceName || ''
       };
     }
     const beastLike = (title, image, colorSeed, fields, extra) => ({
@@ -4700,6 +4826,8 @@
       if (!n) return null;
       const piece = beastLike(n.title, n.image, n.id, n.fields || {}, { kind: 'npc', hidden: !n.visible });
       const state = npcCombat(n);
+      if (state.token) piece.token = state.token;
+      if (state.mini) piece.mini = state.mini;
       if (n.combat) {
         const parts = Object.values(piece.hp);
         if (parts.length === 1) { parts[0].max = state.max; parts[0].cur = state.cur; }
@@ -4991,10 +5119,11 @@
     const before = MESA_COMBATS[mesaId];
     const local = combatCopy(s.server);
     s.queue.forEach((job) => Object.assign(local, job.change(local)));
+    if (s.queue.length) local.map = ArcanoTerreno.normaliza({ ...local.map });
     // Traço do lápis ainda em andamento: só existe nesta tela até soltar.
     const g = combatUi.gesture;
     if (g && g.paint && before && before.id === local.id && before.map.w === local.map.w && before.map.h === local.map.h) {
-      local.map.cells = before.map.cells;
+      ArcanoTerreno.CAMADAS.forEach((k) => { local.map[k] = before.map[k]; });
       local.map.revealed = before.map.revealed;
     }
     MESA_COMBATS[mesaId] = local;
@@ -5027,15 +5156,15 @@
       jobs.forEach((job) => { const part = job.change(base); Object.assign(base, part); Object.assign(patch, part); });
       const finish = (ok) => { s.queue = s.queue.filter((job) => !jobs.includes(job)); jobs.forEach((job) => job.done(ok)); };
       s.writing = true;
-      let query = sb.from('mesa_combates').update(patch).eq('id', base.id);
-      if (s.server.updated_at) query = query.eq('updated_at', s.server.updated_at);
+      let query = ehMapa(mesaId) ? null : sb.from('mesa_combates').update(patch).eq('id', base.id);
+      if (query && s.server.updated_at) query = query.eq('updated_at', s.server.updated_at);
       let data = null, error = null;
-      try { ({ data, error } = await query.select('*')); } catch (err) { error = err; }
+      try { ({ data, error } = query ? await query.select('*') : await gravaMapa(mesaId, base)); } catch (err) { error = err; }
       s.writing = false;
       const stash = s.stash;
       s.stash = null;
       if (error) {
-        toast('Não foi possível salvar o combate: ' + (error.message || error));
+        toast(`Não foi possível salvar o ${ehMapa(mesaId) ? 'mapa' : 'combate'}: ` + (error.message || error));
         finish(false);
         await loadMesaCombat(mesaId);
       } else if (data && data.length) {
@@ -5184,6 +5313,91 @@
   };
   const combatTheme = () => COMBAT_THEMES.arcano;
 
+  /* ── Grid em 3D ──
+     Cada aparelho escolhe 2D ou 3D. As regras e as ferramentas são as mesmas: o 3D (assets/js/mini3d/mesa3d.js)
+     só mostra o mapa de outro jeito e diz em que quadrado a pessoa tocou. */
+  const COMBAT_3D_KEY = 'arcano-grid-3d';
+  let mesa3d = null, mesa3dModulo = null;
+  combatUi.tres = storageGet(COMBAT_3D_KEY, false) === true;
+  const no3d = () => combatUi.tres && !!mesa3d && !combatUi.calib;
+  async function abre3d(mesaId) {
+    try {
+      mesa3dModulo ??= await import('./mini3d/mesa3d.js');
+      await mesa3dModulo.prepara();
+      if (!mesa3d) {
+        mesa3d = new mesa3dModulo.Mesa3D();
+        mesa3d.canvas.mesa = mesa3d; // os testes leem a câmera por aqui
+        mesa3d.perdeu = () => { mesa3d.desliga(); mesa3d = null; liga3d(false); toast('O 3D parou neste aparelho. Voltei para o 2D.'); };
+      }
+      if (combatUi.tres) drawCombat(mesaId);
+    } catch (e) { console.warn('3D', e); mesa3d = null; liga3d(false, mesaId); toast('Este aparelho não conseguiu abrir o 3D.'); }
+  }
+  function liga3d(sim, mesaId = combatUi.mesaVista) {
+    combatUi.tres = sim; storageSet(COMBAT_3D_KEY, sim);
+    combatUi.fitted = '';
+    if (!sim && mesa3d) mesa3d.canvas.remove();
+    if (mesaId) renderCombatStage(mesaId);
+  }
+  /* Miniatura de cada peça. Quem não escolheu ganha uma pela origem; objeto avulso vira cavaleiro. */
+  const MINI_ARMAS = ['espada', 'adaga', 'machado', 'espadao', 'martelo', 'lanca', 'manoplas', 'chicote', 'arco', 'besta', 'cajado'];
+  function miniDe(p) {
+    const a = aparenciaDe(p), m = ArcanoAtelie.limpaMini(a.mini) || {};
+    if (m.monstro) return { monstro: m.monstro, cor: safeHex(m.cor) || undefined };
+    if (m.modelo) return { modelo: m.modelo, arma: MINI_ARMAS.includes(m.arma) ? m.arma : undefined };
+    if (p.kind === 'beast') return { monstro: MONSTRO_POR_NOME(p.name), cor: safeHex(p.color) || undefined };
+    const raca = ArcanoAtelie.racaDe(a.raca);
+    return { modelo: raca ? `${raca}.m` : 'cavaleiro' };
+  }
+  /* Criatura sem escolha ganha a silhueta que combina com o nome. */
+  const MONSTRO_POR_NOME = (nome) => { const n = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return (/aranh|inset|escorpi|besour/.test(n) && 'aranha') || (/serp|cobra|naga|verme|vibora/.test(n) && 'serpente') || (/espect|fantas|espirit|sombra|alma|bruma/.test(n) && 'espectro') || (/golem|coloss|gigant|troll|ogro|titan|dragao/.test(n) && 'colosso') || 'fera'; };
+  /* Token e miniatura da peça. Personagem usa sempre a ficha atual; o resto usa o que foi gravado na peça. */
+  function aparenciaDe(p) {
+    const c = p.kind === 'char' ? CHARACTERS.find((x) => x.id === p.ref) : null;
+    return c ? { token: c.identity?.token || p.token, mini: c.identity?.mini || p.mini, raca: c.raceName } : { token: p.token, mini: p.mini, raca: p.raca };
+  }
+  /* Abre o ateliê de um personagem ("c:id"), de um NPC da mesa ("n:id") ou de uma peça do mapa. */
+  function abreAtelie(alvo, mesaId = chatState.mesaId, aba) {
+    const [tipo, id] = alvo.split(/:(.*)/s), mesa = mesaId ? mesaById(mesaId) : null, mestre = !!mesa && isCombatMaster(mesa);
+    const naPeca = (acha, look) => { if (mesaId && mestre && combatOf(mesaId)?.pieces.some(acha)) combatSetPieces(mesaId, (list) => list.forEach((p) => { if (acha(p)) Object.assign(p, look); })); else if (mesaId && document.querySelector('[data-combat-canvas]')) drawCombat(mesaId); };
+    let o = null;
+    const c = tipo === 'c' ? CHARACTERS.find((x) => x.id === id) : null, n = tipo === 'n' ? (MESA_NPCS[mesaId] || []).find((x) => x.id === id) : null, p = tipo === 'p' && mesaId ? combatOf(mesaId)?.pieces.find((x) => x.id === id) : null;
+    if (p && p.kind === 'char' && CHARACTERS.some((x) => x.id === p.ref)) return abreAtelie(`c:${p.ref}`, mesaId, aba);
+    if (p && p.kind === 'npc' && (MESA_NPCS[mesaId] || []).some((x) => x.id === p.ref)) return abreAtelie(`n:${p.ref}`, mesaId, aba);
+    if (c) o = { nome: c.name || 'Sem nome', foto: c.image, cor: safeChatColor(c.identity?.chatColor, c.id), token: c.identity?.token, mini: c.identity?.mini, raca: c.raceName, mestre: !!c.isNpc && mestre, salva: async (look) => {
+      const antes = c.identity; c.identity = { ...(c.identity || {}), ...look };
+      try { await persistCharacterState(c); } catch (e) { c.identity = antes; throw e; }
+      if (mesaChannel && mesaId) mesaChannel.send({ type: 'broadcast', event: 'aparencia', payload: { id: c.id, ...look } });
+      naPeca((x) => x.kind === 'char' && x.ref === c.id, look);
+      document.querySelectorAll(`[data-atelie="c:${CSS.escape(c.id)}"] canvas`).forEach((k) => pintaTokenBotao(k));
+      toast('Token e miniatura salvos.');
+    } };
+    else if (n) { const base = npcCombat(n); o = { nome: n.title, foto: n.image, cor: chatColorFor(n.id), token: base.token, mini: base.mini, mestre: true, salva: async (look) => {
+      const combat = { ...npcCombat(n), ...look };
+      const { error } = await sb.from('mesa_npcs').update({ combat, updated_at: new Date().toISOString() }).eq('id', n.id);
+      if (error) throw error;
+      n.combat = combat; naPeca((x) => x.kind === 'npc' && x.ref === n.id, look);
+      document.querySelectorAll(`[data-atelie="n:${CSS.escape(n.id)}"] canvas`).forEach((k) => pintaTokenBotao(k));
+      toast('Token e miniatura salvos.');
+    } }; }
+    else if (p && mestre) o = { nome: p.name, foto: p.image, cor: safeHex(p.color) || '#c6b0ff', token: p.token, mini: p.mini, padrao: miniDe(p), mestre: true, salva: async (look) => naPeca((x) => x.id === p.id, look) };
+    if (o) ArcanoAtelie.abre({ ...o, cores: CHAT_COLORS, aba });
+  }
+  /* Botão que abre o ateliê: já mostra o token como está. */
+  function botaoAtelie(alvo) {
+    requestAnimationFrame(pintaTokensNovos);
+    return `<button type="button" class="btn-token" data-atelie="${escapeHtml(alvo)}"><canvas width="72" height="72"></canvas><span>Token e miniatura</span></button>`;
+  }
+  function pintaTokensNovos() { document.querySelectorAll('[data-atelie] canvas:not([data-feito])').forEach((k) => { k.dataset.feito = '1'; pintaTokenBotao(k); }); }
+  function pintaTokenBotao(canvas) {
+    const [tipo, id] = canvas.closest('[data-atelie]').dataset.atelie.split(/:(.*)/s), c = tipo === 'c' ? CHARACTERS.find((x) => x.id === id) : null, n = tipo === 'n' ? Object.values(MESA_NPCS).flat().find((x) => x && x.id === id) : null;
+    if (!c && !n) return;
+    const foto = c ? c.image : n.image, ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 72, 72);
+    ArcanoToken.desenha(ctx, { img: combatImage(foto, () => canvas.isConnected && pintaTokenBotao(canvas)), nome: c ? c.name : n.title, cor: c ? safeChatColor(c.identity?.chatColor, c.id) : chatColorFor(n.id), token: c ? c.identity?.token : npcCombat(n).token }, 36, 36, 35);
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-atelie]'); if (b) { e.preventDefault(); abreAtelie(b.dataset.atelie); } });
+  const safeHex = (c) => (/^#[0-9a-f]{6}$/i.test(String(c || '')) ? String(c) : '');
+
   /* ── Desenho ── */
   function combatImage(url, onload) {
     if (!url) return null;
@@ -5238,7 +5452,12 @@
     const mesa = mesaById(mesaId);
     const cb = combatOf(mesaId);
     if (!canvas || !cb || !mesa) return;
+    combatUi.mesaVista = mesaId;
     if (combatUi.calib) { drawCalibration(canvas); return; }
+    if (combatUi.tres) {
+      if (mesa3d) { drawCombat3d(mesaId, canvas); return; }
+      abre3d(mesaId); // enquanto carrega, mostra o 2D
+    }
     if (!combatUi.zoom || combatUi.fitted !== `${mesaId}|${cb.map.w}x${cb.map.h}`) fitCombatZoom(mesaId);
     const T = combatTheme();
     const master = isCombatMaster(mesa);
@@ -5273,23 +5492,7 @@
           else if (master) { ctx.fillStyle = T.masterVoid; ctx.fillRect(px + cs / 2 - 1, py + cs / 2 - 1, 2, 2); }
           continue;
         }
-        if (c === '1') {
-          if (bg) {
-            if (master) { ctx.fillStyle = T.masterWall; ctx.fillRect(px, py, cs, cs); }
-          } else {
-            ctx.fillStyle = T.wall; ctx.fillRect(px, py, cs, cs);
-            if (y === 0 || map.cells[cellIdx(map, x, y - 1)] !== '1') { ctx.fillStyle = T.wallTop; ctx.fillRect(px, py, cs, Math.max(2, cs * 0.16)); }
-          }
-          continue;
-        }
-        if (!bg) { ctx.fillStyle = (x + y) % 2 ? T.floor : T.floorAlt; ctx.fillRect(px, py, cs, cs); }
-        if (c === '2') {
-          ctx.fillStyle = T.difficult; ctx.fillRect(px, py, cs, cs);
-          ctx.strokeStyle = T.difficultMark; ctx.lineWidth = 1;
-          ctx.beginPath();
-          for (let k = -cs; k < cs; k += Math.max(6, cs / 3)) { ctx.moveTo(px + Math.max(0, k), py + Math.max(0, -k)); ctx.lineTo(px + Math.min(cs, k + cs), py + Math.min(cs, cs - k)); }
-          ctx.stroke();
-        }
+        ArcanoTerreno.desenhaPiso(ctx, map, x, y, cs, dpr, !!bg);
       }
     }
     // Linhas do grid (só onde é jogável).
@@ -5299,18 +5502,66 @@
       ctx.beginPath();
       for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
         const c = map.cells[cellIdx(map, x, y)];
-        if (c === ' ' || (c === '1' && !bg)) continue;
+        if (c === ' ' || (!bg && ArcanoTerreno.PAREDES.includes(map.obj[cellIdx(map, x, y)]))) continue;
         ctx.rect(x * cs + 0.5, y * cs + 0.5, cs - 1, cs - 1);
       }
       ctx.stroke();
     }
+    // Objetos. Sobre uma imagem, a parede de pedra só marca onde bloqueia, e só o Mestre vê.
+    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+      if (bg && map.obj[cellIdx(map, x, y)] === '1') { if (master) { ctx.fillStyle = T.masterWall; ctx.fillRect(x * cs, y * cs, cs, cs); } } else ArcanoTerreno.desenhaObj(ctx, map, x, y, cs, dpr);
+    }
 
+    drawMarks(ctx, mesa, cb, cs);
+
+    // Névoa.
+    if (visible) {
+      for (let y = 0; y < map.h; y++) {
+        for (let x = 0; x < map.w; x++) {
+          const i = cellIdx(map, x, y);
+          if (isVis(i) || map.cells[i] === ' ') continue;
+          ctx.fillStyle = master ? T.fogMaster : T.fog;
+          ctx.fillRect(x * cs, y * cs, cs, cs);
+        }
+      }
+    }
+
+    drawPreview(ctx, mesa, cs);
+
+    // Peças.
+    const g = combatUi.gesture, sel = combatUi.region, act = combatUi.act;
+    const turnPiece = currentTurnPiece(cb);
+    const targeted = new Set(act && act.targets ? act.targets : []);
+    const picked = new Set(combatUi.picked || []);
+    cb.pieces.forEach((p) => {
+      if (!placed(p) || !pieceSeenBy(mesa, cb, p, visible)) return;
+      let px = p.x, py = p.y;
+      if (g && g.dragPieces && g.dragPieces.includes(p.id) && g.moved) { px += g.dx; py += g.dy; }
+      if (g && g.moveRegion && sel && sel.pieces.includes(p.id)) { px += g.dx; py += g.dy; }
+      drawToken(ctx, p, px, py, cs, {
+        master, redraw, turn: turnPiece && turnPiece.id === p.id,
+        selected: combatUi.selected === p.id || picked.has(p.id), targeted: targeted.has(p.id),
+        ghost: g && g.dragPieces && g.dragPieces.includes(p.id) && g.moved
+      }, mesa);
+    });
+
+    drawHover(ctx, mesa, cs);
+    positionCombatPop(mesaId);
+  }
+  function drawHover(ctx, mesa, cs) {
+    if (!combatUi.hover || !isCombatMaster(mesa) || !(combatUi.placing || ['pencil', 'erase', 'fill', 'fog'].includes(combatUi.tool))) return;
+    ctx.strokeStyle = combatTheme().select; ctx.lineWidth = Math.max(2, cs / 14);
+    ctx.strokeRect(combatUi.hover.x * cs + 1, combatUi.hover.y * cs + 1, cs - 2, cs - 2);
+  }
+  /* Marcas no chão, iguais no 2D e no 3D: até onde dá para andar, alcance e área da ação. */
+  function drawMarks(ctx, mesa, cb, cs) {
+    const T = combatTheme(), map = cb.map;
     // Movimento.
     if (combatUi.reach) {
       combatUi.reach.forEach((cost, k) => {
         const [x, y] = k.split(',').map(Number);
         ctx.fillStyle = T.reach; ctx.fillRect(x * cs + 2, y * cs + 2, cs - 4, cs - 4);
-        if (cs >= 24) {
+        if (cs >= 24 && !no3d()) {
           ctx.fillStyle = T.reachText; ctx.font = `600 ${Math.round(cs * 0.28)}px ${T.font}`;
           ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText(String(cost), x * cs + cs - 4, y * cs + cs - 3);
         }
@@ -5330,19 +5581,10 @@
       ctx.fillStyle = T.area;
       (act.preview || []).forEach(([x, y]) => ctx.fillRect(x * cs + 1, y * cs + 1, cs - 2, cs - 2));
     }
-
-    // Névoa.
-    if (visible) {
-      for (let y = 0; y < map.h; y++) {
-        for (let x = 0; x < map.w; x++) {
-          const i = cellIdx(map, x, y);
-          if (isVis(i) || map.cells[i] === ' ') continue;
-          ctx.fillStyle = master ? T.fogMaster : T.fog;
-          ctx.fillRect(x * cs, y * cs, cs, cs);
-        }
-      }
-    }
-
+  }
+  /* Prévia do que a ferramenta vai fazer, e a área selecionada. */
+  function drawPreview(ctx, mesa, cs) {
+    const T = combatTheme(), master = isCombatMaster(mesa);
     // Prévia de ferramenta (retângulo, linha, seleção, régua).
     const g = combatUi.gesture;
     if (g && g.preview) {
@@ -5360,6 +5602,7 @@
         const r = g.preview.ruler;
         ctx.strokeStyle = T.ruler; ctx.lineWidth = 2.5; ctx.setLineDash([8, 5]);
         ctx.beginPath(); ctx.moveTo((r.x0 + 0.5) * cs, (r.y0 + 0.5) * cs); ctx.lineTo((r.x1 + 0.5) * cs, (r.y1 + 0.5) * cs); ctx.stroke(); ctx.setLineDash([]);
+        if (no3d()) return;
         const label = `${r.dist} ${r.dist === 1 ? 'quadrado' : 'quadrados'}`;
         ctx.font = `700 14px ${T.font}`;
         const tw = ctx.measureText(label).width + 14;
@@ -5376,58 +5619,111 @@
       ctx.strokeRect((sel.x0 + dx) * cs + 1, (sel.y0 + dy) * cs + 1, (sel.x1 - sel.x0 + 1) * cs - 2, (sel.y1 - sel.y0 + 1) * cs - 2);
       ctx.setLineDash([]);
     }
+  }
 
-    // Peças.
-    const turnPiece = currentTurnPiece(cb);
-    const targeted = new Set(act && act.targets ? act.targets : []);
-    const picked = new Set(combatUi.picked || []);
-    cb.pieces.forEach((p) => {
-      if (!placed(p) || !pieceSeenBy(mesa, cb, p, visible)) return;
-      let px = p.x, py = p.y;
-      if (g && g.dragPieces && g.dragPieces.includes(p.id) && g.moved) { px += g.dx; py += g.dy; }
-      if (g && g.moveRegion && sel && sel.pieces.includes(p.id)) { px += g.dx; py += g.dy; }
-      drawToken(ctx, p, px, py, cs, {
-        master, redraw, turn: turnPiece && turnPiece.id === p.id,
-        selected: combatUi.selected === p.id || picked.has(p.id), targeted: targeted.has(p.id),
-        ghost: g && g.dragPieces && g.dragPieces.includes(p.id) && g.moved
-      }, mesa);
-    });
-
-    if (combatUi.hover && master && (combatUi.placing || ['pencil', 'erase', 'fill', 'fog'].includes(combatUi.tool))) {
-      ctx.strokeStyle = T.select; ctx.lineWidth = 2;
-      ctx.strokeRect(combatUi.hover.x * cs + 1, combatUi.hover.y * cs + 1, cs - 2, cs - 2);
+  /* O mapa em 3D. O canvas de sempre fica por cima, transparente: recebe os toques e mostra vida, nomes e números. */
+  function drawCombat3d(mesaId, canvas) {
+    const mesa = mesaById(mesaId), cb = combatOf(mesaId), scroll = document.querySelector('[data-combat-scroll]');
+    if (!scroll) return;
+    const T = combatTheme(), master = isCombatMaster(mesa), map = cb.map, board = canvas.parentElement, D = mesa3d;
+    const W = scroll.clientWidth, H = scroll.clientHeight;
+    if (!W || !H) return;
+    if (D.canvas.parentElement !== board) board.prepend(D.canvas);
+    board.style.width = `${W}px`; board.style.height = `${H}px`;
+    D.mede(W, H);
+    const id = `3d|${mesaId}|${map.w}x${map.h}`;
+    if (combatUi.fitted !== id) { combatUi.fitted = id; D.enquadra(map); if (cb.pieces.some((p) => placed(p) && canControl(mesa, p)) && !master) { const p = cb.pieces.find((x) => placed(x) && canControl(mesa, x)); D.olha(p.x + 0.5, p.y + 0.5); } }
+    const visible = visibleCellsFor(cb, mesa);
+    // Quem joga só recebe o que a peça vê; o Mestre vê o resto apagado.
+    const fundo = map.bg ? combatImage(map.bg.url, () => drawCombat(mesaId)) : null;
+    D.mapa(map, (i) => (!visible || visible.has(i) ? 1 : (master ? 0.55 : 0)), !!fundo);
+    // Chão: imagem de fundo, linhas e marcas viram uma folha fina sobre o piso.
+    const cs = Math.max(16, Math.min(64, Math.floor((FRACO_3D ? 2048 : 4096) / Math.max(map.w, map.h)))), c = D.chao, w = map.w * cs, h = map.h * cs;
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const ctx = c.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
+    if (fundo) drawBackground(ctx, cb, cs, w, h, () => drawCombat(mesaId));
+    const grade = Math.max(0, Math.min(100, map.style && map.style.grid != null ? Number(map.style.grid) : 30)) / 100;
+    ctx.strokeStyle = `rgba(8, 3, 20, ${grade * 0.9})`; ctx.lineWidth = Math.max(1, cs / 22);
+    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+      const i = cellIdx(map, x, y), fora = map.cells[i] === ' ';
+      if (fora || (visible && !visible.has(i) && !master)) {
+        if (fundo) ctx.clearRect(x * cs, y * cs, cs, cs);
+        if (fora && master) { ctx.fillStyle = 'rgba(243, 234, 215, .3)'; ctx.fillRect(x * cs + cs / 2 - cs / 16, y * cs + cs / 2 - cs / 16, cs / 8, cs / 8); }
+        continue;
+      }
+      if (fundo && map.obj[i] === '1' && master) { ctx.fillStyle = T.masterWall; ctx.fillRect(x * cs, y * cs, cs, cs); }
+      if (grade && (fundo || !ArcanoTerreno.PAREDES.includes(map.obj[i]))) ctx.strokeRect(x * cs, y * cs, cs, cs);
     }
+    drawMarks(ctx, mesa, cb, cs);
+    drawPreview(ctx, mesa, cs);
+    const g = combatUi.gesture;
+    if (g && g.dragPieces && g.moved) { // para onde a peça vai
+      ctx.strokeStyle = T.select; ctx.lineWidth = cs / 12; ctx.setLineDash([cs / 5, cs / 7]);
+      g.dragPieces.forEach((pid) => { const p = cb.pieces.find((q) => q.id === pid); if (!p || !placed(p)) return; const s = pieceSize(p); ctx.beginPath(); ctx.arc((p.x + g.dx + s / 2) * cs, (p.y + g.dy + s / 2) * cs, s * cs * 0.42, 0, Math.PI * 2); ctx.stroke(); });
+      ctx.setLineDash([]);
+    }
+    drawHover(ctx, mesa, cs);
+    D.marcas(map.w, map.h);
+    const turno = currentTurnPiece(cb), act = combatUi.act, alvos = new Set(act && act.targets ? act.targets : []), picked = new Set(combatUi.picked || []);
+    const vistas = cb.pieces.filter((p) => placed(p) && pieceSeenBy(mesa, cb, p, visible));
+    D.pecas(vistas.map((p) => ({ id: p.id, x: p.x, y: p.y, s: pieceSize(p), mini: miniDe(p), cor: safeHex(p.color), vez: !!turno && turno.id === p.id, escolhida: combatUi.selected === p.id || picked.has(p.id), alvo: alvos.has(p.id), sumida: !!p.hidden || hasEffect(p, 'Escondido'), caido: !!p.down })));
+    combatUi.vistas3d = vistas;
+    D.avisa = (pid, texto, fraco) => { (combatUi.avisos3d ||= []).push({ pid, texto, fraco, t: performance.now() }); };
+    D.liga(() => { if (document.contains(canvas) && combatUi.tres && !combatUi.calib) drawHud3d(mesaId, canvas); });
+    drawHud3d(mesaId, canvas);
     positionCombatPop(mesaId);
+  }
+  /* O resultado de uma ação chega pelo chat, igual em todas as telas: no 3D ele vira golpe animado. */
+  function golpe3d(mesaId, d) {
+    if (!d || !d.peca || !Array.isArray(d.lines) || !no3d() || combatUi.mesaVista !== mesaId || !mesa3d.canvas.isConnected) return;
+    const total = {};
+    d.lines.forEach((l) => { if (!l.id || l.healed) return; const q = total[l.id] ||= { id: l.id, total: 0, erra: true, cai: false }; if (l.hit) { q.erra = false; q.total += Number(l.dealt) || 0; q.cai ||= !!l.caiu; } });
+    mesa3d.ataca(d.peca, Object.values(total));
+  }
+  const FRACO_3D = matchMedia('(pointer: coarse)').matches;
+  /* Vida, condições, custo dos passos e números de dano, nítidos por cima da cena. */
+  function drawHud3d(mesaId, canvas) {
+    const mesa = mesaById(mesaId), cb = combatOf(mesaId), D = mesa3d;
+    if (!mesa || !cb || !D) return;
+    const T = combatTheme(), master = isCombatMaster(mesa), dpr = Math.min(2, window.devicePixelRatio || 1), W = D.w, H = D.h, z = D.zoom;
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); canvas.style.width = `${W}px`; canvas.style.height = `${H}px`; }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (combatUi.reach && z >= 26) {
+      ctx.font = `700 ${Math.round(Math.max(12, Math.min(18, z * 0.26)))}px ${T.font}`; ctx.fillStyle = T.reachText; ctx.strokeStyle = 'rgba(15, 9, 29, .85)'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+      combatUi.reach.forEach((cost, k) => { const [x, y] = k.split(',').map(Number), [px, py] = D.projeta(x + 0.5, 0.06, y + 0.5); ctx.strokeText(String(cost), px, py); ctx.fillText(String(cost), px, py); });
+    }
+    const agora = performance.now();
+    (combatUi.vistas3d || []).forEach((p) => {
+      const q = D.minis.get(p.id); if (!q) return;
+      const s = pieceSize(p), g = q.m.grupo.position, [bx, by] = D.projeta(g.x, 0.02, g.z), topo = D.projeta(g.x, (p.down ? 0.55 : (q.m.tipo ? q.m.tipo.alto + 0.3 : 1.5)) * s, g.z)[1];
+      const largo = Math.max(26, Math.min(90, z * s * 0.62)), alto = Math.max(4, Math.min(8, z * 0.08)), hp = (master || p.hpVisible || p.owner === auth.user?.id) ? hpTotals(p) : null, hy = by + z * s * 0.4 * Math.sin(0.82) + 5;
+      if (hp && hp.max) { const pct = hpRatio(p); ctx.fillStyle = T.hpBack; ctx.fillRect(bx - largo / 2 - 1, hy - 1, largo + 2, alto + 2); ctx.fillStyle = pct > 0.5 ? T.hpGood : (pct > 0.25 ? T.hpMid : T.hpLow); ctx.fillRect(bx - largo / 2, hy, largo * pct, alto); }
+      if ((p.effects || []).length) { ctx.fillStyle = T.effect; ctx.beginPath(); ctx.arc(bx + largo / 2 + 7, hy + alto / 2, 4, 0, Math.PI * 2); ctx.fill(); }
+      if (z >= 58 || combatUi.selected === p.id) { ctx.font = `700 14px ${T.font}`; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(15, 9, 29, .9)'; ctx.fillStyle = T.labelInk; const ny = hy + (hp && hp.max ? alto : 0) + 11; ctx.strokeText(p.name, bx, ny); ctx.fillText(p.name, bx, ny); }
+      (combatUi.avisos3d || []).filter((a) => a.pid === p.id).forEach((a) => { const k = (agora - a.t) / 1200; if (k > 1) return; ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; ctx.font = `800 ${a.fraco ? 20 : 28}px ${T.font}`; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0f091d'; ctx.fillStyle = a.fraco ? '#f3ead7' : '#ff755c'; const y = topo - 6 - 26 * Math.min(1, k * 2.2); ctx.strokeText(a.texto, bx, y); ctx.fillText(a.texto, bx, y); ctx.globalAlpha = 1; });
+    });
+    combatUi.avisos3d = (combatUi.avisos3d || []).filter((a) => agora - a.t < 1200);
+    const r = combatUi.gesture && combatUi.gesture.preview && combatUi.gesture.preview.ruler;
+    if (r) { const [x, y] = D.projeta(r.x1 + 0.5, 0.1, r.y1 + 0.5), label = `${r.dist} ${r.dist === 1 ? 'quadrado' : 'quadrados'}`; ctx.font = `700 15px ${T.font}`; const tw = ctx.measureText(label).width + 16; ctx.fillStyle = T.label; ctx.fillRect(x - tw / 2, y - 44, tw, 25); ctx.fillStyle = T.labelInk; ctx.fillText(label, x, y - 31); }
+    const pop = document.querySelector('[data-combat-pop]');
+    if (pop && !pop.hidden && (D.zoom !== combatUi.popZ || D.foco.x !== combatUi.popX || D.foco.z !== combatUi.popY || D.giro !== combatUi.popG)) { combatUi.popZ = D.zoom; combatUi.popX = D.foco.x; combatUi.popY = D.foco.z; combatUi.popG = D.giro; positionCombatPop(mesaId); }
   }
 
   function drawToken(ctx, p, x, y, cs, o, mesa) {
     const T = combatTheme();
     const s = pieceSize(p);
     const cx = (x + s / 2) * cs, cy = (y + s / 2) * cs, r = (s * cs) / 2 - Math.max(2, cs * 0.08);
-    ctx.save();
-    if (o.ghost) ctx.globalAlpha = 0.55;
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = T.tokenBg; ctx.fill();
-    ctx.restore();
-    const img = combatImage(p.image, o.redraw);
     const away = o.ghost || hasEffect(p, 'Escondido');
     ctx.save();
     if (away) ctx.globalAlpha = 0.55;
-    ctx.beginPath(); ctx.arc(cx, cy, r - 2, 0, Math.PI * 2); ctx.clip();
-    if (img) {
-      const side = Math.min(img.naturalWidth, img.naturalHeight);
-      ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 4, side, side, cx - r, cy - r, r * 2, r * 2);
-    } else {
-      ctx.fillStyle = p.color || T.token; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-      ctx.fillStyle = T.tokenInk; ctx.font = `800 ${Math.round(r * 1.05)}px ${T.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText((p.name || '?').charAt(0).toUpperCase(), cx, cy + 1);
-    }
-    if (p.down) { ctx.fillStyle = 'rgba(10,8,20,.6)'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); }
+    ArcanoToken.desenha(ctx, { img: combatImage(p.image, o.redraw), nome: p.name, cor: safeHex(p.color) || T.token, token: aparenciaDe(p).token, apaga: p.down }, cx, cy, r);
     ctx.restore();
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.lineWidth = o.selected || o.targeted ? 3 : 2;
-    ctx.strokeStyle = o.targeted ? T.target : (o.selected ? T.select : (p.color || T.token));
-    ctx.stroke();
+    if (o.targeted || o.selected) {
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.lineWidth = 3; ctx.strokeStyle = o.targeted ? T.target : T.select; ctx.stroke();
+    }
     // Vez de jogar: um aro lilás em volta, com quatro marcas como no círculo do ritual.
     if (o.turn) {
       ctx.strokeStyle = T.turn; ctx.lineWidth = Math.max(2.5, cs * 0.08);
@@ -5565,21 +5861,26 @@
     { id: 'fog', label: 'Névoa', key: 'F', icon: '<path d="M4 10h13a3 3 0 100-6M4 14h16M4 18h10a3 3 0 110 6"/>', master: true },
     { id: 'ruler', label: 'Régua', key: 'M', icon: '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>' }
   ];
-  const COMBAT_TERRAINS = [
-    { id: '0', label: 'Chão', sw: 'combat-sw--floor' },
-    { id: '1', label: 'Parede', sw: 'combat-sw--wall' },
-    { id: '2', label: 'Terreno difícil', sw: 'combat-sw--rough' }
-  ];
+  /* Paleta de pisos e objetos: aparece embaixo do mapa com o lápis, o retângulo, a linha e o balde. */
+  const COMBAT_BRUSHES = ['pencil', 'rect', 'line', 'fill'];
+  function combatPaletteHTML(mesa) {
+    if (!isCombatMaster(mesa) || !COMBAT_BRUSHES.includes(combatUi.tool)) return '';
+    const cur = combatUi.terrain, grupo = combatUi.palette;
+    const lista = grupo === 'piso' ? ArcanoTerreno.PISOS : ArcanoTerreno.OBJETOS;
+    return `<div class="combat-seg combat-seg--sm" role="tablist" aria-label="O que pintar">
+        ${[['piso', 'Pisos'], ['obj', 'Objetos']].map(([id, label]) => `<button type="button" role="tab" class="${grupo === id ? 'is-on' : ''}" aria-selected="${grupo === id}" data-palette-tab="${id}">${label}</button>`).join('')}
+      </div>
+      <div class="combat-palette__list" data-palette-list>
+        ${lista.map((t) => `<button type="button" class="combat-tile ${cur === t.id ? 'is-on' : ''}" data-combat-terrain="${t.id}" aria-pressed="${cur === t.id}" title="${escapeHtml(`${t.nome}${t.diz ? `: ${t.diz}` : ''}`)}" aria-label="${escapeHtml(t.nome)}"><img src="${ArcanoTerreno.icone(t.id)}" alt="" width="36" height="36" draggable="false"><span>${escapeHtml(t.curto || t.nome)}</span></button>`).join('')}
+      </div>`;
+  }
   function combatToolbarHTML(mesa) {
     const master = isCombatMaster(mesa);
-    const tools = COMBAT_TOOLS.filter((t) => master || !t.master);
+    const tools = COMBAT_TOOLS.filter((t) => (master || !t.master) && !(mesa.isMapa && t.id === 'fog')).map((t) => (mesa.isMapa && t.id === 'select' ? { ...t, label: 'Andar pelo mapa' } : t));
     const cur = combatUi.tool;
     const sub = [];
-    if (['pencil', 'rect', 'line', 'fill'].includes(cur)) {
-      sub.push(...COMBAT_TERRAINS.map((t) => `<button type="button" class="combat-sw ${t.sw} ${combatUi.terrain === t.id ? 'is-on' : ''}" data-combat-terrain="${t.id}" data-tip="${escapeHtml(t.label)}" aria-label="${escapeHtml(t.label)}" aria-pressed="${combatUi.terrain === t.id}"></button>`));
-    }
     if (cur === 'rect') {
-      sub.push(`<span class="combat-tools__sep"></span>`, ...[['cheio', 'Preenchido', '<rect x="5" y="5" width="14" height="14" fill="currentColor"/>'], ['sala', 'Sala com paredes', '<rect x="5" y="5" width="14" height="14"/><rect x="8" y="8" width="8" height="8" fill="currentColor" opacity=".4"/>']]
+      sub.push(...[['cheio', 'Preenchido', '<rect x="5" y="5" width="14" height="14" fill="currentColor"/>'], ['sala', 'Sala com paredes', '<rect x="5" y="5" width="14" height="14"/><rect x="8" y="8" width="8" height="8" fill="currentColor" opacity=".4"/>']]
         .map(([id, label, ic]) => `<button type="button" class="ctool ctool--sm ${combatUi.rectMode === id ? 'is-on' : ''}" data-combat-rectmode="${id}" data-tip="${label}" aria-label="${label}">${CI(ic, 16)}</button>`));
     }
     if (cur === 'fog') {
@@ -5636,6 +5937,8 @@
   }
 
   /* Tela inicial do Mestre: como começar o mapa. */
+  /* Imagem de mapa fora da mesa precisa de um lugar para ficar guardada: vai para a pasta de uma mesa que a pessoa mestra. */
+  const mesaQueMestro = () => MESAS.find((m) => m.role === 'mestre') || null;
   function combatStartHTML(mesa) {
     const images = MESA_IMAGES[mesa.id] || [];
     const lib = combatUi.library || [];
@@ -5653,13 +5956,13 @@
             </div>
             <button type="button" class="cbtn cbtn--primary cbtn--wide" data-start-blank>Criar grid</button>
           </section>
-          <section class="combat-start__card">
+          ${mesa.isMapa && !mesaQueMestro() ? '' : `<section class="combat-start__card">
             <span class="combat-start__ico">${CI('<rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>', 26)}</span>
             <strong>Usar uma imagem</strong>
             <p>Suba um mapa desenhado e encaixe o grid nele.</p>
             <label class="cbtn cbtn--primary cbtn--wide combat-start__file">Escolher arquivo<input type="file" accept="image/*" data-start-file hidden></label>
             ${images.length ? `<select class="combat-select combat-select--wide" data-start-acervo><option value="">ou do Acervo…</option>${images.map((img) => `<option value="${escapeHtml(img.id)}">${escapeHtml(img.title || 'Imagem')}</option>`).join('')}</select>` : ''}
-          </section>
+          </section>`}
           <section class="combat-start__card">
             <span class="combat-start__ico">${CI('<path d="M3 3h7v7H3zM14 14h7v7h-7zM10 6.5h7.5V14"/>', 26)}</span>
             <strong>Gerar masmorra</strong>
@@ -5716,7 +6019,7 @@
       return master ? combatStartHTML(mesa) : '<div class="combat-start"><p class="combat-start__wait">O Mestre está preparando o mapa.</p></div>';
     }
     return `
-      <div class="combat-hud" data-combat-hud>${combatHudHTML(mesa, cb)}</div>
+      ${mesa.isMapa ? '' : `<div class="combat-hud" data-combat-hud>${combatHudHTML(mesa, cb)}</div>`}
       <div class="combat-mapwrap">
         <div class="combat-tools" data-combat-tools>${combatToolbarHTML(mesa)}</div>
         <div class="combat-scroll" data-combat-scroll>
@@ -5725,18 +6028,22 @@
             <div class="combat-pop" data-combat-pop hidden></div>
           </div>
         </div>
+        <div class="combat-palette" data-combat-palette ${combatPaletteHTML(mesa) ? '' : 'hidden'}>${combatPaletteHTML(mesa)}</div>
         <div class="combat-zoom" role="group" aria-label="Zoom do mapa">
+          <button type="button" class="ctool ctool--3d" data-combat-3d aria-pressed="${combatUi.tres}" data-tip="${combatUi.tres ? 'Ver em 2D' : 'Ver em 3D'}" aria-label="${combatUi.tres ? 'Ver em 2D' : 'Ver em 3D'}">${combatUi.tres ? '2D' : '3D'}</button>
+          ${combatUi.tres ? `<button type="button" class="ctool" data-combat-gira data-tip="Girar (Q)" aria-label="Girar o mapa">${COMBAT_ICONS.gira}</button>` : ''}
           <button type="button" class="ctool" data-combat-zoom="1" data-tip="Aproximar" aria-label="Aproximar">${COMBAT_ICONS.plus}</button>
           <button type="button" class="ctool" data-combat-zoom="-1" data-tip="Afastar" aria-label="Afastar">${COMBAT_ICONS.minus}</button>
           <button type="button" class="ctool" data-combat-fit data-tip="Mapa inteiro" aria-label="Mapa inteiro">${COMBAT_ICONS.fit}</button>
         </div>
       </div>
-      ${master ? `<div class="combat-tray ${combatUi.trayOpen ? '' : 'is-closed'}" data-combat-tray>${combatTrayHTML(mesa)}</div>` : ''}
+      ${master && !mesa.isMapa ? `<div class="combat-tray ${combatUi.trayOpen ? '' : 'is-closed'}" data-combat-tray>${combatTrayHTML(mesa)}</div>` : ''}
       <div class="combat-sheet" data-combat-sheet hidden></div>
       <p class="combat-hint" data-combat-hint>${escapeHtml(combatHintText(mesa, cb))}</p>
       <div class="combat-ghost" data-combat-ghost hidden></div>`;
   }
 
+  const combatBrushHint = (jeito) => { const t = [...ArcanoTerreno.PISOS, ...ArcanoTerreno.OBJETOS].find((x) => x.id === combatUi.terrain); return `${jeito} ${t.nome}${t.diz ? `: ${t.diz}` : ''}.`; };
   function combatHintText(mesa, cb) {
     const master = isCombatMaster(mesa);
     const act = combatUi.act;
@@ -5746,11 +6053,11 @@
     }
     if (combatUi.placing) return 'Toque num quadrado para pôr a peça. Toque no cartão de novo para cancelar.';
     const tool = combatUi.tool;
-    if (master && tool === 'pencil') return 'Lápis: arraste para pintar. Escolha o terreno ao lado.';
-    if (master && tool === 'rect') return combatUi.rectMode === 'sala' ? 'Retângulo: arraste para criar uma sala com paredes em volta.' : 'Retângulo: arraste para preencher uma área.';
-    if (master && tool === 'line') return 'Linha: arraste de um ponto ao outro.';
-    if (master && tool === 'fill') return 'Balde: toque numa área para preencher tudo que for igual e estiver ligado.';
-    if (master && tool === 'erase') return 'Borracha: arraste para apagar (vira fora do mapa).';
+    if (master && tool === 'pencil') return combatBrushHint('Lápis: arraste para pintar.');
+    if (master && tool === 'rect') return combatUi.rectMode === 'sala' ? 'Retângulo: arraste para criar uma sala com paredes em volta.' : combatBrushHint('Retângulo: arraste para preencher uma área.');
+    if (master && tool === 'line') return combatBrushHint('Linha: arraste de um ponto ao outro.');
+    if (master && tool === 'fill') return combatBrushHint('Balde: toque numa área para trocar tudo que for igual.');
+    if (master && tool === 'erase') return 'Borracha: tira o objeto. Passe de novo para tirar o chão.';
     if (master && tool === 'fog') return combatUi.fogMode === 'esconder' ? 'Névoa: arraste para esconder do jogador.' : 'Névoa: arraste para revelar ao jogador.';
     if (master && tool === 'marquee') return combatUi.region ? 'Arraste a seleção para mover mapa e peças juntos.' : 'Arraste para selecionar uma área e as peças dentro dela.';
     if (tool === 'ruler') return 'Régua: arraste para medir a distância em quadrados.';
@@ -5758,6 +6065,7 @@
     if (master && combatUi.selected) return 'Arraste a peça para mover. Toque fora dela para soltar.';
     const t = currentTurnPiece(cb);
     if (t && canControl(mesa, t)) return master ? `Vez de ${t.name}: toque na peça para agir.` : 'Sua vez: toque na sua peça.';
+    if (mesa.isMapa) return 'Arraste para andar pelo mapa. Toque numa porta para abrir ou fechar.';
     if (master) return cb.status === 'preparando' ? 'Arraste peças da bandeja para o mapa. Toque numa peça para ver as opções.' : 'Toque numa peça para ver as opções ou arraste para mover.';
     if (cb.turn.phase === 'iniciativa') return 'Role iniciativa e DA para entrar na ordem.';
     return 'Aguarde a sua vez. Toque numa peça para ver o que se sabe dela.';
@@ -5771,10 +6079,10 @@
       const b = (data, label, ic, extra = '') => `<button type="button" class="ctool ctool--sm ${extra}" ${data} data-tip="${label}" aria-label="${label}">${CI(ic, 16)}</button>`;
       return `<div class="combat-pop__bar">
         <span class="combat-pop__count">${n ? `${n} peça${n > 1 ? 's' : ''}` : 'Área'}</span>
-        ${b('data-region="chao"', 'Virar chão', '<rect x="4" y="4" width="16" height="16" rx="1" fill="currentColor" opacity=".35"/>')}
+        ${b('data-region="chao"', 'Limpar objetos', '<rect x="4" y="4" width="16" height="16" rx="1" fill="currentColor" opacity=".35"/>')}
         ${b('data-region="parede"', 'Virar parede', '<rect x="4" y="4" width="16" height="16" rx="1" fill="currentColor"/>')}
         ${b('data-region="apagar"', 'Apagar área', '<path d="M8 20h12"/><path d="M5 15l9-9 5 5-8 8H8z"/>')}
-        ${b('data-region="revelar"', 'Revelar área', '<circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/>')}
+        ${mesa.isMapa ? '' : b('data-region="revelar"', 'Revelar área', '<circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/>')}
         ${n ? `${b('data-region="ocultar"', 'Ocultar peças', '<path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0122 12s-1.3 2.3-3.6 4.3M6.3 6.3C3.6 8.1 2 12 2 12s4 7 10 7a9.6 9.6 0 004.2-1"/>')}
         ${b('data-region="mostrar"', 'Mostrar peças', '<circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/>')}
         ${b('data-region="tirar"', 'Tirar peças do mapa', '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>')}
@@ -5836,6 +6144,7 @@
             ${b('data-pc="hpVisible"', p.hpVisible ? 'Esconder HP dos jogadores' : 'Jogadores veem o HP', '<path d="M12 21s-7-4.4-9-9a5 5 0 019-3 5 5 0 019 3c-2 4.6-9 9-9 9z"/>', p.hpVisible ? 'is-on' : '')}
             ${b('data-pc="size"', `Tamanho ${pieceSize(p)}×${pieceSize(p)}`, '<path d="M4 14v6h6M20 10V4h-6M4 20l7-7M20 4l-7 7"/>')}
             ${b('data-pc="down"', p.down ? 'Levantar' : 'Marcar como caída', '<path d="M4 20h16M7 16l5-12 5 12"/>', p.down ? 'is-on' : '')}
+            ${b('data-pc="look"', 'Token e miniatura', '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.5c1-3 3-4.5 5.5-4.5s4.5 1.5 5.5 4.5"/>')}
             ${b('data-pc="edit"', 'Editar números', '<path d="M4 20h4l10-10-4-4L4 16z"/>', combatUi.popEdit ? 'is-on' : '')}
             ${b('data-pc="unplace"', 'Tirar do mapa', '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>')}
             ${b('data-pc="remove"', 'Remover do combate', '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', 'ctool--danger')}
@@ -5899,6 +6208,10 @@
       const x0 = Math.min(...ps.map((p) => p.x)), x1 = Math.max(...ps.map((p) => p.x + pieceSize(p)));
       const y0 = Math.min(...ps.map((p) => p.y)), y1 = Math.max(...ps.map((p) => p.y + pieceSize(p)));
       ax = ((x0 + x1) / 2) * cs; ay = y0 * cs; below = y1 * cs;
+    }
+    if (no3d()) { // no 3D o ponto vem da câmera
+      const mx = ax / cs, my = (ay / cs + below / cs) / 2, [px, base] = mesa3d.projeta(mx, 0, my);
+      ax = px; ay = mesa3d.projeta(mx, 1.45, my)[1]; below = base + mesa3d.zoom * 0.45;
     }
     // Mantém o balão dentro da parte visível do mapa (o mapa pode ser maior que a tela).
     const board = pop.parentElement;
@@ -6105,7 +6418,7 @@
       if (!res.hit) {
         const t = cb.pieces.find((p) => p.id === res.target);
         summary.push({ name: t ? t.name : '?', text: 'Errou', cls: 'is-miss' });
-        chatLines.push({ target: t ? t.name : '?', hit: false, da: res.da });
+        chatLines.push({ target: t ? t.name : '?', id: res.target, hit: false, da: res.da });
         return;
       }
       const t = cb.pieces.find((p) => p.id === res.target);
@@ -6167,7 +6480,7 @@
       else if (!fell && u.down && healed) { u.down = false; texts.push('está de pé de novo'); }
       if (!texts.length) texts.push(c.uso === 'ataque' ? 'Acertou' : 'Atingido');
       summary.push({ name: t.name, text: texts.join(' · '), cls: 'is-hit' });
-      chatLines.push({ target: t.name, hit: true, da: res.da, part: res.part, dealt, healed, text: texts.join(' · ') });
+      chatLines.push({ target: t.name, id: t.id, caiu: !!u.down, hit: true, da: res.da, part: res.part, dealt, healed, text: texts.join(' · ') });
     });
     // O que o golpe faz com quem ataca.
     if (c.uso === 'ataque' || (damageRolls && c.dano.some((d) => d.tipo !== 'cura'))) {
@@ -6209,7 +6522,7 @@
     act.step = 'done';
     act.summary = summary;
     combatChat(mesa, actor, {
-      action: act.opt.name, mode, uso: c.uso,
+      action: act.opt.name, mode, uso: c.uso, peca: actor.id,
       roll: act.roll || null,
       damage: damageRolls ? damageRolls.map((d) => ({ dados: d.dados, rolls: d.roll.rolls, total: d.roll.total, tipo: d.tipo })) : null,
       rolls: act.rolls && act.rolls.length > 1 ? act.rolls : undefined,
@@ -6248,7 +6561,7 @@
     const stage = root.querySelector('[data-combat-stage]');
     const toggle = root.querySelector('[data-combat-view]');
     // No computador o mapa e o chat ficam lado a lado; no celular, um de cada vez.
-    const show = !!cb && (combatUi.view === 'grid' || !isCompactChat());
+    const show = !!cb && (mesa.isMapa || combatUi.view === 'grid' || !isCompactChat());
     root.classList.toggle('is-grid', show);
     if (!show || !isCompactChat()) chatState.novas = 0;
     if (toggle) {
@@ -6263,7 +6576,7 @@
     stage.hidden = !show;
     if (!show) { stage.innerHTML = ''; stage.dataset.mode = ''; return; }
     const master = isCombatMaster(mesa);
-    const mode = combatUi.calib ? 'calib' : (mapStarted(cb) ? `grid-${master ? 'm' : 'p'}` : 'start');
+    const mode = combatUi.calib ? 'calib' : (mapStarted(cb) ? `grid-${master ? 'm' : 'p'}${combatUi.tres ? '-3d' : ''}` : 'start');
     if (stage.dataset.mode !== mode) {
       stage.innerHTML = combatStageHTML(mesa);
       stage.dataset.mode = mode;
@@ -6272,6 +6585,11 @@
       if (hud) hud.innerHTML = combatHudHTML(mesa, cb);
       const tools = stage.querySelector('[data-combat-tools]');
       if (tools) tools.innerHTML = combatToolbarHTML(mesa);
+      const pal = stage.querySelector('[data-combat-palette]');
+      if (pal) {
+        const html = combatPaletteHTML(mesa), roll = pal.querySelector('[data-palette-list]')?.scrollLeft || 0;
+        if (pal.dataset.sig !== html) { pal.innerHTML = html; pal.dataset.sig = html; pal.hidden = !html; const l = pal.querySelector('[data-palette-list]'); if (l) l.scrollLeft = roll; }
+      }
       const tray = stage.querySelector('[data-combat-tray]');
       const typing = tray && tray.contains(document.activeElement) && document.activeElement.matches('input[type="search"], input[type="text"]');
       if (tray && !typing) { tray.innerHTML = combatTrayHTML(mesa); tray.classList.toggle('is-closed', !combatUi.trayOpen); }
@@ -6284,6 +6602,7 @@
       stage.dataset.libn = String((combatUi.library || []).length);
     }
     stage.classList.toggle('is-painting', master && combatUi.tool !== 'select');
+    stage.classList.toggle('is-3d', mode.endsWith('-3d'));
     const board = stage.querySelector('[data-combat-board]');
     if (board) board.classList.toggle('is-grab', !!(combatUi.selected || (combatUi.picked || []).length || combatUi.placing || combatUi.tool !== 'select' || combatUi.calib));
     const sheet = stage.querySelector('[data-combat-sheet]');
@@ -6411,6 +6730,7 @@
               <button type="button" class="ctool ctool--sm" data-lib-use="${escapeHtml(m.id)}" data-tip="Usar este mapa" aria-label="Usar ${escapeHtml(m.name)}">${COMBAT_ICONS.check}</button>
               <button type="button" class="ctool ctool--sm ctool--danger" data-lib-del="${escapeHtml(m.id)}" data-tip="Excluir" aria-label="Excluir ${escapeHtml(m.name)}">${COMBAT_ICONS.x}</button></li>`).join('')}</ul>`
               : '<small class="combat-note">Mapas salvos valem para todas as suas mesas.</small>'}
+            <a class="cbtn cbtn--sm" href="#/Mapas">Construir mapas com calma</a>
           </div>
         </details>` : '<p class="combat-note">Escolha no mapa como começar.</p>'}
         <button type="button" class="cbtn cbtn--danger cbtn--wide" data-combat-close>${prep ? 'Descartar combate' : 'Encerrar combate'}</button>
@@ -6493,7 +6813,7 @@
 
   /* Desfazer / refazer: cada passo guarda o antes e o depois. Só volta o que aquele
      passo mudou; o que os jogadores fizeram nesse meio tempo (dano, movimento) fica. */
-  const UNDO_MAP = ['w', 'h', 'cells', 'revealed', 'bg', 'started'];
+  const UNDO_MAP = ['w', 'h', 'cells', 'piso', 'obj', 'revealed', 'bg', 'started'];
   const UNDO_PIECE = ['x', 'y', 'size', 'hidden', 'hpVisible', 'down'];
   function combatSnapshot(cb) {
     return { map: { ...cb.map }, pieces: JSON.parse(JSON.stringify(cb.pieces)) };
@@ -6579,7 +6899,12 @@
   function attachCombat(root, mesa) {
     const mesaId = mesa.id;
     const master = isCombatMaster(mesa);
-    if (master && !MESA_IMAGES[mesaId]) loadMesaImages(mesaId).then(() => renderCombatAll(mesaId));
+    if (combatUi.dono !== mesaId) { // outra mesa, ou um mapa: nada do anterior vale aqui
+      const mudou = !!combatUi.dono;
+      combatUi.dono = mesaId;
+      if (mudou || mesa.isMapa) Object.assign(combatUi, { selected: '', picked: [], reach: null, act: null, region: null, calib: null, placing: '', placingKey: '', undo: [], redo: [], fitted: '', tool: mesa.isMapa ? 'pencil' : 'select' });
+    }
+    if (master && !mesa.isMapa && !MESA_IMAGES[mesaId]) loadMesaImages(mesaId).then(() => renderCombatAll(mesaId));
     if (master) loadCombatLibrary().then(() => renderCombatAll(mesaId));
     loadMesaCombat(mesaId).then(() => renderCombatAll(mesaId));
 
@@ -6588,6 +6913,11 @@
       const cb = combatOf(mesaId);
       if (!canvas || !cb) return null;
       const rect = canvas.getBoundingClientRect();
+      if (no3d()) {
+        // Pintando, vale o chão; escolhendo, também dá para tocar no corpo da peça, na parede ou na porta.
+        const g = combatUi.gesture, tool = master ? combatUi.tool : (combatUi.tool === 'ruler' ? 'ruler' : 'select');
+        return mesa3d.casa(clientX - rect.left, clientY - rect.top, cb.map, !combatUi.placing && !(g && g.moved) && ['select', 'erase'].includes(tool));
+      }
       const x = Math.floor((clientX - rect.left) / combatUi.zoom);
       const y = Math.floor((clientY - rect.top) / combatUi.zoom);
       return (x >= 0 && y >= 0 && x < cb.map.w && y < cb.map.h) ? { x, y } : null;
@@ -6596,8 +6926,9 @@
     const setCell = (map, key, i, ch) => { if (map[key][i] === ch) return false; map[key] = map[key].slice(0, i) + ch + map[key].slice(i + 1); return true; };
     const paintAt = (cb, x, y, tool) => {
       const i = cellIdx(cb.map, x, y);
-      if (tool === 'pencil') return setCell(cb.map, 'cells', i, combatUi.terrain);
-      if (tool === 'erase') return setCell(cb.map, 'cells', i, ' ');
+      if (tool === 'pencil') return ArcanoTerreno.pinta(cb.map, i, combatUi.terrain);
+      // Cada passada da borracha age uma vez por quadrado: objeto primeiro, chão na seguinte.
+      if (tool === 'erase') { const done = combatUi.erased || (combatUi.erased = new Set()); if (done.has(i)) return false; done.add(i); return ArcanoTerreno.apaga(cb.map, i); }
       if (tool === 'fog') return setCell(cb.map, 'revealed', i, combatUi.fogMode === 'esconder' ? '0' : '1');
       return false;
     };
@@ -6712,7 +7043,7 @@
       combatUi.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (combatUi.pointers.size === 2) {
         const [a, b] = [...combatUi.pointers.values()];
-        combatUi.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), zoom: combatUi.zoom };
+        combatUi.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), zoom: combatUi.zoom, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
         combatUi.gesture = null;
         return;
       }
@@ -6725,8 +7056,9 @@
         safeCapture(canvas, e.pointerId);
         return;
       }
+      if (no3d() && (e.button === 1 || e.button === 2)) { combatUi.gesture = { pan: true, id: e.pointerId, x: e.clientX, y: e.clientY }; safeCapture(canvas, e.pointerId); e.preventDefault(); return; }
       const cell = cellFromPoint(e.clientX, e.clientY);
-      if (!cell) return;
+      if (!cell) { if (no3d()) { combatUi.gesture = { pan: true, vazio: true, id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }; safeCapture(canvas, e.pointerId); } return; }
       const tool = master ? combatUi.tool : (combatUi.tool === 'ruler' ? 'ruler' : 'select');
       const g = { tool, start: cell, last: cell, sx: e.clientX, sy: e.clientY, id: e.pointerId, moved: false, dx: 0, dy: 0 };
       if (combatUi.act && combatUi.act.step === 'target') { combatUi.gesture = g; return; }
@@ -6734,6 +7066,7 @@
       if (tool === 'pencil' || tool === 'erase' || tool === 'fog') {
         pushUndo(cb, 'mapa');
         g.paint = true;
+        combatUi.erased = null;
         if (paintAt(cb, cell.x, cell.y, tool)) drawCombat(mesaId);
         safeCapture(canvas, e.pointerId);
       } else if (tool === 'rect' || tool === 'line' || tool === 'ruler') {
@@ -6753,10 +7086,11 @@
           g.dragPieces = master && (combatUi.picked || []).includes(piece.id) ? combatUi.picked.slice() : [piece.id];
           g.piece = piece.id;
           safeCapture(canvas, e.pointerId);
-        }
+        } else if (no3d()) { g.panel = true; g.x = e.clientX; g.y = e.clientY; safeCapture(canvas, e.pointerId); }
       }
       combatUi.gesture = g;
     });
+    root.addEventListener('contextmenu', (e) => { if (no3d() && e.target.closest('[data-combat-canvas]')) e.preventDefault(); });
 
     root.addEventListener('pointermove', (e) => {
       if (combatUi.pointers.has(e.pointerId)) combatUi.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -6764,6 +7098,10 @@
         const [a, b] = [...combatUi.pointers.values()];
         const d = Math.hypot(a.x - b.x, a.y - b.y);
         if (combatUi.calib) { combatUi.calib.zoom = Math.max(0.4, Math.min(4, (combatUi.calib.zoom || 1) * (d / combatUi.pinch.d))); combatUi.pinch.d = d; drawCombat(mesaId); return; }
+        if (no3d()) { // dois dedos: aproxima e anda ao mesmo tempo
+          const P = combatUi.pinch, r = root.querySelector('[data-combat-canvas]').getBoundingClientRect(), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+          mesa3d.arrasta(x - P.x, y - P.y); mesa3d.aproxima(d / P.d, x - r.left, y - r.top); Object.assign(P, { d, x, y }); return;
+        }
         const z = Math.max(8, Math.min(80, Math.round(combatUi.pinch.zoom * (d / combatUi.pinch.d))));
         if (z !== combatUi.zoom) { combatUi.zoom = z; drawCombat(mesaId); }
         return;
@@ -6780,6 +7118,7 @@
         drawCombat(mesaId);
         return;
       }
+      if (g && (g.pan || (g.panel && (g.moved || Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 6))) && no3d()) { g.moved = true; mesa3d.arrasta(e.clientX - g.x, e.clientY - g.y); g.x = e.clientX; g.y = e.clientY; return; }
       if (!e.target.closest || (!e.target.closest('[data-combat-canvas]') && !g)) return;
       const cell = cellFromPoint(e.clientX, e.clientY);
       if (!g) {
@@ -6797,7 +7136,9 @@
         let changed = false;
         lineCellsInc(g.last, cell).forEach(([x, y]) => { if (paintAt(cb, x, y, g.tool)) changed = true; });
         g.last = cell;
-        if (changed) drawCombat(mesaId);
+        const andou = !!combatUi.hover && (combatUi.hover.x !== cell.x || combatUi.hover.y !== cell.y);
+        if (combatUi.hover) combatUi.hover = cell; // a mira acompanha o traço
+        if (changed || andou) drawCombat(mesaId);
         return;
       }
       if (g.shape && g.moved) {
@@ -6825,6 +7166,7 @@
       combatUi.gesture = null;
       const cb = combatOf(mesaId);
       if (!cb) return;
+      if (g.pan || (g.panel && g.moved)) return;
       if (g.calib) {
         const c = combatUi.calib;
         if (c && c.marking && c.mark && c.mark.w > 4 && c.mark.h > 4) {
@@ -6858,9 +7200,13 @@
         pushUndo(cb, 'mapa');
         if (g.tool === 'rect' && combatUi.rectMode === 'sala') {
           const x0 = Math.min(g.start.x, cell.x), x1 = Math.max(g.start.x, cell.x), y0 = Math.min(g.start.y, cell.y), y1 = Math.max(g.start.y, cell.y);
-          rectCells(g.start, cell).forEach(([x, y]) => setCell(cb.map, 'cells', cellIdx(cb.map, x, y), (x === x0 || x === x1 || y === y0 || y === y1) ? '1' : '0'));
+          rectCells(g.start, cell).forEach(([x, y]) => {
+            const i = cellIdx(cb.map, x, y), borda = x === x0 || x === x1 || y === y0 || y === y1;
+            const escolha = combatUi.terrain, solo = ArcanoTerreno.ehPiso(escolha) ? escolha : (cb.map.piso[i] === ' ' ? (escolha === 'W' ? 'm' : '0') : cb.map.piso[i]);
+            ArcanoTerreno.fixa(cb.map, i, solo, borda ? (escolha === 'W' ? 'W' : '1') : ' ');
+          });
         } else {
-          (g.preview ? g.preview.cells : []).forEach(([x, y]) => setCell(cb.map, 'cells', cellIdx(cb.map, x, y), combatUi.terrain));
+          (g.preview ? g.preview.cells : []).forEach(([x, y]) => ArcanoTerreno.pinta(cb.map, cellIdx(cb.map, x, y), combatUi.terrain));
         }
         saveMapNow();
         return;
@@ -6871,14 +7217,14 @@
         pushUndo(cb);
         const map = { ...cb.map };
         const src = [];
-        for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) src.push([x, y, map.cells[cellIdx(map, x, y)], map.revealed[cellIdx(map, x, y)]]);
-        src.forEach(([x, y]) => { const i = cellIdx(map, x, y); map.cells = map.cells.slice(0, i) + ' ' + map.cells.slice(i + 1); });
-        src.forEach(([x, y, c, rv]) => {
+        for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) { const i = cellIdx(map, x, y); src.push([x, y, map.piso[i], map.obj[i], map.revealed[i]]); }
+        src.forEach(([x, y]) => ArcanoTerreno.limpa(map, cellIdx(map, x, y)));
+        src.forEach(([x, y, solo, coisa, rv]) => {
           const nx = x + g.dx, ny = y + g.dy;
           if (nx < 0 || ny < 0 || nx >= map.w || ny >= map.h) return;
           const i = cellIdx(map, nx, ny);
-          map.cells = map.cells.slice(0, i) + c + map.cells.slice(i + 1);
-          map.revealed = map.revealed.slice(0, i) + rv + map.revealed.slice(i + 1);
+          ArcanoTerreno.fixa(map, i, solo, coisa);
+          setCell(map, 'revealed', i, rv);
         });
         const spots = new Map(cb.pieces.filter((p) => r.pieces.includes(p.id) && placed(p)).map((p) => {
           const x = p.x + g.dx, y = p.y + g.dy;
@@ -6908,7 +7254,9 @@
     root.addEventListener('pointercancel', (e) => { endPointer(e); if (combatUi.gesture && combatUi.gesture.id === e.pointerId) { combatUi.gesture = null; drawCombat(mesaId); } });
     root.addEventListener('pointerleave', (e) => { if (e.target.closest && e.target.closest('[data-combat-canvas]') && combatUi.hover) { combatUi.hover = null; drawCombat(mesaId); } }, true);
     root.addEventListener('wheel', (e) => {
-      if (!e.target.closest('[data-combat-canvas]') || !(e.ctrlKey || e.metaKey)) return;
+      if (!e.target.closest('[data-combat-canvas]')) return;
+      if (no3d()) { const r = e.target.closest('[data-combat-canvas]').getBoundingClientRect(); e.preventDefault(); mesa3d.aproxima(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0016), e.clientX - r.left, e.clientY - r.top); return; }
+      if (!(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
       if (combatUi.calib) { combatUi.calib.zoom = Math.max(0.4, Math.min(4, (combatUi.calib.zoom || 1) * (e.deltaY < 0 ? 1.1 : 0.9))); drawCombat(mesaId); return; }
       combatUi.zoom = Math.max(8, Math.min(80, combatUi.zoom + (e.deltaY < 0 ? 3 : -3)));
@@ -6923,21 +7271,20 @@
       const tool = master ? combatUi.tool : (combatUi.tool === 'ruler' ? 'ruler' : 'select');
       if (tool === 'fill') {
         const map = cb.map;
-        const from = map.cells[cellIdx(map, cell.x, cell.y)];
-        if (from === combatUi.terrain) return;
-        pushUndo(cb, 'mapa');
-        const stack = [[cell.x, cell.y]];
-        const seen = new Set();
-        let cells = map.cells.split('');
+        const same = (i) => map.piso[i] + map.obj[i], from = same(cellIdx(map, cell.x, cell.y));
+        const before = combatSnapshot(cb), stack = [[cell.x, cell.y]], seen = new Set();
         while (stack.length) {
           const [x, y] = stack.pop();
           if (x < 0 || y < 0 || x >= map.w || y >= map.h) continue;
           const i = cellIdx(map, x, y);
-          if (seen.has(i) || cells[i] !== from) continue;
-          seen.add(i); cells[i] = combatUi.terrain;
+          if (seen.has(i) || same(i) !== from) continue;
+          seen.add(i);
           stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
         }
-        map.cells = cells.join('');
+        let changed = false;
+        seen.forEach((i) => { if (ArcanoTerreno.pinta(map, i, combatUi.terrain)) changed = true; });
+        if (!changed) return;
+        pushUndo(before, 'mapa');
         saveMapNow();
         return;
       }
@@ -6956,7 +7303,10 @@
       if (piece) { selectPiece(combatUi.selected === piece.id && !(combatUi.picked || []).length ? null : piece); return; }
       const sel = cb.pieces.find((p) => p.id === combatUi.selected);
       if (sel && combatUi.reach && combatUi.reach.has(`${cell.x},${cell.y}`)) { moveTurnPiece(sel, cell); return; }
-      if (combatUi.selected || (combatUi.picked || []).length) { combatUi.selected = ''; combatUi.picked = []; combatUi.reach = null; renderCombatAll(mesaId); }
+      if (combatUi.selected || (combatUi.picked || []).length) { combatUi.selected = ''; combatUi.picked = []; combatUi.reach = null; renderCombatAll(mesaId); return; }
+      // Sem peça na mão, o toque do Mestre abre e fecha a porta.
+      const di = cellIdx(cb.map, cell.x, cell.y);
+      if (master && ArcanoTerreno.ehPorta(cb.map, di)) { pushUndo(cb, 'mapa'); combatUpdate(mesaId, (now) => { const map = { ...now.map }; ArcanoTerreno.porta(map, di); return { map }; }); }
     };
 
     /* Toque no mapa durante a mira de uma ação. */
@@ -7113,7 +7463,7 @@
       combatUi.calib = null;
       combatUi.fitted = '';
       combatUpdate(mesaId, {
-        map: { ...cb.map, w: d.w, h: d.h, cells: '0'.repeat(n), revealed: '0'.repeat(n), started: true, bg: { url: c.url, path: c.path, title: c.title, cell: c.cell, gx: d.gx, gy: d.gy, opacity: 100 } },
+        map: { ...cb.map, w: d.w, h: d.h, cells: '0'.repeat(n), piso: '', obj: '', revealed: '0'.repeat(n), started: true, bg: { url: c.url, path: c.path, title: c.title, cell: c.cell, gx: d.gx, gy: d.gy, opacity: 100 } },
         pieces: cb.pieces.map((p) => (placed(p) && (p.x >= d.w || p.y >= d.h) ? { ...p, x: null, y: null } : p))
       });
     };
@@ -7121,8 +7471,8 @@
       const cb = combatOf(mesaId);
       const W = Math.max(4, Math.min(COMBAT_MAX_SIDE, w || 24)), H = Math.max(4, Math.min(COMBAT_MAX_SIDE, h || 16));
       combatUi.fitted = '';
-      combatUi.tool = 'select';
-      combatUpdate(mesaId, { map: { ...cb.map, w: W, h: H, cells: '0'.repeat(W * H), revealed: '0'.repeat(W * H), bg: null, started: true } });
+      combatUi.tool = mesa.isMapa ? 'pencil' : 'select'; // no construtor, já começa desenhando
+      combatUpdate(mesaId, { map: { ...cb.map, w: W, h: H, cells: '0'.repeat(W * H), piso: '', obj: '', revealed: '0'.repeat(W * H), bg: null, started: true } });
     };
 
     root.addEventListener('change', async (e) => {
@@ -7142,7 +7492,8 @@
         const label = t.closest('label');
         if (label) label.classList.add('is-busy');
         try {
-          const up = await uploadBanner(file, `mesas/${mesaId}/acervo/mapa`, { maxDimension: 4096 });
+          const up = await uploadBanner(file, `mesas/${mesa.isMapa ? mesaQueMestro().id : mesaId}/acervo/mapa`, { maxDimension: 4096 });
+          if (mesa.isMapa) { openCalib({ url: up.url }); return; }
           const title = prettyFileTitle(file);
           const { data: image, error } = await sb.from('mesa_images').insert({ mesa_id: mesaId, title, url: up.url, path: up.path }).select().single();
           if (error) { await removeBanner(up.path); throw error; }
@@ -7199,6 +7550,10 @@
       const cb = combatOf(mesaId);
       let el;
       if ((el = hit('[data-combat-view-set]'))) { combatUi.view = el.dataset.combatViewSet; renderCombatStage(mesaId); fitChatHeight(); const lg = chatLogEl(mesaId); if (lg && combatUi.view === 'chat') lg.scrollTop = lg.scrollHeight; return; }
+      if (hit('[data-combat-3d]')) { liga3d(!combatUi.tres, mesaId); return; }
+      if (hit('[data-combat-gira]')) { mesa3d?.gira(1); return; }
+      if (no3d() && (el = hit('[data-combat-zoom]'))) { mesa3d.aproxima(Number(el.dataset.combatZoom) > 0 ? 1.3 : 1 / 1.3); return; }
+      if (no3d() && hit('[data-combat-fit]')) { mesa3d.enquadra(combatOf(mesaId).map, true); return; }
       if ((el = hit('[data-combat-zoom]'))) { combatUi.zoom = Math.max(8, Math.min(80, combatUi.zoom + Number(el.dataset.combatZoom) * 6)); drawCombat(mesaId); return; }
       if (hit('[data-combat-fit]')) { fitCombatZoom(mesaId, true); drawCombat(mesaId); return; }
       if (hit('[data-combat-new]')) { await createCombat(mesa); return; }
@@ -7209,6 +7564,7 @@
         if (combatUi.tool !== 'select') { combatUi.selected = ''; combatUi.picked = []; combatUi.reach = null; }
         renderCombatAll(mesaId); return;
       }
+      if ((el = hit('[data-palette-tab]'))) { combatUi.palette = el.dataset.paletteTab; combatUi.terrain = combatUi.palette === 'piso' ? '0' : '1'; renderCombatStage(mesaId); return; }
       if ((el = hit('[data-combat-terrain]'))) { combatUi.terrain = el.dataset.combatTerrain; renderCombatStage(mesaId); return; }
       if ((el = hit('[data-combat-rectmode]'))) { combatUi.rectMode = el.dataset.combatRectmode; renderCombatStage(mesaId); return; }
       if ((el = hit('[data-combat-fogmode]'))) { combatUi.fogMode = el.dataset.combatFogmode; renderCombatStage(mesaId); return; }
@@ -7303,7 +7659,7 @@
         const seed = (box.querySelector('[data-dungeon-seed]').value || '').trim() || Math.random().toString(36).slice(2, 8);
         const gmap = generateDungeon(box.querySelector('[data-dungeon-size]').value, seed, true);
         combatUi.fitted = '';
-        combatUpdate(mesaId, { map: { ...cb.map, w: gmap.w, h: gmap.h, cells: gmap.cells, revealed: '0'.repeat(gmap.w * gmap.h), seed, bg: null, started: true }, pieces: cb.pieces.map((p) => ({ ...p, x: null, y: null })) });
+        combatUpdate(mesaId, { map: { ...cb.map, w: gmap.w, h: gmap.h, cells: gmap.cells, piso: '', obj: '', revealed: '0'.repeat(gmap.w * gmap.h), seed, bg: null, started: true }, pieces: cb.pieces.map((p) => ({ ...p, x: null, y: null })) });
         toast(`Masmorra gerada (semente ${seed}).`);
         return;
       }
@@ -7316,17 +7672,17 @@
       if ((el = hit('[data-calib-step]'))) { const c = combatUi.calib; c.cell = Math.max(8, c.cell + Number(el.dataset.calibStep)); renderCombatStageCalib(); return; }
       if (hit('[data-map-recalib]') && cb.map.bg) { openCalib(cb.map.bg, cb.map.bg); return; }
       if (hit('[data-map-new]')) {
-        if (!(await askConfirm('Trocar o mapa apaga o desenho atual e tira as peças do lugar.', { title: 'Trocar o mapa?', confirmLabel: 'Trocar', danger: true }))) return;
+        if (!(await askConfirm(mesa.isMapa ? 'O desenho atual sai do mapa. Dá para desfazer.' : 'Trocar o mapa apaga o desenho atual e tira as peças do lugar.', { title: mesa.isMapa ? 'Começar de novo?' : 'Trocar o mapa?', confirmLabel: mesa.isMapa ? 'Começar de novo' : 'Trocar', danger: true }))) return;
         pushUndo(cb);
-        combatUpdate(mesaId, { map: { ...cb.map, cells: ' '.repeat(cb.map.w * cb.map.h), revealed: '0'.repeat(cb.map.w * cb.map.h), bg: null, started: false }, pieces: cb.pieces.map((p) => ({ ...p, x: null, y: null })) });
+        combatUpdate(mesaId, { map: { ...cb.map, cells: ' '.repeat(cb.map.w * cb.map.h), piso: '', obj: '', revealed: '0'.repeat(cb.map.w * cb.map.h), bg: null, started: false }, pieces: cb.pieces.map((p) => ({ ...p, x: null, y: null })) });
         return;
       }
       // Biblioteca.
       if (hit('[data-lib-save]')) {
         const input = root.querySelector('[data-lib-name]');
         const name = (input && input.value.trim()) || `Mapa ${new Date().toLocaleDateString('pt-BR')}`;
-        const { w, h, cells, bg, style, fog, vision, seed } = cb.map;
-        const { data, error } = await sb.from('combate_mapas').insert({ name, map: { w, h, cells, bg, style, fog, vision, seed } }).select('id,name,map,created_at').single();
+        const { w, h, cells, piso, obj, bg, style, fog, vision, seed } = cb.map;
+        const { data, error } = await sb.from('combate_mapas').insert({ name, map: { w, h, cells, piso, obj, bg, style, fog, vision, seed } }).select('id,name,map,created_at').single();
         if (error) { toast('Não foi possível salvar: ' + error.message); return; }
         combatUi.library = [data, ...(combatUi.library || [])];
         toast(`"${name}" salvo na biblioteca.`);
@@ -7340,7 +7696,7 @@
         pushUndo(cb);
         combatUi.fitted = '';
         const n = m.map.w * m.map.h;
-        combatUpdate(mesaId, { map: { ...cb.map, ...m.map, revealed: '0'.repeat(n), started: true }, pieces: cb.pieces.map((p) => ({ ...p, x: null, y: null })) });
+        combatUpdate(mesaId, { map: { ...cb.map, piso: '', obj: '', ...m.map, revealed: '0'.repeat(n), started: true }, pieces: cb.pieces.map((p) => ({ ...p, x: null, y: null })) });
         return;
       }
       if ((el = hit('[data-lib-del]'))) {
@@ -7362,7 +7718,9 @@
           for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
             const i = cellIdx(map, x, y);
             if (op === 'revelar') map.revealed = map.revealed.slice(0, i) + '1' + map.revealed.slice(i + 1);
-            else map.cells = map.cells.slice(0, i) + (op === 'chao' ? '0' : (op === 'parede' ? '1' : ' ')) + map.cells.slice(i + 1);
+            else if (op === 'apagar') ArcanoTerreno.limpa(map, i);
+            else if (op === 'parede') ArcanoTerreno.pinta(map, i, '1');
+            else ArcanoTerreno.fixa(map, i, map.piso[i] === ' ' ? '0' : map.piso[i], ' ');
           }
           combatUpdate(mesaId, { map });
           return;
@@ -7376,6 +7734,7 @@
         const id = combatUi.selected;
         const op = el.dataset.pc;
         if (op === 'edit') { combatUi.popEdit = !combatUi.popEdit; drawCombat(mesaId); return; }
+        if (op === 'look') { abreAtelie(`p:${id}`, mesaId, combatUi.tres ? 'mini' : 'token'); return; }
         const piece = cb.pieces.find((x) => x.id === id);
         if (!piece) return;
         if (op === 'remove' && !(await askConfirm(`Remover ${piece.name} do combate?`, { confirmLabel: 'Remover', danger: true }))) return;
@@ -7446,7 +7805,7 @@
         pushUndo(cb);
         combatUi.fitted = '';
         combatUpdate(mesaId, {
-          map: { ...cb.map, w, h, cells: resize(cb.map.cells, cb.map.bg ? '0' : ' '), revealed: resize(cb.map.revealed, '0') },
+          map: { ...cb.map, w, h, cells: resize(cb.map.cells, cb.map.bg ? '0' : ' '), piso: resize(cb.map.piso, cb.map.bg ? '0' : ' '), obj: resize(cb.map.obj, ' '), revealed: resize(cb.map.revealed, '0') },
           pieces: cb.pieces.map((p) => (placed(p) && (p.x + pieceSize(p) > w || p.y + pieceSize(p) > h) ? { ...p, x: null, y: null } : p))
         });
       }
@@ -7505,6 +7864,7 @@
           const btn = document.querySelector(combatUi.picked.length > 1 ? '[data-group="remover"]' : '[data-pc="remove"]');
           btn?.click(); return;
         }
+        if (key === 'q' && no3d()) { mesa3d.gira(1); return; }
         const tool = COMBAT_TOOLS.find((t) => t.key.toLowerCase() === key && (isMaster || !t.master));
         if (tool) { document.querySelector(`[data-combat-tool="${tool.id}"]`)?.click(); }
       });
@@ -8052,6 +8412,12 @@
         renderChatPresence();
         chatState.renderTool?.('opcoes');
       })
+      .on('broadcast', { event: 'aparencia' }, ({ payload }) => { // alguém trocou o token ou a miniatura
+        const c = payload && CHARACTERS.find((x) => x.id === payload.id);
+        if (!c) return;
+        c.identity = { ...(c.identity || {}), token: ArcanoToken.limpa(payload.token), mini: ArcanoAtelie.limpaMini(payload.mini) };
+        if (document.querySelector('[data-combat-canvas]')) drawCombat(mesaId);
+      })
       .on('broadcast', { event: 'typing' }, ({ payload }) => {
         if (!payload || payload.user === auth.user?.id) return;
         chatState.typing[payload.user] = { name: payload.name, at: Date.now() };
@@ -8102,6 +8468,7 @@
     if (!row || list.some((m) => m.id === row.id)) return;
     list.push(row);
     if (row.user_id && chatState.typing[row.user_id]) { delete chatState.typing[row.user_id]; renderChatTyping(); }
+    if (row.kind === 'combate') golpe3d(mesaId, row.data);
     const log = chatLogEl(mesaId);
     if (!log) return;
     log.querySelector('.chat-empty')?.remove();
@@ -8209,7 +8576,7 @@
   }
 
   function attachMesaChat() {
-    const root = document.querySelector('[data-chat]');
+    const root = document.querySelector('[data-chat]:not([data-construtor])');
     if (!root || root.dataset.bound) return;
     root.dataset.bound = '1';
     const mesaId = root.dataset.chat;
@@ -10376,6 +10743,7 @@
               <h1 data-text-reveal>${escapeHtml(c.name || 'Sem nome')}</h1>
               <p class="arc-folio-class">${escapeHtml(c.raceName || 'Raça não definida')} · ${escapeHtml(className)}</p>
               <div class="arc-character-lines">${headerLine('Papel', idn.papel)}${headerLine('Jogador', playerName)}${headerLine('Desejo', idn.desejo)}${headerLine('Ferida', idn.ferida)}</div>
+              ${canEdit ? botaoAtelie(`c:${c.id}`) : ''}
             </div>
             <div class="arc-folio-actions">
               <span class="arc-level-seal"><strong>${level}</strong><small>Nível</small></span>
@@ -10648,6 +11016,7 @@
       if (mesaRoute) {
         if (!(await prepareMesaRoute(mesaRoute))) return;
       }
+      else if (tab === 'Mapas') { if (!entry && !action) await loadCombatLibrary(); }
       else if (tab === 'Painel') await loadPanelUsers();
       else if (tab === 'Persona') {
         await Promise.all([loadCharacters(), loadTabFields('Itens'), loadTabFields('Magias')]);
@@ -10671,6 +11040,7 @@
     else if (tab === 'Arcano') html = viewArcano();
     else if (tab === 'Index' && action === 'editar') html = viewEditIndex();
     else if (mesaRoute) html = viewMesaRoute(mesaRoute);
+    else if (tab === 'Mapas') html = entry || action === 'criar' ? viewConstrutor(entry) : viewMapas();
     else if (tab === 'Painel') html = viewPanel();
     else if (tab === 'Persona') {
       // Persona = fichas de personagem dos jogadores (não usa o fluxo de stories).
@@ -10710,6 +11080,8 @@
         attachCharacterDeleteHandlers();
         attachCharacterSheet();
         attachMesaHandlers();
+        attachMapas();
+        pintaTokensNovos();
         attachPanelHandlers();
         attachLevelPanel();
       });

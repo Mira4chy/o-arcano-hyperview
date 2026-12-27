@@ -30,3 +30,5 @@ Tudo sai das variáveis de `assets/css/arcano.css`. Não invente cor, tamanho de
 ## Onde fica cada parte
 
 `arcano.css` (base), `vitrine.css` (sem login), `salao.css` (área logada), `livro.css` (estante, índice, sumário e as telas em blocos: `.oficina` cria, `.acervo` lista, `.folha` mostra), `mesa.css` (chat e mapa). As cores do mapa ficam em `COMBAT_THEMES`, no `app.js`.
+
+Mapa e peças: `terreno.js` (pisos e objetos: regra e desenho 2D), `token.js` (bordas do token), `atelie.js` (janela de token e miniatura) e `mini3d/` (tudo que é 3D). Os modelos do cenário e dos monstros saem de `ferramentas/cenario/cenario.py`, no Blender.

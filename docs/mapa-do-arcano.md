@@ -47,6 +47,31 @@ Fica sempre na tela. Serve para falar como você, como personagem ou, no caso do
 Comandos: `/me` ação, `/w` sussurro, `/grita`, `/baixo`, `/ooc` fora do personagem, `/r` rolar.
 Só do Mestre: `/gr` rolar em segredo, `/narrar`, `/cena`.
 
+### O mapa em 2D e em 3D
+
+O botão **2D/3D** fica ao lado do zoom, e cada pessoa escolhe no próprio aparelho. As ferramentas são as mesmas nos dois.
+No 3D: arrastar o chão anda com a câmera, a roda ou dois dedos aproximam, e `Q` gira 90°. O resultado de cada ataque vira golpe animado.
+
+| Bloqueia | Quais |
+|---|---|
+| Passagem e visão | Parede de pedra, parede de madeira, árvore e porta fechada (o Mestre toca nela para abrir) |
+| Só a passagem | Pedra, caixa, barril, mesa e fogueira |
+| Nada | Tocha, porta aberta, pisos de pedra, madeira, grama, terra e areia, e lava (só aviso, sem dano automático) |
+| Custa o dobro para andar | Água e escombros |
+
+### Mapas (`#/Mapas`)
+
+O Mestre constrói mapas fora da mesa. Cada traço é salvo sozinho, e o mapa aparece na Biblioteca do combate de todas as mesas dele.
+A mesa recebe uma cópia: mudar ou excluir o mapa depois não mexe na luta.
+
+### Token e miniatura
+
+O botão **Token e miniatura** fica na ficha e no painel Fichas da mesa. No balão da peça, o Mestre tem o mesmo botão.
+
+- **Token (2D):** a foto da ficha com borda e cor à escolha. Corrente, Sol e Lua estão trancadas, para futuros assinantes.
+- **Miniatura (3D):** personagem escolhe entre a própria raça e as três classes, e a arma na mão. É só visual, não muda o combate.
+- **Monstros:** Fera, Aranha, Espectro, Colosso e Serpente. Só a cor muda. Sem escolha, a criatura ganha um pelo nome.
+
 ### Uma luta, do começo ao fim
 
 1. O Mestre abre o combate e escolhe o mapa: em branco, imagem, masmorra gerada ou biblioteca.
