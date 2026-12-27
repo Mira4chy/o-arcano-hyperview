@@ -1,7 +1,7 @@
 """Oficina das miniaturas do Arcano, no Blender.
 Lê as peças do site, refina cada uma e devolve tudo num pacote leve.
 Uso: blender -b --factory-startup --python melhora.py -- pecas.json saida.blend saida.bin saida.json"""
-import bpy, bmesh, json, sys, math, random, struct, time
+import bpy, bmesh, json, sys, os, re, math, random, struct, time
 from mathutils import Vector as V, Matrix, noise
 from mathutils.bvhtree import BVHTree
 ARQ, BLEND, BIN, IDX = sys.argv[sys.argv.index('--') + 1:][:4]
@@ -83,6 +83,13 @@ def mecha(pts, larg, chato=.55, n=11, lados=6, cresce=.25):
 R = random.uniform
 G = lambda d2, s: math.exp(-d2 / (s * s))
 
+# ── Elmos e capuzes: ver cabecas.py ─
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True; import cabecas; cabecas.usa(globals()); PRONTAS = {}
+# ── Corpo, roupas e armas: ver moldes.py, armas.py, roupas.py e corpos.py ─
+import moldes; moldes.usa(globals()); NOVAS = {}
+for nome, lista in (('armas', 'ARMAS'), ('roupas', 'ROUPAS'), ('corpos', 'CORPOS')):
+    if os.path.exists(os.path.join(sys.path[0], nome + '.py')): q = __import__(nome); q.usa(globals()); NOVAS.update(getattr(q, lista))
+
 # ── Peças refeitas do zero ────────────────────────────────
 def cabelo_solto(franja, topo=True, y0=.2, comp=-.2):
     L = []
@@ -91,7 +98,7 @@ def cabelo_solto(franja, topo=True, y0=.2, comp=-.2):
         for i in range(n):
             a = 1.02 + (i + camada * .5) / n * (2 * math.pi - 2.04); s, c = math.sin(a), math.cos(a); f = comp * R(.75, 1.12) if abs(c) < .96 else comp; tras = -c
             q = [(s * .03, .285, c * .03 - .02), (s * .1, .255, c * .1 - .012)] if topo else [(s * .11, y0 + .02, c * .11)]
-            q += [(s * r * .98, .15, c * r - .012), (s * r * 1.05, .02, c * r - .012), (s * r * .98, f * .55, c * r - .02), (s * r * (.92 + R(-.12, .22)), f, c * r * (.95 + R(-.05, .25)) - .02)]
+            q += [(s * r * .98, .15, c * r - .012), (s * r * 1.05, max(.02, comp + .045), c * r - .012), (s * r * .98, f * .55 if comp < 0 else comp + .02, c * r - .02), (s * r * (.92 + R(-.12, .22)), f, c * r * (.95 + R(-.05, .25)) - .02)]
             L.append(mecha(q, w))
     if franja:
         for i, (x, h) in enumerate([(-.115, .1), (-.078, .172), (-.035, .19), (.012, .183), (.055, .176), (.098, .15), (.122, .08)]): L.append(mecha([(.03, .29, .0), (x * .55 + .012, .294, .078), (x * .97, .248, .14 - abs(x) * .25), (x * 1.13, h, .156 - abs(x) * .42)], .031))
@@ -124,15 +131,27 @@ def bota(s):
     o = funde(L, .006, .45, 3); return esculpe(o, lambda p, n: V((p.x, max(p.y, -.056), p.z)) + n * .004 * math.sin(p.y * 150 + nz(p, 14) * 4) * G((p.y - .015) ** 2, .035))
 def refeita(chave, g):
     j, m = g['junta'], g['mat']; s = 1 if j.endswith('E') else -1
+    if chave in cabecas.CABECAS:
+        if chave not in PRONTAS: PRONTAS[chave] = cabecas.CABECAS[chave]()
+        return PRONTAS[chave].pop((j, m), None)
     if chave == 'corpo.base':
-        if j == 'cabeca' and m == 'escuro': return vulto()
-        if j.startswith('mao') and m == 'couro': return mao(s)
-        if j.startswith('pe') and j != 'peito' and m == 'couro': return bota(s)
-    if m == 'cabelo':
-        if chave in ('cabeca.mascara', 'cabeca.coroa', 'cabeca.halo'): return junta(cabelo_solto(chave == 'cabeca.mascara'))
-        if chave == 'cabeca.chapeu': return junta(cabelo_solto(False, False))
-        if chave == 'capa.pele': return junta(pelame())
-    if chave == 'cabeca.elmo' and m == 'pano': return junta(penacho())
+        if j == 'cabeca' and m == 'sombra': return vulto()
+        if j.startswith('mao') and m == 'pele': return mao(s)
+    if chave in ('botas.couro', 'botas.grevas') and j.startswith('pe') and j != 'peito' and m == 'couro': return bota(s)
+    if chave == 'traco.pe' and m == 'pele': return bota(s)
+    if chave.startswith('cabelo.') and m == 'cabelo': return junta(cabelo_solto(True, comp={'curto': .075, 'medio': -.08, 'longo': -.24, 'solto': -.38}[chave[7:]]))
+    if chave == 'elmo.fechado' and m == 'pano': return junta(penacho())
+
+def montada(chave, gs):
+    """Peça inteira feita no Blender: cada parte vai para o grupo da sua junta (nome) ou para um grupo da própria peça (número)."""
+    L = [(None, g) for g in gs if g['vivo']]
+    for (j, m), o in NOVAS[chave]().items():
+        c = [g for g in gs if (g['g'] == j if isinstance(j, int) else g['junta'] == j)]
+        if not c: print('ERROR', chave, (j, m), 'sem lugar no site'); continue
+        g = min(c, key=lambda g: (g['mat'] != m, g['g']))
+        if not isinstance(j, int): o.data.transform((mat4(D['juntas'][j]).inverted() @ mat4(g['matriz'])).inverted())
+        L.append((o, dict(chave=chave, g=g['g'], junta=g['junta'], mat=m, matriz=g['matriz'], vivo=False)))
+    return L
 
 # ── Ajustes de escultura por peça ─────────────────────────
 nz = lambda p, f, k=0: noise.noise(V((p.x * f + k, p.y * f, p.z * f)))
@@ -169,36 +188,37 @@ def melhora(chave, g):
         L = []
         for o, ab, tipo in duros:
             mods = [('SOLIDIFY', dict(thickness=.009, offset=-1))] if ab else []
-            if m not in ('brilho', 'papel') and tipo not in ('SphereGeometry', 'TorusGeometry', 'TubeGeometry', 'IcosahedronGeometry', 'DodecahedronGeometry'): mods.append(('BEVEL', dict(width=.0045, segments=2, limit_method='ANGLE', angle_limit=math.radians(34))))
+            if m not in ('brilho', 'papel', 'vista', 'olho', 'asa') and tipo not in ('CapsuleGeometry', 'SphereGeometry', 'TorusGeometry', 'TubeGeometry', 'IcosahedronGeometry', 'DodecahedronGeometry'): mods.append(('BEVEL', dict(width=.0045, segments=2, limit_method='ANGLE', angle_limit=math.radians(34))))
             if mods: o = modifica(o, *mods)
             if tipo == 'ExtrudeGeometry' and chave.startswith('arma') and m == 'metal': o = fio(divide(o, .022, 4))
             else: o = divide(o, .034, 2)
             L.append(o)
         o = junta(L)
-        if chave == 'torso.placas' and j == 'peito' and m == 'metal': o = esculpe(divide(o, .017, 2), couraca)
+        if chave == 'peito.couraca' and j == 'peito' and m == 'metal': o = esculpe(divide(o, .017, 2), couraca)
         if m in ('metal', 'detalhe', 'osso', 'madeira'):
             k = {'metal': .0004 if chave.startswith('arma') else .0013, 'detalhe': .0008, 'osso': .002, 'madeira': .0022}[m]; o = esculpe(o, lambda p, n: p + n * k * (nz(p, 38) + .6 * nz(p, 90, 3)))
         if chave == 'cabeca.chifres' and m == 'metal': o = esculpe(o, lambda p, n: p + n * (.0035 * math.sin(p.y * 330) * math.sin(math.atan2(p.x, p.z) * 46) if p.y < .012 else 0))
+        if m == 'chifre' and len(o.data.vertices) > 60: o = esculpe(o, lambda p, n: p + n * .0024 * math.sin(p.length * 190))
         if m == 'madeira': o = esculpe(divide(o, .02, 2), lambda p, n: p + n * .0018 * math.sin((p.x - p.z) * 420 + nz(p, 16) * 3))
         if m == 'osso' and chave == 'cabeca.chifres': o = esculpe(divide(o, .014, 2), lambda p, n: p + n * .0028 * math.sin(p.length * 210))
     else:
         L = []
         if abertos:
             a = modifica(junta(abertos), ('SOLIDIFY', dict(thickness=.011, offset=0)), ('SUBSURF', dict(levels=1, render_levels=1)))
-            k = {'pernas.robe': .7, 'cabeca.chapeu': 1.6}.get(chave, 1); L.append(esculpe(a, lambda p, n: p + n * k * (.0042 * nz(p, 16) + .0035 * math.sin(math.atan2(p.x, p.z) * 23 + p.y * 9 + nz(p, 7) * 3) * min(1, abs(p.y) * 5))))
-        if chave in ('cabeca.capuz', 'cabeca.galhada') and m == 'pano' and j == 'cabeca': fechados.append(elipsoide((0, .287, .045), (.1, .036, .1), n=3))
+            k = {'calca.robe': .7, 'elmo.chapeu': 1.6}.get(chave, 1); L.append(esculpe(a, lambda p, n: p + n * k * (.0042 * nz(p, 16) + .0035 * math.sin(math.atan2(p.x, p.z) * 23 + p.y * 9 + nz(p, 7) * 3) * min(1, abs(p.y) * 5))))
+        if chave in ('elmo.capuz',) and m == 'pano' and j == 'cabeca': fechados.append(elipsoide((0, .287, .045), (.1, .036, .1), n=3))
         if fechados: b = funde(fechados, .0062, .36, 2); L.append(esculpe(b, dobras(j) if m != 'couro' else (lambda p, n: p + n * (.0022 * nz(p, 45) + .0022 * nz(p, 18)))))
         o = junta(L)
-        if chave == 'cabeca.chapeu' and m == 'pano': o = esculpe(o, lambda p, n: p + (n * (.0075 * math.sin(p.y * 62 + math.atan2(p.x, p.z) * 1.3 + nz(p, 9) * 4) * min(1, max(0, p.y - .27) * 9))))
+        if chave == 'elmo.chapeu' and m == 'pano': o = esculpe(o, lambda p, n: p + (n * (.0075 * math.sin(p.y * 62 + math.atan2(p.x, p.z) * 1.3 + nz(p, 9) * 4) * min(1, max(0, p.y - .27) * 9))))
     if chave == 'apoio.escudo': o = esculpe(o, lambda p, n: V((p.x, p.y, p.z - p.x * p.x * 1.5 - p.y * p.y * .25)))
     return o
 
 # ── Pintura: sombra nos cantos, quina gasta e luz de cima ─
 RAIOS = []
 for i in range(22): z = (i + .5) / 22; r = math.sqrt(1 - z); a = i * 2.39996; RAIOS.append(V((r * math.cos(a), r * math.sin(a), math.sqrt(z))))
-def pinta(o, mw, bvh, m):
+def pinta(o, mw, bvh, m, forca=1):
     me = o.data; bm = bmesh.new(); bm.from_mesh(me); bm.normal_update(); rot = mw.to_3x3(); tons = []
-    quina = {'metal': .34, 'detalhe': .3, 'madeira': .3, 'couro': .3, 'osso': .25, 'pele': .1, 'cabelo': .34}.get(m, .2)
+    quina = {'metal': .34, 'detalhe': .3, 'madeira': .3, 'couro': .3, 'osso': .25, 'pele': .1, 'cabelo': .34}.get(m, .2) * forca
     for v in bm.verts:
         n = (rot @ v.normal).normalized(); p = mw @ v.co + n * .003; q = n.to_track_quat('Z', 'Y'); bate = 0
         for r in RAIOS:
@@ -212,27 +232,33 @@ def pinta(o, mw, bvh, m):
 
 # ── Produção ──────────────────────────────────────────────
 grupos = {}
-for g in D['pecas']: grupos.setdefault(g['chave'], []).append(g)
+SO = os.environ.get('SO')   # expressão com as peças a refazer; as outras ficam como estão no pacote
+for g in D['pecas']:
+    if not SO or g['chave'] == 'corpo.base' or re.match(SO, g['chave']): grupos.setdefault(g['chave'], []).append(g)
 feitos = {}
 def arvore(lista):
     vs, fs = [], []
     for o, mw in lista:
         b = len(vs); vs += [mw @ v.co for v in o.data.vertices]; fs += [[b + i for i in f.vertices] for f in o.data.polygons]
     return BVHTree.FromPolygons(vs, fs)
-for chave, gs in grupos.items():
+for chave, gs in list(grupos.items()):
     L = []
-    for g in gs:
-        o = melhora(chave, g)
+    pares = montada(chave, gs) if chave in NOVAS else [(melhora(chave, g), g) for g in gs]
+    if chave in NOVAS: grupos[chave] = [g for _, g in pares]
+    for o, g in pares:
         if not o: continue
         if g['mat'] not in MOLE or g['mat'] == 'x': o = modifica(o, ('EDGE_SPLIT', dict(split_angle=math.radians(44))))
-        if len(o.data.vertices) > 2800: o = modifica(o, ('DECIMATE', dict(ratio=2600 / len(o.data.vertices))))
-        if g['mat'] not in ('brilho', 'papel'): o.data.shade_smooth()
+        teto = (5200 if 'carranca' in chave else 3600) if chave in cabecas.CABECAS else 1700 if chave in NOVAS else 1200
+        if len(o.data.vertices) > teto * 1.08: o = modifica(o, ('DECIMATE', dict(ratio=teto / len(o.data.vertices))))
+        if g['mat'] not in ('brilho', 'papel', 'vista', 'olho'): o.data.shade_smooth()
         o.name = o.data.name = f"{chave}.{g['junta']}.{g['g']}.{g['mat']}"; L.append((o, mat4(g['matriz']), g))
     feitos[chave] = L
 base = [(o, m) for o, m, _ in feitos['corpo.base']]
+for k, r in PRONTAS.items():
+    if r: print('ERROR', k, 'sobrou sem lugar no site:', list(r))
 for chave, L in feitos.items():
-    so = chave.startswith('arma') or chave in ('apoio.escudo', 'apoio.broquel', 'apoio.grimorio'); eu = [(o, m) for o, m, _ in L]; b = arvore(eu if so or chave == 'corpo.base' else eu + base)
-    for o, m, g in L: pinta(o, m, b, g['mat'])
+    so = chave.startswith('arma') or chave in ('acessorio.escudo', 'acessorio.grimorio', 'traco.asas'); eu = [(o, m) for o, m, _ in L]; b = arvore(eu if so or chave == 'corpo.base' else eu + base)
+    for o, m, g in L: pinta(o, m, b, g['mat'], (2.4 if chave in cabecas.CABECAS else 1.6) if (chave in cabecas.CABECAS or chave in NOVAS) and g['mat'] in MOLE else 1)
 print('REFINADAS', sum(map(len, feitos.values())), 'malhas,', sum(len(o.data.vertices) for L in feitos.values() for o, _, _ in L), 'vértices,', sum(len(o.data.loop_triangles) or len(o.data.polygons) for L in feitos.values() for o, _, _ in L), 'faces', round(time.time() - T0), 's')
 
 # ── Pacote para o site ────────────────────────────────────
@@ -246,22 +272,24 @@ for chave, L in feitos.items():
         ii = len(b); tri = [i for f in me.loop_triangles for i in f.vertices]; b += struct.pack(f"<{len(tri)}{'H' if n < 65536 else 'I'}", *tri)
         while len(b) % 4: b.append(0)
         idx.setdefault(chave, []).append(dict(g=g['g'], m=g['mat'], v=n, i=len(tri), e=round(esc, 6), o=ini, oi=ii))
+if SO: idx = {k: v for k, v in idx.items() if re.match(SO, k)}
 open(BIN, 'wb').write(b); json.dump(idx, open(IDX, 'w'), separators=(',', ':')); print('PACOTE', round(len(b) / 1e6, 2), 'MB')
 
-# ── Arquivo .blend: três personagens prontos e a biblioteca ─
+if SO: sys.exit(0)
+# ── Arquivo .blend: os modelos prontos e a biblioteca ─
 def colecao(nome, pai=None): c = bpy.data.collections.new(nome); (pai or cena.collection).children.link(c); return c
 bib = colecao('Biblioteca de peças')
 for i, (chave, L) in enumerate(feitos.items()):
     c = colecao(chave, bib)
     for o, m, g in L: cena.collection.objects.unlink(o); c.objects.link(o); o.matrix_world = Matrix.Translation(V(((i % 9) * 1.3 - 5.2, 9 + (i // 9) * 1.6, 0))) @ m; o.data.materials.append(mat(g['mat']))
     if chave.startswith('capa') : c['aviso'] = 'O pano da capa é animado no site'
-for x, y, cl, sk in [((i - 1.5) * 1.3, r * 1.9, cl, sk) for r, (cl, skins) in enumerate(D['skins'].items()) for i, sk in enumerate(skins)]:
-    c = colecao(f"{cl.capitalize()} - {sk['nome']}"); lugar = Matrix.Translation(V((x, y, 0)))
-    for chave in ['corpo.base'] + [f'{s}.{q}' for s, q in sk['pecas'].items()]:
+for x, y, sk in [((i % 8 - 3.5) * 1.3, (i // 8) * 1.9, sk) for i, sk in enumerate(D['skins'])]:
+    c = colecao(sk['nome']); lugar = Matrix.Translation(V((x, y, 0)))
+    for chave in sk['chaves']:
         for g in grupos.get(chave, []):
-            if chave == 'corpo.base' and sk['pecas']['pernas'] == 'robe' and g['junta'].startswith(('coxa', 'canela')): continue
+            if chave == 'corpo.base' and sk['pecas']['calca'] == 'robe' and g['junta'].startswith(('coxa', 'canela')): continue
             rel = mat4(D['juntas'][g['junta']]).inverted() @ mat4(g['matriz']); mw = lugar @ mat4(D['poses'][sk['nome']][g['junta']]) @ rel; f = [o for o, _, q in feitos[chave] if q is g]
-            if g['vivo'] and g['mat'] == 'brilho': f = [junta([objeto(parte(p)) for p in g['partes']])]; cena.collection.objects.unlink(f[0]); a = f[0].data.color_attributes.new('pintura', 'FLOAT_COLOR', 'POINT'); [setattr(q, 'color', (1, 1, 1, 1)) for q in a.data]
+            if g['vivo']: f = [junta([objeto(parte(p)) for p in g['partes']])]; cena.collection.objects.unlink(f[0]); a = f[0].data.color_attributes.new('pintura', 'FLOAT_COLOR', 'POINT'); [setattr(q, 'color', (.8, .8, .8, 1)) for q in a.data]
             for o in f: n = o.copy(); c.objects.link(n); n.matrix_world = mw; n.material_slots or n.data.materials.append(mat(g['mat'])); n.material_slots[0].link = 'OBJECT'; n.material_slots[0].material = mat(g['mat'], sk)
     bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=.39, depth=.07, location=(x, y, .037)); q = bpy.context.object; q.name = 'Base ' + sk['nome']; modifica(q, ('BEVEL', dict(width=.012, segments=3))); q.data.color_attributes.new('pintura', 'FLOAT_COLOR', 'POINT'); [setattr(t, 'color', (.8, .8, .8, 1)) for t in q.data.color_attributes[0].data]; q.data.materials.append(mat('base'))
 bib.hide_render = True

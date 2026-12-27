@@ -1,5 +1,6 @@
 /* Pano de verdade: a capa é uma malha de pontos presa nos ombros, que cai, bate no corpo e arrasta no ar. */
 import * as T from 'three';
+import { fora } from './macio.js';
 const NU = 12, NV = 8, RU = 24, RV = 16, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), id = (i, j) => (j * (NU + 1) + i) * 3;
 
 export class Capa {
@@ -12,8 +13,8 @@ export class Capa {
     for (let j = 0; j <= RV; j++) for (let i = 0; i <= RU; i++) cor.fill((.6 + .22 * Math.cos((i / RU * 2 - 1) * 13)) * (.72 + .28 * j / RV) + .08, (j * (RU + 1) + i) * 3, (j * (RU + 1) + i) * 3 + 3); g.setAttribute('color', new T.BufferAttribute(cor, 3));
   }
   /* peito: junta dos ombros. eixo: [pés, quadril, peito] no mundo, para o pano não atravessar o corpo. */
-  anima(dt, peito, eixo, larguraPe = .15, deitado = false) {
-    const { p, a, r } = this, M = peito.matrixWorld, q = V(); this.t += dt;
+  anima(dt, peito, eixo, larguraPe = .15, deitado = false, corpos = []) {
+    const { p, a, r } = this, M = peito.matrixWorld, q = V(), esc = Math.hypot(M.elements[4], M.elements[5], M.elements[6]); this.t += dt;
     const topo = i => q.set(r[id(i, 0)], r[id(i, 0) + 1], r[id(i, 0) + 2]).applyMatrix4(M);
     topo(NU / 2); if (this.novo || q.distanceTo(V(p[id(NU / 2, 0)], p[id(NU / 2, 0) + 1], p[id(NU / 2, 0) + 2])) > .7) { for (let k = 0; k < p.length; k += 3) { q.set(r[k], r[k + 1], r[k + 2]).applyMatrix4(M); p[k] = a[k] = q.x; p[k + 1] = a[k + 1] = q.y; p[k + 2] = a[k + 2] = q.z; } this.novo = false; }
     const passos = dt > 0 ? Math.min(4, Math.max(1, Math.round(dt * 120))) : 0, h = passos ? dt / passos : 0, [pes, qua, tor] = eixo, vx = Math.sin(this.t * .7) * .5, vz = Math.cos(this.t * .43) * .5;
@@ -23,12 +24,13 @@ export class Capa {
       for (let k = (NU + 1) * 3; k < p.length; k += 3) { const sopro = Math.sin(this.t * 2.3 + p[k] * 5 + p[k + 1] * 4) * .9, dr = 1 - 5.5 * h; for (let e = 0; e < 3; e++) { const at = p[k + e]; let ve = (at - a[k + e]) * dr; ve = Math.max(-.09, Math.min(.09, ve)); p[k + e] = at + ve + (e === 1 ? -7.5 : (e ? vz : vx) * sopro) * h * h; a[k + e] = at; } }
       for (let i = 0; i <= NU; i++) { topo(i); const k = id(i, 0); p[k] = q.x; p[k + 1] = q.y; p[k + 2] = q.z; }
       for (let n = 0; n < 5; n++) {
-        for (const [i, j, L, f] of this.liga) { const x = p[i] - p[j], y = p[i + 1] - p[j + 1], z = p[i + 2] - p[j + 2], d = Math.hypot(x, y, z) || 1e-6, c = (d - L) / d * f, wj = j < (NU + 1) * 3 ? 0 : .5, wi = 1 - wj; p[i] -= x * c * wi; p[i + 1] -= y * c * wi; p[i + 2] -= z * c * wi; p[j] += x * c * wj; p[j + 1] += y * c * wj; p[j + 2] += z * c * wj; }
+        for (const [i, j, L, f] of this.liga) { const x = p[i] - p[j], y = p[i + 1] - p[j + 1], z = p[i + 2] - p[j + 2], d = Math.hypot(x, y, z) || 1e-6, c = (d - L * esc) / d * f, wj = j < (NU + 1) * 3 ? 0 : .5, wi = 1 - wj; p[i] -= x * c * wi; p[i + 1] -= y * c * wi; p[i + 2] -= z * c * wi; p[j] += x * c * wj; p[j + 1] += y * c * wj; p[j + 2] += z * c * wj; }
         if (n % 2 === 0) for (let k = (NU + 1) * 3; k < p.length; k += 3) {
           if (p[k + 1] < .015) { p[k + 1] = .015; a[k] = p[k]; a[k + 2] = p[k + 2]; } if (deitado) continue;
           const y = p[k + 1], cima = y > qua.y, f = cima ? Math.min(1, (y - qua.y) / Math.max(.05, tor.y - qua.y)) : Math.max(0, (y - pes.y) / Math.max(.05, qua.y - pes.y)), A = cima ? qua : pes, B = cima ? tor : qua, cx = A.x + (B.x - A.x) * f, cz = A.z + (B.z - A.z) * f, R = cima ? .165 : larguraPe + (.165 - larguraPe) * f, x = p[k] - cx, z = p[k + 2] - cz, d = Math.hypot(x, z) || 1e-6;
           if (y > tor.y + .12) p[k + 1] = tor.y + .12;
           if (d < R) { p[k] = cx + x / d * R; p[k + 2] = cz + z / d * R; }
+          if (n === 4 && corpos.length) { q.set(p[k], p[k + 1], p[k + 2]); for (const b of corpos) fora(q, b, .022); p[k] = q.x; p[k + 1] = Math.max(.015, q.y); p[k + 2] = q.z; }
         }
       }
     }

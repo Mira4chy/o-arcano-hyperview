@@ -25,6 +25,8 @@ export class Pixelado {
         c=pow(filme(c),vec3(1./2.2));float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,1.12);
         c=floor(clamp(c+trama(p)/cores*.8,0.,1.)*cores+.5)/cores;gl_FragColor=vec4(c,1.);}` })));
   }
+  /* O pixel tem tamanho fixo no tabuleiro: 34 por casa, em qualquer tela e em qualquer zoom. */
+  porCasa(cam, w, h, n = 34) { this.tamanho = Math.max(1, Math.round(h / (cam.top - cam.bottom) * cam.zoom / n)); if (this.ja !== `${w} ${h} ${this.tamanho}`) { this.ja = `${w} ${h} ${this.tamanho}`; this.medida(w, h); } }
   medida(w, h) { this.w = w; this.h = h; const a = Math.max(2, Math.ceil(w / this.tamanho)), b = Math.max(2, Math.ceil(h / this.tamanho)); this.cor.setSize(a, b); this.nor.setSize(a, b); this.u.res.value.set(a, b); }
   desenha(cena, cam) {
     const r = this.rd, fundo = cena.background; this.u.alcance.value = cam.far - cam.near; r.toneMapping = T.NoToneMapping;
