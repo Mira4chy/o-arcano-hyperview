@@ -47,6 +47,8 @@ Fica sempre na tela. Serve para falar como você, como personagem ou, no caso do
 Comandos: `/me` ação, `/w` sussurro, `/grita`, `/baixo`, `/ooc` fora do personagem, `/r` rolar.
 Só do Mestre: `/gr` rolar em segredo, `/narrar`, `/cena`.
 
+**Exibir item** (o botão da bolsa, ao lado da imagem): a carta do item aparece no chat para todos. O jogador escolhe entre os itens das próprias fichas, com os equipados primeiro. O Mestre escolhe entre os dos NPCs, os da mesa e os do livro. A mensagem guarda uma cópia da carta: ela não muda se o item mudar depois.
+
 ### O mapa em 2D e em 3D
 
 O botão **2D/3D** fica ao lado do zoom, e cada pessoa escolhe no próprio aparelho. As ferramentas são as mesmas nos dois.

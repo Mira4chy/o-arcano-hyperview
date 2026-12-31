@@ -57,6 +57,22 @@ body.is-mesa-chat .mesa-panel { margin: 0; min-width: 0; }
 .chat-scene__rule { display: none; }
 .chat-scene__title { color: var(--osso); font: 600 var(--t7)/1.1 var(--f-titulo); }
 .chat-image img { border-radius: var(--r2); background: var(--n0); }
+/* Item exibido: a mesma carta do livro. */
+.chat-item { width: min(250px, 100%); margin: 8px 0 6px; }
+.chat-item .carta__arte { aspect-ratio: 1; }
+.chat-item__marcas { margin: 6px 0 0; color: var(--osso-2); font-size: var(--t2); }
+.chat__input { grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
+@media (max-width: 980px) { .chat-msg--item > .chat-link { margin-left: 0; } }
+/* Janela de exibir item: a linha toda é o botão. */
+#itemShow .imodal__panel li { padding: 0; border: 0; }
+#itemShow .imodal__panel .imodal__grupo { padding: 10px 2px 2px; color: var(--osso-2); font: 700 var(--t2)/1.2 var(--f-texto); }
+#itemShow .imodal__panel .imodal__none { padding: 18px 10px; }
+.imodal__linha { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 6px 12px 6px 6px; border: 0; border-radius: var(--r2); background: var(--n3); color: var(--osso); font: inherit; text-align: left; cursor: pointer; }
+.imodal__linha:hover { background: var(--n4); }
+.imodal__linha:focus-visible { outline: 2px solid var(--arcana); outline-offset: -2px; }
+.imodal__linha .imodal__ico { width: 48px; height: 48px; overflow: hidden; }
+.imodal__linha .imodal__ico img { width: 100%; height: 100%; object-fit: cover; }
+.imodal__acao { color: var(--arcana); font-size: var(--t2); font-weight: 700; }
 
 /* Rolagens: a bandeja com os dados e o total em destaque. */
 .chat-msg--roll .chat-roll, .chat-msg--combat { padding: 12px 16px; border-radius: var(--r2); background: var(--n2); }
@@ -87,7 +103,7 @@ body.is-mesa-chat .mesa-panel { margin: 0; min-width: 0; }
 .chat__input textarea { min-height: 46px; padding: 11px 14px; border: 1px solid var(--fio-2); border-radius: var(--r2); background: var(--campo); color: var(--osso); font-size: var(--t3); }
 .chat__input textarea:focus { outline: none; border-color: var(--arcana); }
 .chat-speaker__toggle { min-height: 46px; padding: 4px 12px 4px 5px; border-color: var(--fio-2); border-radius: var(--r2); background: var(--n2); }
-.chat-speaker__toggle .chat-avatar { width: 34px; height: 34px; }
+.chat-speaker__toggle .chat-avatar { width: 34px; height: 34px; flex: none; }
 .chat-speaker__name { font-size: var(--t2); }
 .chat-icon-button { width: 46px; height: 46px; border: 1px solid var(--fio-2); border-radius: var(--r2); background: var(--n2); color: var(--osso); }
 .chat-icon-button:hover { background: var(--n3); }
@@ -173,12 +189,14 @@ body.is-mesa-chat .mesa-panel { margin: 0; min-width: 0; }
   .chat.is-grid .chat__coluna { border-left: 1px solid var(--fio); }
   .chat.is-grid .chat__log { padding: 12px 14px 8px; }
   .chat.is-grid .chat__composer { padding: 10px 12px 12px; }
-  .chat.is-grid .chat__input { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .chat.is-grid .chat__input { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
   .chat.is-grid .chat__input textarea { grid-column: 1 / -1; grid-row: 1; }
-  .chat.is-grid .chat-icon-button--send { grid-column: 4; }
-  .chat.is-grid .chat-icon-button { grid-row: 2; grid-column: 3; }
-  .chat.is-grid .chat-icon-button--send { grid-column: 4; }
-  .chat.is-grid .chat-speaker { grid-row: 2; grid-column: 1 / 3; }
+  .chat.is-grid .chat-icon-button { grid-row: 2; grid-column: 4; }
+  .chat.is-grid .chat-icon-button--item { grid-column: 3; }
+  .chat.is-grid .chat-icon-button--send { grid-column: 5; }
+  .chat.is-grid .chat-speaker { grid-row: 2; grid-column: 1 / 3; min-width: 0; }
+  .chat.is-grid .chat-speaker__toggle { max-width: 100%; }
+  .chat.is-grid .chat-speaker__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chat.is-grid .chat-msg { padding-right: 0; }
   .chat.is-grid .chat-msg--fala { grid-template-columns: 32px minmax(0, 1fr); gap: 10px; margin-top: 12px; }
   .chat.is-grid .chat-msg--fala > .chat-avatar { width: 32px; height: 32px; }

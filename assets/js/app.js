@@ -3981,6 +3981,101 @@
       </li>`;
   }
 
+  /* ── Exibir item no chat ──
+     A mensagem leva uma cópia da carta: continua igual mesmo se o item mudar ou sair da ficha.
+     Vai como 'imagem' (com data.item) porque o banco só aceita os tipos que já existem. */
+  function chatItemCard(entry, it = null) {
+    if (!entry) return { nome: it.name || 'Item', frase: it.summary || '', numeros: [], img: '', raridade: '', marcas: [] };
+    const def = LIVRO_EM_BLOCOS.Itens, v = valorDoLivro(entry), c = def.carta(v);
+    return { ref: entry.id, nome: (it && it.name) || c.nome, frase: c.frase, numeros: c.numeros, img: c.img, raridade: v.base.raridade, marcas: def.marcas(v).slice(0, 2) };
+  }
+
+  /* O jogador mostra o que está nas próprias fichas. O Mestre mostra também os itens da mesa e os do livro. */
+  function chatItemGroups(mesa) {
+    const master = mesa.role === 'mestre';
+    const groups = CHARACTERS
+      .filter((c) => c.mesaId === mesa.id && (c.userId === auth.user?.id || (master && c.isNpc)))
+      .map((c) => ({
+        nome: c.name || 'Sem nome', dono: c,
+        itens: (Array.isArray(c.inventory) ? c.inventory : [])
+          .map((it) => ({ it, entry: it.refId ? entryById(it.refId) : null }))
+          .sort((a, b) => Number(!!b.it.equipped) - Number(!!a.it.equipped))
+      }));
+    if (master) {
+      groups.push({ nome: 'Itens da mesa', itens: mesaCodex(mesa.id, 'item').map((entry) => ({ entry })) });
+      groups.push({ nome: 'Livro do Arcano', itens: emOrdem('Itens').map((entry) => ({ entry })) });
+    }
+    return groups.filter((g) => g.itens.length);
+  }
+
+  function openItemShow(mesa) {
+    document.getElementById('itemShow')?.remove();
+    const groups = chatItemGroups(mesa);
+    const before = document.activeElement;
+    const overlay = document.createElement('div');
+    overlay.id = 'itemShow';
+    overlay.className = 'imodal';
+    const listHTML = (q) => groups.map((g, gi) => {
+      const rows = g.itens.map((x, i) => ({ ...x, i, nome: (x.it && x.it.name) || x.entry?.title || 'Item' })).filter((x) => !q || normalize(x.nome).includes(normalize(q)));
+      return rows.length ? `<li class="imodal__grupo">${escapeHtml(g.nome)}</li>${rows.map((x) => `
+        <li><button type="button" class="imodal__linha" data-item-show="${gi}:${x.i}">
+          <span class="imodal__ico">${x.entry?.image ? `<img src="${escapeHtml(x.entry.image)}" alt="" loading="lazy" decoding="async">` : II(ITEM_TYPES[x.entry ? itemTypeOf(x.entry) : 'material'].icon, 20)}</span>
+          <span class="imodal__name">${escapeHtml(x.nome)}<small>${escapeHtml([x.entry ? ITEM_TYPES[itemTypeOf(x.entry)].label : 'Item avulso', x.it?.equipped ? 'equipado' : ''].filter(Boolean).join(' · '))}</small></span>
+          <span class="imodal__acao">Exibir</span>
+        </button></li>`).join('')}` : '';
+    }).join('') || `<li class="imodal__none">${q ? 'Nada encontrado.' : 'Nenhum item na sua ficha ainda.'}</li>`;
+    overlay.innerHTML = `
+      <div class="imodal__backdrop" data-item-close></div>
+      <div class="imodal__panel" role="dialog" aria-modal="true" aria-label="Exibir item na mesa">
+        <header><strong>Exibir item na mesa</strong><button type="button" class="ctool" data-item-close aria-label="Fechar">${II('<path d="M18 6L6 18M6 6l12 12"/>', 18)}</button></header>
+        <input type="search" placeholder="Buscar" data-item-search aria-label="Buscar item">
+        <ul data-item-list>${listHTML('')}</ul>
+      </div>`;
+    const close = () => { overlay.remove(); window.removeEventListener('hashchange', close); if (before?.isConnected) before.focus(); };
+    window.addEventListener('hashchange', close);
+    document.body.appendChild(overlay);
+    // No celular o teclado não sobe sozinho por cima da lista.
+    overlay.querySelector(window.matchMedia('(hover: none)').matches ? 'button[data-item-close]' : '[data-item-search]').focus();
+    overlay.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+    overlay.addEventListener('input', (e) => { overlay.querySelector('[data-item-list]').innerHTML = listHTML(e.target.value.trim()); });
+    overlay.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-item-close]')) { close(); return; }
+      const btn = e.target.closest('[data-item-show]');
+      if (!btn || overlay.dataset.busy) return;
+      const [gi, i] = btn.dataset.itemShow.split(':').map(Number);
+      const { dono, itens } = groups[gi], { it, entry } = itens[i];
+      const item = chatItemCard(entry, it);
+      const speaker = dono ? { type: 'character', id: dono.id, name: dono.name || 'Sem nome', image: dono.image || '', color: safeChatColor(dono.identity?.chatColor, dono.id) } : speakerPayload(currentSpeaker(mesa));
+      overlay.dataset.busy = '1';
+      try {
+        await sendChatMessage(mesa.id, { kind: 'imagem', speaker, data: { url: item.img, title: item.nome, item } });
+        close();
+      } catch (err) { console.error(err); delete overlay.dataset.busy; toast('Item não exibido: ' + (err.message || err)); }
+    });
+  }
+
+  function chatItemHTML(mesaId, msg) {
+    const s = messageSpeaker(msg), d = msg.data.item;
+    const texto = (x) => String(x ?? '');
+    const cor = window.ArcanoSistemas.arcano.itens.raridades[d.raridade] || 'var(--osso-2)';
+    const numeros = (Array.isArray(d.numeros) ? d.numeros : []).filter(Array.isArray).slice(0, 3).map(([a, b]) => [texto(a), texto(b)]);
+    const entry = d.ref ? entryById(texto(d.ref)) : null;
+    const href = entry ? `${entry.isMesaCodex ? `#/Mesas/${encodeURIComponent(entry.mesaId)}/itens` : '#/Itens'}/${encodeURIComponent(entry.id)}` : '';
+    const marcas = (Array.isArray(d.marcas) ? d.marcas : []).map(texto).filter(Boolean).join(' · ');
+    return `
+      <li class="chat-msg chat-msg--image chat-msg--item" data-mesa-msg="${escapeHtml(msg.id)}" style="--who:${safeChatColor(s.color, s.id || s.name)}">
+        ${chatWhisperLine(mesaId, msg)}
+        <p class="chat-line"><span class="chat-who">${escapeHtml(s.name)}</span> <span class="chat-muted">exibiu um item</span></p>
+        <div class="chat-item">
+          ${ArcanoBlocos.carta({ nome: texto(d.nome), img: texto(d.img), cor, numeros, frase: texto(d.frase) }, { desenho: false })}
+          ${marcas ? `<p class="chat-item__marcas">${escapeHtml(marcas)}</p>` : ''}
+        </div>
+        <span class="chat-time">${escapeHtml(chatTime(msg))}</span>
+        ${href ? `<a class="chat-link" href="${escapeHtml(href)}" target="_blank" rel="noopener">abrir a página</a>` : ''}
+        ${chatToolsHTML(mesaId, msg)}
+      </li>`;
+  }
+
   function mesaMessageHTML(mesaId, msg, prev) {
     const s = messageSpeaker(msg);
     const kind = msg.kind || 'fala';
@@ -4001,7 +4096,7 @@
     }
     if (kind === 'rolagem') return chatRollHTML(mesaId, msg);
     if (kind === 'combate') return chatCombatHTML(mesaId, msg);
-    if (kind === 'imagem') return chatImageHTML(mesaId, msg);
+    if (kind === 'imagem') return msg.data?.item ? chatItemHTML(mesaId, msg) : chatImageHTML(mesaId, msg);
 
     const tone = msg.tone && msg.tone !== 'normal' ? ` chat-tone--${msg.tone}` : '';
     const whisper = msg.whisper_to ? ' is-whisper' : '';
@@ -7985,6 +8080,7 @@
                 <div class="chat-menu" data-chat-speaker-menu hidden>${chatSpeakerMenuHTML(mesa, speaker)}</div>
               </div>
               <textarea name="body" rows="1" maxlength="4000" placeholder="Mensagem" aria-label="Mensagem"></textarea>
+              <button type="button" class="chat-icon-button chat-icon-button--item" data-chat-item title="Exibir item" aria-label="Exibir item">${TOOL_ICON('<path d="M6 8h12l1.5 12h-15z"/><path d="M9 8V6.5a3 3 0 016 0V8M9 13h6"/>')}</button>
               <label class="chat-icon-button" title="Imagem">${TOOL_ICON('<rect x="3" y="4" width="18" height="16" rx="1"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>')}<input type="file" accept="image/*" data-chat-image hidden></label>
               <button type="submit" class="chat-icon-button chat-icon-button--send" aria-label="Enviar">${TOOL_ICON('<path d="M4 12l16-8-6 16-2-7z"/>')}</button>
             </div>
@@ -8202,7 +8298,7 @@
   function messagePreview(msg) {
     if (msg.kind === 'combate') return msg.data && msg.data.action ? `usou ${msg.data.action}` : 'combate';
     if (msg.kind === 'rolagem') return msg.data && msg.data.secret ? 'rolou dados em segredo' : `rolou ${msg.data?.expr || 'dados'}`;
-    if (msg.kind === 'imagem') return 'enviou uma imagem';
+    if (msg.kind === 'imagem') return msg.data?.item ? `exibiu ${msg.data.item.nome || 'um item'}` : 'enviou uma imagem';
     if (msg.kind === 'cena') return `abriu a cena ${msg.data?.title || ''}`.trim();
     return String(msg.body || '').replace(/\*\*|\(\(|\)\)|\|\||~~|--|>>/g, '').replace(/\s+/g, ' ').trim().slice(0, 140);
   }
@@ -8841,6 +8937,8 @@
 
       const cmd = target.closest('[data-chat-command]');
       if (cmd) { textarea.value = cmd.dataset.chatCommand; commands.hidden = true; textarea.focus(); return; }
+
+      if (target.closest('[data-chat-item]')) { openItemShow(mesa); return; }
 
       const jump = target.closest('[data-chat-jump]');
       if (jump) {

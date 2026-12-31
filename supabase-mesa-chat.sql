@@ -11,7 +11,7 @@ alter table public.mesa_messages
 
 alter table public.mesa_messages drop constraint if exists mesa_messages_kind_check;
 alter table public.mesa_messages add constraint mesa_messages_kind_check
-  check (kind in ('fala', 'narracao', 'fora', 'acao', 'rolagem', 'cena', 'imagem'));
+  check (kind in ('fala', 'narracao', 'fora', 'acao', 'rolagem', 'cena', 'imagem', 'combate'));
 alter table public.mesa_messages drop constraint if exists mesa_messages_tone_check;
 alter table public.mesa_messages add constraint mesa_messages_tone_check
   check (tone in ('normal', 'grita', 'baixo'));
