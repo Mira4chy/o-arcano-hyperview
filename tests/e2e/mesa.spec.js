@@ -248,3 +248,53 @@ test('atributo 10 dá 0d6 e 12 dá 1d6; combate antigo se ajusta e o chat separa
   if (process.env.FOTOS) { await page.waitForTimeout(400); await page.locator('.chat-msg--combat').last().screenshot({ path: `${process.env.FOTOS}/rolagem.png` }); }
   await expect(page.locator('.chat-combat__roll').last()).toHaveText(/^Força 0d6 \+ Destino (\d+)\1$/);
 });
+
+test('a ficha mostra a vida do mapa durante o combate, travada, e volta a ser editável no fim', async ({ page }) => {
+  const m = await abrirMesa(page, 'jogador');
+  await page.evaluate(() => { const map = { w: 12, h: 8, cells: '0'.repeat(96), started: true, fog: 'nenhuma' }; window.__db.mesa_combates.push({ id: 'cx', mesa_id: window.__db.mesas[0].id, status: 'ativo', map, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    turn: { order: ['pl'], index: 0, round: 1, phase: 'rodadas', moveLeft: 1, actions: 1, oa: [] }, pieces: [{ id: 'pl', kind: 'char', ref: 'char1', name: 'Lia', owner: window.__db.characters[0].user_id, x: 3, y: 3, d0: true, attrs: {}, scores: {}, mods: [], effects: [], move: 1, da: 8, hp: { Corpo: { cur: 20, max: 20 } }, mp: { cur: 2, max: 10 } }] }); });
+  await m.mudar(() => {});
+  await page.click('[data-chat-tool="ficha"]'); const abre = page.locator('[data-ficha-open="c:char1"]'); if (await abre.count()) await abre.click();
+  const corpo = page.locator('.tool-meter', { hasText: 'Corpo' });
+  await expect(corpo).toContainText('20/20'); await expect(corpo.locator('button').first()).toBeDisabled();
+  await m.mudar((c) => { c.pieces[0].hp.Corpo.cur = 9; });
+  await expect(corpo).toContainText('9/20'); await expect(page.locator('[data-em-luta]')).toBeVisible();
+  if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/ficha-luta.png` });
+  expect(await page.evaluate(() => window.__db.characters[0].vitals.hp.Corpo.cur)).toBe(20); // a ficha gravada só muda no fim
+  // A página da ficha acompanha do mesmo jeito.
+  await page.evaluate(() => { location.hash = `#/Mesas/${window.__db.mesas[0].id}/fichas/char1`; });
+  await page.waitForSelector('#charVitals', { state: 'attached' });
+  await expect(page.locator('#charVitals')).toContainText('9'); await expect(page.locator('#charVitals [data-hp]')).toHaveCount(0);
+  await m.mudar((c) => { c.pieces[0].hp.Corpo.cur = 5; });
+  await expect(page.locator('#charVitals [data-cur]').first()).toHaveText('5');
+  // Fim: o Mestre levou o resultado; a ficha relê e destrava.
+  await m.mudar((c) => { window.__db.characters[0].vitals.hp.Corpo.cur = 5; c.status = 'encerrado'; });
+  await expect(page.locator('#charVitals [data-hp]').first()).toBeAttached(); await expect(page.locator('#charVitals [data-cur]').first()).toHaveText('5');
+});
+
+test('Investida: corre em linha reta, ataca, gasta ação e movimento e expõe quem correu', async ({ page }) => {
+  const m = await abrirMesa(page); await m.novoMapa(); await m.por(...LIA, 3, 4); await m.por(...GUARDA, 6, 4); await m.lutar(); await m.darVez('Lia');
+  await m.mudar((c) => { const l = c.pieces.find((p) => p.name === 'Lia'), g = c.pieces.find((p) => p.name === 'Guarda'); l.move = 1; c.turn.moveLeft = 1; g.da = 1; g.hp = { Corpo: { cur: 50, max: 50 } }; g.down = false; });
+  await page.keyboard.press('Escape'); await m.tocar(3, 4); await page.click('[data-pop-act="Investida"]');
+  if (await page.$('[data-act-pick]')) await page.locator('[data-act-pick]').first().click();
+  await m.tocar(6, 4); await expect(page.locator('[data-act-confirm]')).toBeEnabled();
+  if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/investida.png` });
+  await page.click('[data-act-confirm]'); await page.click('[data-act-damage]');
+  await expect(page.locator('.combat-sheet')).toContainText('Exposto');
+  const l = await m.peca('Lia'), c = await m.combate();
+  expect([l.x, l.y, c.turn.actions, c.turn.moveLeft]).toEqual([5, 4, 0, 0]);
+  expect(l.mods.filter((x) => x.stat === 'DA').reduce((s, x) => s + x.valor, 0)).toBe(-2);
+  expect((await m.peca('Guarda')).hp.Corpo.cur).toBeLessThan(50);
+  await expect(page.locator('.chat-msg--combat').last()).toContainText('Investida');
+});
+
+test('Investida recusa alvo longe, encostado ou com algo no caminho; preso não investe', async ({ page }) => {
+  const m = await abrirMesa(page); await m.novoMapa(); await m.por(...LIA, 3, 4); await m.por(...GUARDA, 8, 4); await m.lutar(); await m.darVez('Lia');
+  const mira = async (x) => { await m.mudar((c, gx) => { c.pieces.find((p) => p.name === 'Lia').move = 1; c.turn.moveLeft = 1; c.pieces.find((p) => p.name === 'Guarda').x = gx; }, x); await page.keyboard.press('Escape'); await m.tocar(3, 4); await page.click('[data-pop-act="Investida"]'); if (await page.$('[data-act-pick]')) await page.locator('[data-act-pick]').first().click(); await m.tocar(x, 4); };
+  await mira(8); await expect(page.locator('.combat-sheet')).toContainText('longe demais'); await expect(page.locator('[data-act-confirm]')).toBeDisabled();
+  await mira(4); await expect(page.locator('.combat-sheet')).toContainText('já está ao alcance');
+  await m.mudar((c) => { const i = 4 * c.map.w + 4; c.map.cells = c.map.cells.slice(0, i) + '1' + c.map.cells.slice(i + 1); });
+  await mira(6); await expect(page.locator('.combat-sheet')).toContainText('no caminho');
+  await m.mudar((c) => { c.pieces.find((p) => p.name === 'Lia').mods = [{ stat: 'Movimento', valor: -99, turnos: 1, efeito: 'Preso' }]; c.turn.moveLeft = 0; });
+  await page.keyboard.press('Escape'); await m.tocar(3, 4); await expect(page.locator('[data-pop-act="Investida"]')).toBeDisabled();
+});

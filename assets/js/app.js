@@ -2088,6 +2088,16 @@
     }
     return c.vitals;
   }
+  /* Em combate, a vida e a mana que valem são as da peça no mapa; a ficha só as recebe no fim, se o Mestre quiser. */
+  function pecaEmLuta(c) {
+    const cb = c && c.mesaId ? combatOf(c.mesaId) : null;
+    return cb && cb.status === 'ativo' ? cb.pieces.find((p) => p.kind === 'char' && p.ref === c.id) || null : null;
+  }
+  function vitaisVivos(c) {
+    const v = ensureVitals(c), p = pecaEmLuta(c);
+    return p ? { ...v, hp: p.hp || v.hp, mana: p.mp || v.mana } : v;
+  }
+  const AVISO_LUTA = 'Em combate: a vida e a mana mudam sozinhas, junto com o mapa.';
   /* Recalcula maxes do HP a partir do formulário, preservando o atual (clampado). */
   function mergeVitals(prev, hpFields, manaStr) {
     const out = {
@@ -4266,14 +4276,14 @@
   }
 
   /* ── Medidores e etiquetas ── */
-  function toolMeterHTML(attr, key, label, cur, max) {
+  function toolMeterHTML(attr, key, label, cur, max, travado = false) {
     const pct = max > 0 ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
     return `
       <div class="tool-meter" ${attr}="${escapeHtml(key)}">
         <span class="tool-meter__label">${escapeHtml(label)}</span>
-        <button type="button" data-meter-step="-1" aria-label="Diminuir ${escapeHtml(label)}">−</button>
+        <button type="button" data-meter-step="-1" ${travado ? 'disabled style="visibility:hidden"' : ''} aria-label="Diminuir ${escapeHtml(label)}">−</button>
         <b>${cur}<small>/${max}</small></b>
-        <button type="button" data-meter-step="1" aria-label="Aumentar ${escapeHtml(label)}">+</button>
+        <button type="button" data-meter-step="1" ${travado ? 'disabled style="visibility:hidden"' : ''} aria-label="Aumentar ${escapeHtml(label)}">+</button>
         <i class="tool-meter__bar" style="width:${pct}%"></i>
       </div>`;
   }
@@ -4295,8 +4305,7 @@
 
   /* ── Fichas: jogadores e NPCs ── */
   function charHpSummary(c) {
-    ensureVitals(c);
-    const parts = Object.values(c.vitals.hp || {});
+    const parts = Object.values(vitaisVivos(c).hp || {});
     const max = parts.reduce((a, p) => a + (Number(p.max) || 0), 0);
     const cur = parts.reduce((a, p) => a + (Number(p.cur) || 0), 0);
     return { cur, max };
@@ -4358,15 +4367,15 @@
     if (sub === 'combate') {
       if (isChar) {
         const c = sel.c;
-        ensureVitals(c);
-        const hp = c.vitals.hp || {};
+        const vivos = vitaisVivos(c), hp = vivos.hp || {}, luta = !!pecaEmLuta(c);
         const { mod } = raceDataFor(c.raceId);
         const awk = normalizeAwakening(c.magic);
         const A = attrModsView(c, mod, awkIsNonMage(awk) ? awk.bonusAttr : '');
         body = `
+          ${luta ? `<p class="tool-empty" data-em-luta>${AVISO_LUTA}</p>` : ''}
           <div class="tool-meters" data-char="${escapeHtml(c.id)}">
-            ${Object.keys(hp).map((part) => toolMeterHTML('data-hp-part', part, part, hp[part].cur, hp[part].max)).join('') || '<p class="tool-empty">Sem HP na ficha.</p>'}
-            ${c.vitals.mana ? toolMeterHTML('data-mana', 'mana', 'Mana', c.vitals.mana.cur, c.vitals.mana.max) : ''}
+            ${Object.keys(hp).map((part) => toolMeterHTML('data-hp-part', part, part, hp[part].cur, hp[part].max, luta)).join('') || '<p class="tool-empty">Sem HP na ficha.</p>'}
+            ${vivos.mana ? toolMeterHTML('data-mana', 'mana', 'Mana', vivos.mana.cur, vivos.mana.max, luta) : ''}
           </div>
           <p class="chat-tool__sub">Testes</p>
           <div class="chat-tray__tests">${CHAR_ATTRIBUTES.map((a) => {
@@ -5077,6 +5086,7 @@
         push({ id: `h${i}`, group: 'Habilidades', name: a.name, combat: info.combat, cost: linked ? entryCost(linked, info.combat) : (info.combat && info.combat.custo), useForm: info.useForm || '' });
       });
     }
+    if (p.kind === 'char') out.push(...investidas(out));
     return out;
   }
   /* Ataque desarmado (Sistemas › Combate em Grid): 1d4 com Força 10, +1d4 a cada
@@ -5105,6 +5115,32 @@
     const o = combat.forma === 'raio' && combat.alcance > 0 ? { x: cx, y: cy } : pieceCenter(actor);
     return ArcanoGrid.celulas({ x: actor.x, y: actor.y, s: pieceSize(actor) }, combat, cx, cy)
       .filter((c) => noMapa(c) && (combat.forma === 'quadrado' || lineOfSight(map, Math.round(o.x), Math.round(o.y), c[0], c[1])));
+  }
+  /* Investida: todo personagem corre em linha reta até o dobro do Movimento (no mínimo 2q) e ataca de perto.
+     Gasta a ação e o movimento do turno, e deixa a DA 2 menor até o fim do próximo turno. */
+  const investidaAlcance = (p) => (pieceMove(p) > 0 ? Math.max(2, pieceMove(p) * 2) : 0);
+  const podeInvestir = (cb, p) => investidaAlcance(p) > 0 && Number(cb.turn.moveLeft || 0) >= pieceMove(p) && Number(cb.turn.actions ?? (cb.turn.actionUsed ? 0 : 1)) > 0;
+  const dePerto = (c) => c && c.uso === 'ataque' && c.forma === 'alvo' && !(weaponOf(c) ? weaponDoes(c).tiro : c.alcance > 1);
+  function investidas(list) {
+    const armas = list.filter((o) => o.weapon && dePerto(o.combat));
+    return (armas.length ? armas : list.filter((o) => o.id === 'desarmado'))
+      .map((o) => ({ ...o, id: `inv:${o.id}`, group: 'Investida', name: `Investida: ${o.name}`, charge: true }));
+  }
+  /* Onde a corrida termina: { x, y } ou { erro }. */
+  function caminhoInvestida(cb, actor, t, alcance) {
+    const perto = Math.max(1, alcance), de = (x, y) => pieceGap({ ...actor, x, y }, t) + 1, max = investidaAlcance(actor);
+    if (de(actor.x, actor.y) <= perto) return { erro: `${t.name} já está ao alcance: use Atacar.` };
+    const alvo = pieceSize(t) > 1 ? { x: Math.max(t.x, Math.min(t.x + pieceSize(t) - 1, actor.x)), y: Math.max(t.y, Math.min(t.y + pieceSize(t) - 1, actor.y)) } : t;
+    let gasto = 0;
+    const trilha = [];
+    for (const [x, y] of lineCells(actor.x, actor.y, alvo.x, alvo.y)) {
+      if (!pieceFits(cb, actor, x, y)) return { erro: `Tem algo no caminho até ${t.name}.` };
+      gasto += stepCost(cb, actor, x, y);
+      if (gasto > max) return { erro: `${t.name} está longe demais: a investida corre até ${max}q.` };
+      trilha.push([x, y]);
+      if (de(x, y) <= perto) return { x, y, trilha };
+    }
+    return { erro: `Tem algo no caminho até ${t.name}.` };
   }
   function targetAllowed(actor, target, combat) {
     if (target.down && combat.uso === 'ataque') return false;
@@ -5671,11 +5707,12 @@
     const act = combatUi.act;
     if (act && act.step === 'target') {
       const actor = cb.pieces.find((p) => p.id === act.actor);
-      if (actor && act.opt.combat.alcance > 0) {
+      const ate = act.opt.combat.alcance + (actor && act.opt.charge ? investidaAlcance(actor) : 0);
+      if (actor && ate > 0) {
         ctx.fillStyle = T.range;
         for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
           if (map.cells[cellIdx(map, x, y)] === ' ') continue;
-          if (pieceDistToCell(actor, x, y) <= act.opt.combat.alcance && !pieceCovers(actor, x, y)) ctx.fillRect(x * cs, y * cs, cs, cs);
+          if (pieceDistToCell(actor, x, y) <= ate && !pieceCovers(actor, x, y)) ctx.fillRect(x * cs, y * cs, cs, cs);
         }
       }
       ctx.fillStyle = T.area;
@@ -6148,6 +6185,7 @@
     const master = isCombatMaster(mesa);
     const act = combatUi.act;
     if (act && act.step === 'target') {
+      if (act.opt.charge) { const p = combatOf(mesa.id)?.pieces.find((x) => x.id === act.actor); return `Toque num inimigo em linha reta, a até ${p ? investidaAlcance(p) : 2}q de corrida. Você perde 2 de DA até o fim do seu próximo turno.`; }
       if (act.opt.combat.forma === 'alvo') return 'Toque no alvo. A área azul é o alcance.';
       return act.opt.combat.alcance === 0 ? 'Toque para apontar a direção da área.' : 'Toque no centro da área, dentro do azul.';
     }
@@ -6216,8 +6254,8 @@
     const usable = new Set(options.filter((o) => optionAllowed(cb, o)).map((o) => o.group));
     const actions = Number(cb.turn.actions ?? (cb.turn.actionUsed ? 0 : 1));
     const attacks = Number(cb.turn.attacks || 0);
-    const gIcon = { 'Armas e itens': COMBAT_ICONS.sword, Magias: CI('<path d="M12 3l2.4 6.5L21 12l-6.6 2.5L12 21l-2.4-6.5L3 12l6.6-2.5z"/>'), Habilidades: CI('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'), Itens: CI('<path d="M9 3h6M10 3v5l-5 9a3 3 0 002.6 4h8.8a3 3 0 002.6-4l-5-9V3"/>') };
-    const gLabel = { 'Armas e itens': 'Atacar', Magias: 'Magia', Habilidades: 'Habilidade', Itens: 'Item' };
+    const gIcon = { Investida: COMBAT_ICONS.run, 'Armas e itens': COMBAT_ICONS.sword, Magias: CI('<path d="M12 3l2.4 6.5L21 12l-6.6 2.5L12 21l-2.4-6.5L3 12l6.6-2.5z"/>'), Habilidades: CI('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'), Itens: CI('<path d="M9 3h6M10 3v5l-5 9a3 3 0 002.6 4h8.8a3 3 0 002.6-4l-5-9V3"/>') };
+    const gLabel = { 'Armas e itens': 'Atacar', Magias: 'Magia', Habilidades: 'Habilidade', Itens: 'Item', Investida: 'Investida' };
     const b = (data, label, ic, extra = '') => `<button type="button" class="ctool ctool--sm ${extra}" ${data} data-tip="${label}" aria-label="${label}">${CI(ic, 16)}</button>`;
     return `
       <div class="combat-pop__card" style="--who:${escapeHtml(p.color || '#c6b0ff')}">
@@ -6341,11 +6379,11 @@
     const close = `<button type="button" class="cbtn cbtn--icon cbtn--ghost" data-act-cancel aria-label="Cancelar">${COMBAT_ICONS.x}</button>`;
     if (act.step === 'pick') {
       const opts = combatActionOptions(mesa, actor)
-        .filter((o) => (act.mode === 'oportunidade' ? (o.combat.uso === 'ataque' && o.combat.forma === 'alvo') : optionAllowed(cb, o)))
+        .filter((o) => (act.mode === 'oportunidade' ? (!o.charge && o.combat.uso === 'ataque' && o.combat.forma === 'alvo') : optionAllowed(cb, o)))
         .filter((o) => !act.group || o.group === act.group);
       const groups = [...new Set(opts.map((o) => o.group))];
       return `
-        <header class="combat-sheet__head"><div><strong>${act.mode === 'oportunidade' ? 'Ataque de oportunidade' : ({ 'Armas e itens': 'Atacar', Magias: 'Magia', Habilidades: 'Habilidade', Itens: 'Item' }[act.group] || 'Agir')}</strong><small>${escapeHtml(actor.name)}</small></div>${close}</header>
+        <header class="combat-sheet__head"><div><strong>${act.mode === 'oportunidade' ? 'Ataque de oportunidade' : ({ 'Armas e itens': 'Atacar', Magias: 'Magia', Habilidades: 'Habilidade', Itens: 'Item', Investida: 'Investida' }[act.group] || 'Agir')}</strong><small>${escapeHtml(actor.name)}</small></div>${close}</header>
         <div class="combat-sheet__body">
           ${opts.length ? groups.map((g) => `
             <p class="combat-sheet__group">${escapeHtml(g)}</p>
@@ -6433,6 +6471,7 @@
   }
   /* O que dá para fazer com o que sobra do turno: ação, ataque extra ou só as livres. */
   function optionAllowed(cb, opt) {
+    if (opt.charge) { const p = currentTurnPiece(cb); return !!p && podeInvestir(cb, p); }
     if (opt.combat.acao === 'livre') return true;
     if (Number(cb.turn.actions ?? (cb.turn.actionUsed ? 0 : 1)) > 0) return true;
     return Number(cb.turn.attacks || 0) > 0 && opt.combat.uso === 'ataque';
@@ -6596,6 +6635,12 @@
       u.mods.push({ stat: 'DA', valor: does.guarda, turnos: myTurn ? 2 : 1, guarda: true, from: act.opt.name });
       summary.push({ name: actor.name, text: `Guarda: +${does.guarda} de DA`, cls: 'is-hit' });
     }
+    if (act.opt.charge) {
+      const u = touch(actor);
+      u.mods = u.mods.filter((m) => m.investida !== true);
+      u.mods.push({ stat: 'DA', valor: -2, turnos: 2, investida: true, from: 'Investida' });
+      summary.push({ name: actor.name, text: 'Exposto: −2 de DA até o fim do próximo turno', cls: '' });
+    }
     if (does.recarga && act.opt.refId) {
       const u = touch(actor);
       u.effects.push({ nome: 'Descarregada', nivel: '', turnos: 0, arma: act.opt.refId, from: act.opt.name });
@@ -6741,6 +6786,7 @@
     if (combatUi.act && (!cb || !cb.pieces.some((p) => p.id === combatUi.act.actor))) combatUi.act = null;
     renderCombatStage(mesaId);
     chatState.renderTool?.('combate');
+    chatState.renderTool?.('ficha');
   }
 
   /* ── Painel "Combate" ── */
@@ -7429,6 +7475,11 @@
         const t = pieceAtCell(cb, cell.x, cell.y, (p) => pieceSeenBy(mesa, cb, p, vis));
         if (!t) return;
         if (!targetAllowed(actor, t, c)) { act.warn = hasEffect(t, 'Escondido') ? `${t.name} está fora de vista: não dá para mirar.` : (c.alvos === 'inimigos' && t.id !== actor.id && !t.down && pieceSide(t) === pieceSide(actor) ? `${t.name} está do mesmo lado que ${actor.name}.${isCombatMaster(mesa) ? ` Para atacar, volte, toque em ${t.name} e troque o lado.` : ''}` : `${t.name} não é um alvo válido para isto.`); renderCombatStage(mesaId); return; }
+        if (act.opt.charge) {
+          const ida = caminhoInvestida(cb, actor, t, c.alcance);
+          act.targets = ida.erro ? [] : [t.id]; act.preview = ida.trilha || []; act.warn = ida.erro || '';
+          renderCombatStage(mesaId); return;
+        }
         const dist = t.id === actor.id ? 0 : pieceGap(actor, t) + 1;
         // O ataque de oportunidade acontece no momento em que o alvo sai de perto.
         const oaNow = act.mode === 'oportunidade' && act.fixedTarget === t.id;
@@ -7710,6 +7761,20 @@
       }
       if (act && hit('[data-act-confirm]')) {
         if (!act.targets.length || costShortage(cb.pieces.find((p) => p.id === act.actor), act.opt)) return;
+        if (act.opt.charge) {
+          if (act.busy) return;
+          const p = cb.pieces.find((x) => x.id === act.actor), t = cb.pieces.find((x) => x.id === act.targets[0]);
+          const ida = p && t && podeInvestir(cb, p) ? caminhoInvestida(cb, p, t, act.opt.combat.alcance) : { erro: 'Não dá mais para investir neste turno.' };
+          if (ida.erro) { act.warn = ida.erro; renderCombatAll(mesaId); return; }
+          act.busy = true;
+          let ok = false;
+          try { ok = await combatRpc(mesaId, 'combate_mover', { p_id: cb.id, p_piece: p.id, p_x: ida.x, p_y: ida.y, p_cost: Math.max(1, Number(cb.turn.moveLeft) || 1) }); } finally { act.busy = false; }
+          const agora = combatOf(mesaId);
+          if (!ok || !agora || combatUi.act !== act) return;
+          act.preview = [];
+          performAttackRoll(mesa, agora, act);
+          renderCombatAll(mesaId); return;
+        }
         if (act.opt.combat.uso === 'ataque') performAttackRoll(mesa, cb, act);
         else {
           act.roll = null; act.rolls = []; act.ambush = false; act.sweep = null; act.sweepTo = '';
@@ -8033,7 +8098,7 @@
      as que não mudaram. Coluna que faltou não é coluna vazia: nesse caso a linha inteira é relida. */
   async function onCombatChange(mesaId, payload) {
     const s = combatSync(mesaId);
-    const turnBefore = currentTurnPiece(combatOf(mesaId))?.id;
+    const turnBefore = currentTurnPiece(combatOf(mesaId))?.id, lutava = combatOf(mesaId)?.status === 'ativo';
     const novo = payload.eventType !== 'DELETE' && payload.new;
     if (novo && novo.status !== 'encerrado' && !(novo.map && novo.pieces && novo.turn)) {
       if (s.writing) await s.running;
@@ -8054,6 +8119,7 @@
       if (!combatAdopt(mesaId, row)) return;
     }
     combatChanged(mesaId, turnBefore);
+    if (lutava && !combatOf(mesaId)) releFichas(mesaId);
   }
   function combatChanged(mesaId, turnBefore) {
     const turn = currentTurnPiece(combatOf(mesaId));
@@ -8063,6 +8129,7 @@
     }
     refreshReach(mesaId);
     renderCombatAll(mesaId);
+    fichaAoVivo(mesaId);
   }
   function refreshReach(mesaId) {
     const cb = combatOf(mesaId);
@@ -9040,7 +9107,7 @@
         const charBox = meter.closest('[data-char]');
         if (charBox) {
           const c = characterById(charBox.dataset.char);
-          if (!c) return;
+          if (!c || pecaEmLuta(c)) return;
           ensureVitals(c);
           const slot = meter.dataset.mana ? c.vitals.mana : c.vitals.hp[meter.dataset.hpPart];
           if (!slot) return;
@@ -10128,8 +10195,38 @@
     document.querySelectorAll('[data-dm-items]').forEach((el) => { el.textContent = dmFromItems(c); });
     document.querySelectorAll('[data-dm-pct]').forEach((el) => { el.textContent = defPct(totalDm(c)) + '%'; });
   }
+  /* A ficha aberta acompanha o combate: redesenha a vida e a mana com o que está no mapa. */
+  function fichaAoVivo(mesaId) {
+    const root = document.getElementById('charSheet');
+    const c = root && characterById(root.dataset.charId);
+    if (!c || c.mesaId !== mesaId) return;
+    const edita = root.dataset.canEdit === '1', $ = (id) => document.getElementById(id);
+    if ($('charVitals')) $('charVitals').innerHTML = charVitalsInner(c, edita);
+    if ($('charMana')) $('charMana').innerHTML = charManaInner(c, edita);
+    refreshCharacterVitals(c);
+  }
+  /* Fim do combate: o Mestre pode ter levado o resultado para as fichas. Relê no lugar, para um salvamento daqui não desfazer. */
+  async function releFichas(mesaId) {
+    if (!sb) return;
+    const { data, error } = await sb.from('characters').select('*').eq('mesa_id', mesaId);
+    if (error) { console.error(error); return; }
+    (data || []).forEach((row) => { const c = CHARACTERS.find((x) => x.id === row.id); if (c) Object.assign(c, rowToCharacter(row)); });
+    fichaAoVivo(mesaId);
+    chatState.renderTool?.('ficha');
+  }
+  let fichaCanal = null;
+  function fichaSolta() { if (fichaCanal && sb) sb.removeChannel(fichaCanal); fichaCanal = null; }
+  function fichaSegue(c) {
+    fichaSolta();
+    if (!sb || !c.mesaId) return;
+    const mesaId = c.mesaId;
+    fichaCanal = sb.channel(`ficha-${c.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'mesa_combates', filter: `mesa_id=eq.${mesaId}` }, (payload) => onCombatChange(mesaId, payload))
+      .subscribe();
+    loadMesaCombat(mesaId).then(() => fichaAoVivo(mesaId));
+  }
   function refreshCharacterVitals(c) {
-    const v = ensureVitals(c);
+    const v = vitaisVivos(c);
     const parts = hpPartKeys(v.hp);
     const hpCur = parts.reduce((sum, part) => sum + (Number(v.hp[part].cur) || 0), 0);
     const hpMax = parts.reduce((sum, part) => sum + (Number(v.hp[part].max) || 0), 0);
@@ -10225,7 +10322,8 @@
   }
 
   function charVitalsInner(c, canEdit) {
-    const v = ensureVitals(c);
+    const v = vitaisVivos(c), luta = !!pecaEmLuta(c);
+    if (luta) canEdit = false;
     syncArcaneCollapse(c);
     const parts = hpPartKeys(v.hp);
     if (!parts.length) return '<p class="char-empty">Nenhum campo de HP definido.</p>';
@@ -10257,6 +10355,7 @@
         </div>`;
     }).join('');
     return `
+      ${luta ? `<p class="char-empty char-empty--soft" data-em-luta>${AVISO_LUTA}</p>` : ''}
       <div class="arc-anatomy-map ${hasCustomAnatomy ? 'arc-anatomy-map--custom' : ''}">
         <svg class="arc-anatomy-figure" viewBox="0 0 160 360" role="img" aria-label="Silhueta anatômica do personagem">
           <circle cx="80" cy="35" r="24" fill="none" stroke="currentColor" stroke-width="2"/>
@@ -10269,7 +10368,8 @@
   }
 
   function charManaInner(c, canEdit) {
-    const v = ensureVitals(c);
+    const v = vitaisVivos(c);
+    if (pecaEmLuta(c)) canEdit = false;
     if (!v.mana) return '<p class="char-empty">Este personagem não possui Mana.</p>';
     return vitalRowHTML('mana', 'Mana', v.mana, canEdit, { mana: true });
   }
@@ -11130,6 +11230,7 @@
     const routeKey = `${tab}|${entry || ''}|${action || ''}`;
     if (!force && routeKey === lastRoute) return;
     lastRoute = routeKey;
+    fichaSolta();
     document.body.classList.remove('is-mesa-chat');
     const sequence = ++renderSequence;
     document.body.classList.add('is-routing');
@@ -12763,6 +12864,7 @@
     root.dataset.bound = '1';
     const c = characterById(root.dataset.charId);
     if (!c) return;
+    fichaSegue(c);
 
     // Abas (sempre ativas, mesmo para quem só visualiza)
     const tabBar = root.querySelector('.char-tabs');
@@ -13037,6 +13139,7 @@
       const spellCast = e.target.closest('[data-spell-cast]');
       if (spellCast) {
         const cost = Math.max(0, parseInt(spellCast.dataset.spellCost, 10) || 0);
+        if (pecaEmLuta(c)) { toast('Em combate, use a magia pelo mapa: a mana desce sozinha.'); return; }
         const mana = ensureVitals(c).mana;
         if (!mana || !cost) return;
         if (mana.cur < cost && !(await askConfirm(`Mana insuficiente (${mana.cur}/${mana.max}). Gastar mesmo assim e cair a 0?`, { confirmLabel: 'Gastar mesmo assim', danger: true }))) return;
