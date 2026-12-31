@@ -27,7 +27,7 @@
   let tick0=Date.now(); const stamp=window.__stamp=(r)=>{r.updated_at=new Date(++tick0).toISOString();return r;};
   const log = window.__log = []; const listeners = []; window.__echo = 120; window.__lat = 40;
   const wait = (ms) => new Promise(r=>setTimeout(r,ms)); const cp = (x)=>JSON.parse(JSON.stringify(x));
-  const emit = (table,type,n,o)=>{ if(table==='mesa_combates'&&n) stamp(n); const a=n&&cp(n),b=o&&cp(o); setTimeout(()=>listeners.forEach(l=>{ if(l.f.table===table&&(l.f.event==='*'||l.f.event===type)) l.cb({eventType:type,new:a,old:b}); }),window.__echo); };
+  const emit = (table,type,n,o)=>{ if(table==='mesa_combates'&&n) stamp(n); const a=n&&cp(n),b=o&&cp(o); if(window.__semColunas&&type==='UPDATE'&&table==='mesa_combates') window.__semColunas.forEach(k=>delete a[k]); /* o Supabase omite coluna grande que não mudou */ setTimeout(()=>listeners.forEach(l=>{ if(l.f.table===table&&(l.f.event==='*'||l.f.event===type)) l.cb({eventType:type,new:a,old:b}); }),window.__echo); };
   window.__emit = emit;
   class Q { constructor(t){this.t=t;this.fl=[];this.op='select';this.cols='*';}
     select(c){ if(this.op==='select'&&c) this.cols=c; return this;} insert(r){this.op='insert';this.r=r;return this;} update(r){this.op='update';this.r=cp(r);return this;} upsert(r){this.op='insert';this.r=r;return this;} delete(){this.op='delete';return this;}

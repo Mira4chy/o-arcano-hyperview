@@ -124,3 +124,30 @@ test('no mapa, cada opção de ação mostra a área antes de usar', async ({ pa
   await expect(page.locator('[data-act-pick]', { hasText: 'Raio' }).locator('.grid--mini')).toBeVisible();
   expect(page.erros).toEqual([]);
 });
+
+/* O banco guarda à parte a coluna grande, e o aviso em tempo real chega sem ela quando ela não mudou. */
+test('aviso sem as peças não some com ninguém: Mestre pinta e tudo continua', async ({ page }) => {
+  const m = await abrirMesa(page); await m.novoMapa(); await m.por('c:char1', 'jogadores', 4, 4); await m.por('n:npc1', 'npcs', 8, 4); await page.keyboard.press('Escape');
+  await page.evaluate(() => { window.__semColunas = ['pieces']; });
+  await page.click('[data-combat-tool="pencil"]'); await page.click('[data-palette-tab="obj"]'); await page.click('[data-combat-terrain="M"]');
+  await m.tocar(6, 6); await page.waitForTimeout(700);
+  await expect(page.locator('[data-chat-tool-panel]')).toContainText('Lia'); await expect(page.locator('[data-chat-tool-panel]')).toContainText('Guarda');
+  // Pôr outra peça depois não apaga as que já estavam no banco.
+  await page.keyboard.press('Escape'); await page.click('[data-combat-tool="select"]'); await m.por('b:besta1', 'bestiario', 10, 8); await page.waitForTimeout(600);
+  expect((await m.combate()).pieces.map((p) => p.name).sort()).toEqual(['Dragao', 'Guarda', 'Lia']);
+});
+test('aviso sem as peças ou sem o mapa não apaga a tela do jogador', async ({ page }) => {
+  const m = await abrirMesa(page, 'jogador');
+  await page.evaluate(() => {
+    const n = 256, c = { id: 'cj', mesa_id: window.__db.mesas[0].id, status: 'ativo', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', map: { w: 16, h: 16, cells: '0'.repeat(n), revealed: '0'.repeat(n), fog: 'ambos', vision: 12, started: true }, pieces: [{ id: 'a', kind: 'char', ref: 'char1', name: 'Lia', owner: '00000000-0000-0000-0000-00000000000b', x: 5, y: 5, size: 1, attrs: {}, effects: [], hp: { Corpo: { cur: 20, max: 20 } } }], turn: { order: ['a'], index: 0, round: 1 } };
+    window.__db.mesa_combates.push(c); window.__emit('mesa_combates', 'INSERT', c);
+  });
+  await page.waitForSelector('[data-combat-canvas]'); await page.waitForTimeout(500);
+  const claro = () => page.evaluate(() => { const c = document.querySelector('[data-combat-canvas]'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0, t = 0; for (let i = 0; i < d.length; i += 400) { t++; if (d[i] + d[i + 1] + d[i + 2] > 120) k++; } return k / t; });
+  expect(await claro()).toBeGreaterThan(0.5);
+  for (const falta of [['pieces'], ['map'], ['pieces', 'map']]) {
+    await page.evaluate((f) => { window.__semColunas = f; }, falta);
+    await m.mudar((c) => { c.turn.round += 1; }); await page.waitForTimeout(500);
+    expect(await claro()).toBeGreaterThan(0.5);
+  }
+});

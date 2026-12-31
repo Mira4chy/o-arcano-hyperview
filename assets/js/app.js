@@ -8010,9 +8010,21 @@
   }
 
   /* Tempo real: chamado pelo canal da mesa. */
-  function onCombatChange(mesaId, payload) {
+  /* Quando o combate cresce, o banco guarda as colunas grandes à parte, e o aviso em tempo real chega sem
+     as que não mudaram. Coluna que faltou não é coluna vazia: nesse caso a linha inteira é relida. */
+  async function onCombatChange(mesaId, payload) {
     const s = combatSync(mesaId);
     const turnBefore = currentTurnPiece(combatOf(mesaId))?.id;
+    const novo = payload.eventType !== 'DELETE' && payload.new;
+    if (novo && novo.status !== 'encerrado' && !(novo.map && novo.pieces && novo.turn)) {
+      if (s.writing) await s.running;
+      const tem = () => s.server && s.server.id === novo.id && combatStamp(novo) <= combatStamp(s.server);
+      if (tem()) return;
+      await loadMesaCombat(mesaId);
+      if (!tem()) return;
+      combatChanged(mesaId, turnBefore);
+      return;
+    }
     if (payload.eventType === 'DELETE') {
       if (!s.server || !payload.old || payload.old.id !== s.server.id) return;
       combatForget(mesaId);
@@ -8022,6 +8034,9 @@
       if (s.writing) { if (!s.stash || combatStamp(row) >= combatStamp(s.stash)) s.stash = row; return; }
       if (!combatAdopt(mesaId, row)) return;
     }
+    combatChanged(mesaId, turnBefore);
+  }
+  function combatChanged(mesaId, turnBefore) {
     const turn = currentTurnPiece(combatOf(mesaId));
     if (turn && turn.id !== turnBefore && turn.owner && turn.owner === auth.user?.id) {
       toast(`É a vez de ${turn.name}.`);
