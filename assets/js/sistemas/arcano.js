@@ -440,7 +440,7 @@
     perigos: { Trivial: 'var(--osso-2)', Perigoso: 'var(--seiva)', Mortal: '#60a5fa', Letal: 'var(--arcana)', Pesadelo: '#fbbf24', Cataclismo: 'var(--corte)' },
     guia: { sinais: 'Sinais', comportamento: 'Comportamento', fraquezas: 'Fraquezas', conducao: 'Condução' }
   };
-  const dadosDe = (nota) => Math.max(1, Math.floor((n(nota) - 10) / 2) + 1), notaDe = (dados) => 10 + (Math.max(1, n(dados)) - 1) * 2;
+  const dadosDe = (nota) => Math.max(0, Math.floor((n(nota) - 10) / 2)), notaDe = (dados) => 10 + Math.max(0, n(dados)) * 2;
   const dropDe = (d) => ({ item: nomeDe('Itens', d.refId) ? d.refId : '', nome: d.name || '', quantidade: d.quantity || '', chance: d.chance || '', nota: d.note || '' });
   const criatura = {
     nome: 'criatura', plural: 'criaturas', pasta: 'stories',
@@ -452,7 +452,7 @@
         { id: 'habitat', nome: 'Onde vive', tipo: 'texto', max: 160, exemplo: 'Pântanos de mana morta' },
         { id: 'instinto', nome: 'Instinto', tipo: 'texto', max: 200, largo: true, exemplo: 'Proteger o ninho' }] },
       atributos: { nome: 'Atributos', dica: 'Quantos d6 ela rola em cada um.', campos: [
-        ...combate.atributos.map((a) => ({ id: a, nome: a, tipo: 'numero', min: 1, max: 30, inicial: 1 })),
+        ...combate.atributos.map((a) => ({ id: a, nome: a, tipo: 'numero', min: 0, max: 30, inicial: 0 })),
         { id: 'da', nome: 'DA vem de', tipo: 'lista', ops: combate.atributos, vazio: 'Escolha', pede: true, largo: true }] },
       vida: vidaCriatura,
       defesa: { nome: 'Defesas e mana', campos: [

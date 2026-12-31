@@ -40,14 +40,17 @@ As 11 armas foram escolhidas em 26/12/2026. Números de arma comum:
 
 ### Atributo
 
-O atributo dá os dados do **ataque**, não do dano. O dano vem da arma e da raridade. Contra a DA de um iniciante:
+O atributo dá os dados do **ataque**, não do dano. O dano vem da arma e da raridade. A nota 10 não dá dado nenhum: sobra o Destino. A partir de 12, cada 2 pontos dão 1d6. Conta exata contra a DA de quem se defende com nota 10 e com nota 12:
 
-| Nota | Dados | Acerto |
-|---|---|---|
-| 10 | 1d6 | 53% |
-| 14 | 2d6 | 75% |
-| 16 | 3d6 | 89% |
-| 18 | 4d6 | 96% |
+| Nota | Dados | Acerto contra nota 10 | Acerto contra nota 12 |
+|---|---|---|---|
+| 10 | 0d6 | 54% | 29% |
+| 12 | 1d6 | 77% | 53% |
+| 14 | 2d6 | 91% | 75% |
+| 16 | 3d6 | 98% | 89% |
+| 18 | 4d6 | 100% | 96% |
+
+As simulações de turnos deste documento foram feitas quando a nota 10 ainda dava 1d6.
 
 ### Emboscada
 

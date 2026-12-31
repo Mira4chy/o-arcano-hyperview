@@ -228,3 +228,23 @@ test('NPC com ficha luta ao lado do grupo; o Mestre troca o lado de qualquer pe�
   expect((await m.peca('Lobo')).lado).toBe('j');
   await mira(); await expect(page.locator('.combat-sheet')).toContainText('Lobo está do mesmo lado que Osven');
 });
+
+test('bônus de raça abreviado (+1 INT, +1 SAB) soma dados', async ({ page }) => {
+  await page.addInitScript(() => { const t = setInterval(() => { if (window.__db) { clearInterval(t); window.__db.stories.find((x) => x.id === 'raca1').fields = { Modificador: '+1 INT, +1 SAB' }; Object.assign(window.__db.characters[0], { race_id: 'raca1', attributes: { 'Inteligência': 12, Sabedoria: 10 } }); } }, 0); });
+  const m = await abrirMesa(page); await m.novoMapa(); await m.por('c:char1', 'jogadores', 4, 4);
+  expect((await m.peca('Lia')).attrs).toEqual({ 'Força': 0, Destreza: 0, 'Inteligência': 2, 'Resistência': 0, Carisma: 0, Sabedoria: 1 });
+});
+test('atributo 10 dá 0d6 e 12 dá 1d6; combate antigo se ajusta e o chat separa o Destino', async ({ page }) => {
+  await page.addInitScript(() => { const t = setInterval(() => { if (window.__db) { clearInterval(t); window.__db.characters[0].attributes = { 'Força': 10, Destreza: 11, 'Inteligência': 12, 'Resistência': 14, Carisma: 8, Sabedoria: 16 }; } }, 0); });
+  const m = await abrirMesa(page); await m.novoMapa(); await m.por('c:char1', 'jogadores', 4, 4); await m.por('b:besta1', 'bestiario', 5, 4);
+  const lia = await m.peca('Lia'); expect(lia.attrs).toEqual({ 'Força': 0, Destreza: 0, 'Inteligência': 1, 'Resistência': 2, Carisma: 0, Sabedoria: 3 });
+  // Peça de um combate de antes: 10 valia 1 dado. Ao abrir, passa a valer 0, uma vez só.
+  await m.mudar((c) => { const p = c.pieces.find((x) => x.name === 'Lia'); delete p.d0; p.attrs = { 'Força': 1, Destreza: 1, 'Inteligência': 1, 'Resistência': 2, Carisma: 1, Sabedoria: 3 }; });
+  await m.lutar(); await m.mudar((c) => { c.pieces.find((x) => x.name === 'Dragao').da = 99; });
+  const p = await m.peca('Lia'); expect([p.attrs['Força'], p.attrs['Inteligência'], p.attrs['Resistência']]).toEqual([0, 1, 2]);
+  await m.darVez('Lia'); await m.tocar(4, 4); await page.click('[data-pop-act="Armas e itens"]'); if (await page.$('[data-act-pick]')) await page.locator('[data-act-pick]').first().click();
+  await m.tocar(5, 4); await page.click('[data-act-confirm]'); await expect(page.locator('.combat-roll')).toContainText('Força 0d6 + Destino');
+  await page.click('[data-act-apply]');
+  if (process.env.FOTOS) { await page.waitForTimeout(400); await page.locator('.chat-msg--combat').last().screenshot({ path: `${process.env.FOTOS}/rolagem.png` }); }
+  await expect(page.locator('.chat-combat__roll').last()).toHaveText(/^Força 0d6 \+ Destino (\d+)\1$/);
+});

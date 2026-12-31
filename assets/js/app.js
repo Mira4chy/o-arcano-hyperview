@@ -682,7 +682,7 @@
   const CHAR_RES_ATTR = 'Resistência';
 
   function beastScoreForDice(dice) {
-    return CHAR_ATTR_BASE + (Math.max(1, Number(dice) || 1) - 1) * 2;
+    return CHAR_ATTR_BASE + Math.max(0, Number(dice) || 0) * 2;
   }
 
   function beastDaAttribute(fields) {
@@ -874,13 +874,13 @@
   };
 
   /* Dados de atributo já com bônus do Despertar aplicado. */
-  /* Dados = metade do que passa da base (arredondado para baixo), mínimo 1d6.
-     10–13 = 1d6 · 14–15 = 2d6 · 16–17 = 3d6 · 18–19 = 4d6. A raça soma depois. */
+  /* Dados = metade do que passa da base (arredondado para baixo).
+     Até 11 = 0d6 · 12–13 = 1d6 · 14–15 = 2d6 · 16–17 = 3d6. A raça soma depois. Com 0d6 sobra só o Destino. */
   function attrDiceForScore(score, raceMod = 0) {
-    const baseDice = Math.max(1, Math.floor((Number(score || CHAR_ATTR_BASE) - CHAR_ATTR_BASE) / 2));
-    return Math.max(1, baseDice + Number(raceMod || 0));
+    const baseDice = Math.max(0, Math.floor((Number(score || CHAR_ATTR_BASE) - CHAR_ATTR_BASE) / 2));
+    return Math.max(0, baseDice + Number(raceMod || 0));
   }
-  const fmtDice = (n) => `${Math.max(1, Number(n) || 1)}d6`;
+  const fmtDice = (n) => `${Math.max(0, Number(n) || 0)}d6`;
 
   /* Efeitos livres da ficha. Por enquanto pertencem à Persona; mais adiante
      poderão apontar para a biblioteca interna sem alterar a apresentação. */
@@ -937,7 +937,7 @@
 
   function rollDicePool(dice) {
     const d6s = [];
-    const n = Math.max(1, Number(dice) || 1);
+    const n = Math.max(0, Number(dice) || 0);
     for (let i = 0; i < n; i++) d6s.push(1 + Math.floor(Math.random() * 6));
     const destiny = 1 + Math.floor(Math.random() * 12);
     return {
@@ -975,7 +975,7 @@
     if (!text) return out;
     const norm = (s) => normalize(s);
     const lookup = {};
-    CHAR_ATTRIBUTES.forEach((a) => { lookup[norm(a)] = a; });
+    CHAR_ATTRIBUTES.forEach((a) => { lookup[norm(a)] = a; lookup[norm(a).slice(0, 3)] = a; }); // também abreviado: "+1 INT"
     // Captura pares número↔atributo em qualquer ordem.
     const re = /([+-]?\d+)\s*([a-zà-ú]+)|([a-zà-ú]+)\s*([+-]?\d+)/gi;
     let m;
@@ -4370,7 +4370,7 @@
           </div>
           <p class="chat-tool__sub">Testes</p>
           <div class="chat-tray__tests">${CHAR_ATTRIBUTES.map((a) => {
-            const dice = Math.max(1, A[a].dice || 1);
+            const dice = A[a].dice;
             return `<button type="button" class="chat-tray__test" data-chat-test="${escapeHtml(a)}" data-chat-test-dice="${dice}" data-test-char="${escapeHtml(c.id)}"><span>${escapeHtml(a)}</span><small>${fmtDice(dice)} + d12</small></button>`;
           }).join('')}</div>`;
       } else {
@@ -4693,7 +4693,9 @@
     map.fog = COMBAT_FOG_MODES[map.fog] ? map.fog : 'ambos';
     map.vision = Math.max(1, Math.min(60, parseInt(map.vision, 10) || 12));
     map.bg = map.bg && map.bg.url ? { x: 0, y: 0, scale: 100, opacity: 100, ...map.bg } : null;
-    const pieces = (Array.isArray(row.pieces) ? row.pieces : []).filter((p) => p && p.id);
+    // d0: peça feita com a regra de hoje (nota 10 = 0d6). As de antes contavam 1 dado a mais abaixo de 12.
+    const pieces = (Array.isArray(row.pieces) ? row.pieces : []).filter((p) => p && p.id).map((p) => (p.d0 || !p.attrs || !p.scores ? p
+      : { ...p, d0: true, attrs: Object.fromEntries(Object.entries(p.attrs).map(([a, v]) => [a, Math.max(0, (Number(v) || 0) - (Number(p.scores[a]) < 12 ? 1 : 0))])) }));
     const turn = row.turn && typeof row.turn === 'object' ? row.turn : {};
     return {
       ...row, map, pieces,
@@ -4890,7 +4892,7 @@
   function makeCombatPiece(mesa, key) {
     const [kind, ref] = key.split(':');
     const id = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    const base = { id, ref, x: null, y: null, size: 1, hidden: false, hpVisible: false, initBonus: 0, down: false, mods: [], effects: [] };
+    const base = { id, ref, d0: true, x: null, y: null, size: 1, hidden: false, hpVisible: false, initBonus: 0, down: false, mods: [], effects: [] };
     if (kind === 'c') {
       const c = CHARACTERS.find((x) => x.id === ref);
       if (!c) return null;
@@ -4944,7 +4946,7 @@
       // NPC avulso: só nome; o Mestre ajusta HP, DA e movimento no balão.
       const attrs = {};
       const scores = {};
-      CHAR_ATTRIBUTES.forEach((a) => { attrs[a] = 1; scores[a] = CHAR_ATTR_BASE; });
+      CHAR_ATTRIBUTES.forEach((a) => { attrs[a] = 0; scores[a] = CHAR_ATTR_BASE; });
       return {
         ...base, kind: 'avulso', name: ref, image: '', color: chatColorFor(`a:${ref}`), owner: null,
         move: 1, attrs, scores, daAttr: 'Destreza', hp: { Corpo: { cur: 10, max: 10 } }, mp: null, df: 0, dm: 0,
@@ -4985,7 +4987,7 @@
   const modSum = (p, stat) => (Array.isArray(p.mods) ? p.mods : []).filter((m) => m.stat === stat).reduce((s, m) => s + (Number(m.valor) || 0), 0);
   const pieceMove = (p) => Math.max(0, (Number(p.move) || 1) + modSum(p, 'Movimento') + modSum(p, 'Destreza'));
   const pieceDa = (p) => (Number(p.da) || 0) + modSum(p, 'DA');
-  const attrDiceOf = (p, attr) => Math.max(1, (p.kind === 'avulso' && p.attack ? Number(p.attack.dice) || 1 : (Number(p.attrs && p.attrs[attr]) || 1)) + modSum(p, attr));
+  const attrDiceOf = (p, attr) => Math.max(0, (p.kind === 'avulso' && p.attack ? Number(p.attack.dice) || 1 : (Number(p.attrs && p.attrs[attr]) || 0)) + modSum(p, attr));
   function turnFor(p) {
     return {
       moveLeft: pieceMove(p), actions: Math.max(0, 1 + modSum(p, 'Ações extras')),
@@ -5080,12 +5082,12 @@
   /* Ataque desarmado (Sistemas › Combate em Grid): 1d4 com Força 10, +1d4 a cada
      2 pontos (até 5d4), somado aos dados de Força em d6. */
   function unarmedCombat(p) {
-    const score = Number(p.scores && p.scores.Força) || beastScoreForDice(Number(p.attrs && p.attrs.Força) || 1);
+    const score = Number(p.scores && p.scores.Força) || beastScoreForDice(Number(p.attrs && p.attrs.Força) || 0);
     const d4 = Math.max(1, Math.min(5, 1 + Math.floor((score - CHAR_ATTR_BASE) / 2)));
     const d6 = attrDiceOf(p, 'Força');
     return normalizeCombat({
       uso: 'ataque', atributo: 'Força', alcance: 1, forma: 'alvo', alvos: 'inimigos',
-      dano: [{ dados: `${d4}d4`, tipo: 'fisico', elemento: 'impacto' }, { dados: `${d6}d6`, tipo: 'fisico', elemento: 'impacto' }]
+      dano: [{ dados: `${d4}d4`, tipo: 'fisico', elemento: 'impacto' }, ...(d6 ? [{ dados: `${d6}d6`, tipo: 'fisico', elemento: 'impacto' }] : [])]
     });
   }
   function optionAttr(opt, actor) {
@@ -6645,7 +6647,7 @@
     return `
       <li class="chat-msg chat-msg--combat" data-mesa-msg="${escapeHtml(msg.id)}" style="--who:${color}">
         <p class="chat-combat__head"><span class="chat-who">${escapeHtml(s.name)}</span> <span>${d.mode === 'oportunidade' ? 'ataque de oportunidade com' : 'usou'}</span> <b>${escapeHtml(d.action)}</b>${d.cost ? ` <em>${escapeHtml(`${d.cost.valor} ${d.cost.unidade}`)}</em>` : ''}</p>
-        ${(Array.isArray(d.rolls) ? d.rolls : r ? [r] : []).map((r) => `<p class="chat-combat__roll"><span>${escapeHtml(r.attr)} ${r.d6s.join(' + ')} + <b title="Destino">${r.destiny}</b>${r.bonus ? ` ${r.bonus > 0 ? '+' : '−'} ${Math.abs(r.bonus)}` : ''}</span><strong>${r.total}</strong></p>`).join('')}
+        ${(Array.isArray(d.rolls) ? d.rolls : r ? [r] : []).map((r) => `<p class="chat-combat__roll"><span>${escapeHtml(r.attr)} ${r.d6s.length}d6${r.d6s.length ? ` (${r.d6s.join(' + ')})` : ''} + <b>Destino ${r.destiny}</b>${r.bonus ? ` ${r.bonus > 0 ? '+' : '−'} ${Math.abs(r.bonus)}` : ''}</span><strong>${r.total}</strong></p>`).join('')}
         ${Array.isArray(d.damage) && d.damage.length ? `<p class="chat-combat__roll chat-combat__roll--dmg">${d.damage.map((x) => `<span>${escapeHtml(x.dados)}: ${x.rolls.join(' + ') || '0'}</span><strong>${x.total}</strong>`).join('')}${d.halved ? '<em>metade dos dados</em>' : ''}${d.ambush ? '<em>emboscada: dados em dobro</em>' : ''}</p>` : ''}
         <ul class="chat-combat__lines">${(d.lines || []).map((l) => `<li class="${l.hit ? 'is-hit' : 'is-miss'}"><span>${escapeHtml(l.target)}</span>${d.uso === 'ataque' && l.da != null ? `<small>DA ${l.da}</small>` : ''}<b>${escapeHtml(l.hit ? l.text : 'errou')}</b></li>`).join('')}</ul>
         <span class="chat-time">${escapeHtml(chatTime(msg))}</span>
@@ -9017,7 +9019,7 @@
         const c = characterById(test.dataset.testChar);
         test.disabled = true;
         try {
-          await sendChatRoll(mesa, arcanoTest(test.dataset.chatTest, Math.max(1, parseInt(test.dataset.chatTestDice, 10) || 1)), { speaker: c ? charSpeaker(c) : null });
+          await sendChatRoll(mesa, arcanoTest(test.dataset.chatTest, Math.max(0, parseInt(test.dataset.chatTestDice, 10) || 0)), { speaker: c ? charSpeaker(c) : null });
         } catch (err) { console.error(err); toast('Teste não enviado: ' + (err.message || err)); }
         finally { test.disabled = false; }
         return;
@@ -10159,7 +10161,7 @@
   }
   function rollResultHTML(attr, roll, label = 'Resultado') {
     const reading = destinyReading(roll.destiny);
-    const d6Text = Array.isArray(roll.d6s) && roll.d6s.length ? roll.d6s.join(' + ') : '-';
+    const d6Text = Array.isArray(roll.d6s) && roll.d6s.length ? roll.d6s.join(' + ') : '0';
     return `
       <span class="saves-roll__attr">${escapeHtml(attr)}</span>
       <span class="saves-roll__parts">${fmtDice(roll.dice)} <b>${d6Text}</b> + 1d12 <b>${roll.destiny || '-'}</b></span>
@@ -10613,14 +10615,14 @@
         <h3 class="fcard__h"><span class="fcard__ico">${FICON.shield}</span>Testes de Atributo</h3>
         <div class="saves-list">
           ${CHAR_ATTRIBUTES.map((a) => {
-            const nd = Math.max(1, A[a].dice || 1);
+            const nd = A[a].dice;
             return `<button type="button" class="res-row res-row--roll" data-save-roll="${escapeHtml(a)}" data-save-dice="${nd}" title="Rolar ${fmtDice(nd)} + 1d12">
               <span class="res-row__l"><span class="res-row__die">${FICON.dice}</span>${escapeHtml(a)}</span>
               <span class="res-row__f">${fmtDice(nd)}<em>+1d12</em></span>
             </button>`;
           }).join('')}
           ${isMage ? (() => {
-            const nd = Math.max(1, (A[CHAR_RES_ATTR] ? A[CHAR_RES_ATTR].dice : 1) - 1);
+            const nd = Math.max(0, (A[CHAR_RES_ATTR] ? A[CHAR_RES_ATTR].dice : 1) - 1);
             return `<button type="button" class="res-row res-row--roll" data-save-roll="Resistencia fisica prolongada" data-save-dice="${nd}" title="Fragilidade Arcana: -1d6">
               <span class="res-row__l"><span class="res-row__die">${FICON.dice}</span>Resistencia fisica</span>
               <span class="res-row__f">${fmtDice(nd)}<em>fragilidade</em></span>
@@ -10785,7 +10787,7 @@
           ${CHAR_ATTRIBUTES.map((attr) => {
             const cell = A[attr];
             const note = cell.bonus ? 'despertar' : (Number((mod && mod[attr]) || 0) ? 'raça' : '');
-            const dice = Math.max(1, cell.dice || 1);
+            const dice = cell.dice;
             return `<button type="button" class="arc-attribute" data-save-roll="${escapeHtml(attr)}" data-save-dice="${dice}" aria-label="Rolar ${escapeHtml(attr)}: ${fmtDice(dice)} mais 1d12">
               <span class="arc-attribute__die">d6</span>
               <span class="arc-attribute__name">${escapeHtml(attr)}${note ? `<small>${note}</small>` : ''}</span>
@@ -10834,11 +10836,11 @@
         <h3 class="arc-sheet-section__title"><span>${FICON.dice}</span>Testes de atributo</h3>
         <div class="arc-test-grid">
           ${CHAR_ATTRIBUTES.map((attr) => {
-            const dice = Math.max(1, A[attr].dice || 1);
+            const dice = A[attr].dice;
             return `<button type="button" class="res-row res-row--roll" data-save-roll="${escapeHtml(attr)}" data-save-dice="${dice}"><span class="res-row__l">${escapeHtml(attr)}</span><span class="res-row__f">${fmtDice(dice)}<em>+1d12</em></span></button>`;
           }).join('')}
           ${isMage ? (() => {
-            const dice = Math.max(1, (A[CHAR_RES_ATTR] ? A[CHAR_RES_ATTR].dice : 1) - 1);
+            const dice = Math.max(0, (A[CHAR_RES_ATTR] ? A[CHAR_RES_ATTR].dice : 1) - 1);
             return `<button type="button" class="res-row res-row--roll arc-test--fragility" data-save-roll="Resistência física prolongada" data-save-dice="${dice}" title="Fragilidade Arcana: −1d6"><span class="res-row__l">Resistência física</span><span class="res-row__f">${fmtDice(dice)}<em>fragilidade</em></span></button>`;
           })() : ''}
         </div>
@@ -11012,7 +11014,7 @@
           <div class="attr-buy" id="attrBuy"
                data-base="${CHAR_ATTR_BASE}" data-pool="livre" data-min="1" data-max="${masterMode ? 99 : CHAR_ATTR_MAX}">
             <div class="attr-buy__head">
-                    <span>Base ${CHAR_ATTR_BASE}. Dados = metade do que passa de ${CHAR_ATTR_BASE}, mínimo 1d6 (14 = 2d6, 16 = 3d6); a raça soma nos dados.</span>
+                    <span>Base ${CHAR_ATTR_BASE}. Dados = metade do que passa de ${CHAR_ATTR_BASE}, (10 = 0d6, 12 = 1d6, 14 = 2d6); a raça soma nos dados.</span>
             </div>
             <div class="attr-buy__grid">
               ${CHAR_ATTRIBUTES.map((a) => {
@@ -12206,7 +12208,7 @@
 
   /* ════════════════════════════════════════════════
      NÍVEIS — o Mestre concede; o dono sobe com testes
-     HP: teste de Resistência por parte (ganha a soma dos d6).
+     HP: teste de Resistência por parte (ganha a soma dos d6, com no mínimo 1 dado: subir de nível sempre rende algo).
      Mana: teste de Inteligência (mesma regra). Pontos: o Mestre define.
      ════════════════════════════════════════════════ */
   const levelAlloc = {};
@@ -12798,7 +12800,7 @@
       const out = card && card.querySelector('[data-save-result]');
       if (!out) return;
       const attr = btn.dataset.saveRoll;
-      const nD6 = Math.max(1, parseInt(btn.dataset.saveDice, 10) || 1);
+      const nD6 = Math.max(0, parseInt(btn.dataset.saveDice, 10) || 0);
       const roll = rollDicePool(nD6);
       card.querySelectorAll('[data-save-roll]').forEach((r) => r.classList.toggle('is-active', r === btn));
       out.hidden = false;
@@ -12863,7 +12865,7 @@
       const btn = e.target.closest('[data-da-roll]');
       if (!btn) return;
       const attr = btn.dataset.daAttr || daAttrOf(c);
-      const dice = Math.max(1, parseInt(btn.dataset.daDice, 10) || 1);
+      const dice = Math.max(0, parseInt(btn.dataset.daDice, 10) || 0);
       const roll = rollDicePool(dice);
       ensureVitals(c).da = {
         value: roll.total,

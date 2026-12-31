@@ -250,7 +250,7 @@ test('criar criatura: habilidade própria, magia do livro, vida e texto', async 
   await salvar(page);
   await expect(page.locator('.folha')).toContainText('Vive em lagos parados.');
   const c = await salvo(page, 'Garça de Vidro');
-  expect(c.fields).toMatchObject({ 'DA Base': 'Destreza', DF: '2', PartesHP: [{ name: 'Corpo', hp: '90' }], Atributos: { Destreza: 16, 'Força': 10 } });
+  expect(c.fields).toMatchObject({ 'DA Base': 'Destreza', DF: '2', PartesHP: [{ name: 'Corpo', hp: '90' }], Atributos: { Destreza: 18, 'Força': 10 } });
   expect(c.fields.Habilidades[0]).toMatchObject({ source: 'custom', name: 'Bico', kind: 'Ativa', combat: { uso: 'ataque', atributo: 'Destreza', dano: [{ dados: '3d6' }] } });
   expect(c.fields.Habilidades[1]).toMatchObject({ source: 'magic', refId: 'mag1', name: 'Raio' });
   expect(page.erros).toEqual([]);
@@ -353,7 +353,7 @@ test('JSON: criatura nova escrita por IA, com habilidade própria, magia do livr
   await page.click('[data-importa]');
   await expect(page.locator('.janela [role=status]')).toHaveText('1 de 1 importadas.');
   const c = await salvo(page, 'Corvo de Giz');
-  expect(c.fields).toMatchObject({ Perigo: 'Letal', 'DA Base': 'Destreza', DM: '2', Atributos: { Destreza: 18 }, PartesHP: [{ name: 'Corpo', hp: '40' }] });
+  expect(c.fields).toMatchObject({ Perigo: 'Letal', 'DA Base': 'Destreza', DM: '2', Atributos: { Destreza: 20 }, PartesHP: [{ name: 'Corpo', hp: '40' }] });
   expect(c.fields.Habilidades).toMatchObject([{ name: 'Rasante', combat: { uso: 'ataque', dano: [{ dados: '2d8', tipo: 'fisico' }] } }, { source: 'magic', refId: 'mag1', name: 'Raio' }]);
   expect(c.body_html).toContain('Risca o céu.');
   expect(c.body_html).not.toMatch(/script|onerror/);
