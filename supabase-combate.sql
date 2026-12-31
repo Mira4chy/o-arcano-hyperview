@@ -245,7 +245,8 @@ CREATE OR REPLACE FUNCTION public.combate_side(pc jsonb)
  IMMUTABLE
  SET search_path TO 'public'
 AS $function$
-  select case when coalesce(pc->>'owner', '') <> '' then 'j' else 'm' end
+  select case when pc->>'lado' in ('j', 'm') then pc->>'lado'
+              when coalesce(pc->>'owner', '') <> '' or pc->>'kind' = 'char' then 'j' else 'm' end
 $function$;
 
 CREATE OR REPLACE FUNCTION public.combate_tick_list(l jsonb)

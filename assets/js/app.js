@@ -4717,7 +4717,9 @@
   const cellAt = (map, x, y) => (x < 0 || y < 0 || x >= map.w || y >= map.h) ? ' ' : map.cells[cellIdx(map, x, y)];
   const pieceSize = (p) => (COMBAT_SIZES.includes(Number(p.size)) ? Number(p.size) : 1);
   const placed = (p) => Number.isInteger(p.x) && Number.isInteger(p.y);
-  const pieceSide = (p) => (p.owner ? 'j' : 'm');
+  /* Lado: 'j' com os jogadores, 'm' contra eles. Vale o que o Mestre escolheu na peça; sem escolha, ficha de
+     personagem (mesmo sem jogador) fica com o grupo e o resto fica contra. O banco repete isto em combate_side. */
+  const pieceSide = (p) => (p.lado === 'j' || p.lado === 'm' ? p.lado : (p.owner || p.kind === 'char' ? 'j' : 'm'));
   const pieceCenter = (p) => ({ x: p.x + (pieceSize(p) - 1) / 2, y: p.y + (pieceSize(p) - 1) / 2 });
   function pieceCovers(p, x, y) {
     const s = pieceSize(p);
@@ -6235,6 +6237,9 @@
             </div>
           </div>` : ''}
         ${master ? `
+          <div class="combat-seg combat-seg--sm combat-pop__lado" role="group" aria-label="Lado de ${escapeHtml(p.name)}">
+            ${[['j', 'Com os jogadores'], ['m', 'Contra eles']].map(([id, t]) => `<button type="button" data-pc="lado" data-lado="${id}" class="${pieceSide(p) === id ? 'is-on' : ''}" aria-pressed="${pieceSide(p) === id}">${t}</button>`).join('')}
+          </div>
           <div class="combat-pop__tools">
             ${b('data-pc="hidden"', p.hidden ? 'Mostrar aos jogadores' : 'Ocultar dos jogadores', p.hidden ? '<path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0122 12s-1.3 2.3-3.6 4.3M6.3 6.3C3.6 8.1 2 12 2 12s4 7 10 7a9.6 9.6 0 004.2-1"/>' : '<circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/>', p.hidden ? 'is-on' : '')}
             ${b('data-pc="hpVisible"', p.hpVisible ? 'Esconder HP dos jogadores' : 'Jogadores veem o HP', '<path d="M12 21s-7-4.4-9-9a5 5 0 019-3 5 5 0 019 3c-2 4.6-9 9-9 9z"/>', p.hpVisible ? 'is-on' : '')}
@@ -7421,7 +7426,7 @@
         const vis = visibleCellsFor(cb, mesa);
         const t = pieceAtCell(cb, cell.x, cell.y, (p) => pieceSeenBy(mesa, cb, p, vis));
         if (!t) return;
-        if (!targetAllowed(actor, t, c)) { act.warn = hasEffect(t, 'Escondido') ? `${t.name} está fora de vista: não dá para mirar.` : `${t.name} não é um alvo válido para isto.`; renderCombatStage(mesaId); return; }
+        if (!targetAllowed(actor, t, c)) { act.warn = hasEffect(t, 'Escondido') ? `${t.name} está fora de vista: não dá para mirar.` : (c.alvos === 'inimigos' && t.id !== actor.id && !t.down && pieceSide(t) === pieceSide(actor) ? `${t.name} está do mesmo lado que ${actor.name}.${isCombatMaster(mesa) ? ` Para atacar, volte, toque em ${t.name} e troque o lado.` : ''}` : `${t.name} não é um alvo válido para isto.`); renderCombatStage(mesaId); return; }
         const dist = t.id === actor.id ? 0 : pieceGap(actor, t) + 1;
         // O ataque de oportunidade acontece no momento em que o alvo sai de perto.
         const oaNow = act.mode === 'oportunidade' && act.fixedTarget === t.id;
@@ -7861,6 +7866,7 @@
           const p = list.find((x) => x.id === id);
           if (!p) return;
           if (op === 'hidden' || op === 'hpVisible' || op === 'down') p[op] = !p[op];
+          if (op === 'lado') p.lado = el.dataset.lado === 'j' ? 'j' : 'm';
         });
         return;
       }

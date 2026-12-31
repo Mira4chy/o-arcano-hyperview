@@ -275,6 +275,7 @@ body.is-mesa-chat .mesa-panel { margin: 0; min-width: 0; }
 .combat-pop__card, .combat-pop__bar { padding: 12px; border: 0; border-radius: var(--r2); background: var(--osso); color: var(--tinta); box-shadow: 0 12px 30px rgba(6, 3, 14, .55); }
 .combat-pop__bar { padding: 5px; }
 .combat-pop__card { min-width: 270px; gap: 10px; }
+.combat-pop__lado button { white-space: nowrap; }
 .combat-pop__name { max-width: 170px; color: var(--tinta); font: 600 var(--t4)/1.15 var(--f-titulo); }
 .combat-pop__num, .combat-pop__count { color: #57496f; font-size: var(--t2); font-weight: 600; }
 .combat-pop__mp { color: #28598f; }

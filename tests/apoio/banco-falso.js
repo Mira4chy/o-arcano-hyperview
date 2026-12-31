@@ -46,7 +46,7 @@
       return {data:this.s?(out[0]||null):out,error:null}; } }
   const moveOf=(p)=>Math.max(0,(p.move||1)+(p.mods||[]).filter(m=>['Movimento','Destreza'].includes(m.stat)).reduce((s,m)=>s+m.valor,0));
   const gap=(ax,ay,as,bx,by,bs)=>Math.max(0,bx-(ax+as),ax-(bx+bs),by-(ay+as),ay-(by+bs));
-  const side=(p)=>p.owner?'j':'m'; const tick=(l)=>(l||[]).filter(e=>(e.turnos||0)!==1).map(e=>e.turnos>1?{...e,turnos:e.turnos-1}:e);
+  const side=(p)=>p.lado||(p.owner||p.kind==='char'?'j':'m'); const tick=(l)=>(l||[]).filter(e=>(e.turnos||0)!==1).map(e=>e.turnos>1?{...e,turnos:e.turnos-1}:e);
   // Transcrição das funções SQL do banco
   const rpc={
     combate_mover(c,a){const i=c.pieces.findIndex(p=>p.id===a.p_piece),pc=c.pieces[i];const cur=c.status==='ativo'&&c.turn.order[c.turn.index]===a.p_piece;let oa=c.turn.oa||[];

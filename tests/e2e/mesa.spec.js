@@ -208,3 +208,23 @@ test('mapa escondido avisa o jogador na vez dele; o 3D volta inteiro', async ({ 
   await expect(page.locator('.combat-gl')).toBeVisible();
   expect(await page.evaluate(() => document.querySelector('.combat-gl').mesa.minis.size)).toBe(2);
 });
+
+test('NPC com ficha luta ao lado do grupo; o Mestre troca o lado de qualquer peça', async ({ page }) => {
+  await page.addInitScript(() => { const t = setInterval(() => { if (window.__db) { clearInterval(t); Object.assign(window.__db.characters[0], { user_id: window.__db.mesas[0].owner_id, is_npc: true }); } }, 0); });
+  const m = await abrirMesa(page); await m.novoMapa(); await page.keyboard.press('Escape');
+  await page.evaluate(() => { // como na mesa: ficha sem jogador ao lado da criatura
+    const p = (id, name, kind, x) => ({ id, kind, name, owner: '', x, y: 5, size: 1, attrs: { Destreza: 3, 'Força': 3 }, effects: [], mods: [], hp: { Corpo: { cur: 30, max: 30 } }, da: 1, initRoll: 50, attacks: [] });
+    const c = window.__db.mesa_combates.slice(-1)[0]; c.pieces = [p('o', 'Osven', 'char', 5), p('l', 'Lobo', 'beast', 6)];
+    Object.assign(c, { status: 'ativo', turn: { phase: 'rodadas', order: ['o', 'l'], index: 0, round: 1, actions: 1, attacks: 0, moveLeft: 4 } }); window.__emit('mesa_combates', 'UPDATE', c);
+  });
+  await page.waitForTimeout(400);
+  const mira = async () => { await page.keyboard.press('Escape'); await m.tocar(5, 5); await page.click('[data-pop-act="Armas e itens"]'); if (await page.$('[data-act-pick]')) await page.locator('[data-act-pick]').first().click(); await m.tocar(6, 5); await page.waitForTimeout(250); };
+  await mira(); await expect(page.locator('.combat-sheet')).toContainText('Lobo'); await expect(page.locator('.combat-sheet')).not.toContainText('mesmo lado');
+  await page.keyboard.press('Escape'); await m.tocar(6, 5);
+  const lado = page.getByRole('group', { name: 'Lado de Lobo' });
+  await expect(lado.getByRole('button', { name: 'Contra eles' })).toHaveAttribute('aria-pressed', 'true');
+  if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/lado.png` });
+  await lado.getByRole('button', { name: 'Com os jogadores' }).click(); await page.waitForTimeout(400);
+  expect((await m.peca('Lobo')).lado).toBe('j');
+  await mira(); await expect(page.locator('.combat-sheet')).toContainText('Lobo está do mesmo lado que Osven');
+});
