@@ -94,6 +94,8 @@
 
 /* ── Blocos: criar, lista e página de qualquer parte (assets/js/blocos.js) ── */
 .carta--regra .carta__arte { display: grid; place-items: center; aspect-ratio: 3 / 2.5; color: var(--arcana); }
+/* Itens: a arte é quadrada, e a ponta das armas compridas encosta na borda. */
+[data-acervo$="Itens"] .carta__arte, .carta--regra .carta__arte:has(img[src*="assets/images/itens/"]) { aspect-ratio: 1; }
 .carta--regra .carta__arte .sigilo { width: 72%; --sigilo-fundo: var(--n0); }
 .carta--regra .carta__nome { margin: 0; color: inherit; font: 600 var(--t5)/1 var(--f-titulo); letter-spacing: 0; overflow-wrap: anywhere; }
 .carta__regra { display: grid; gap: 10px; padding: 12px 14px 14px; border-top: 1.5px solid; }
