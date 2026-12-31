@@ -4627,7 +4627,8 @@
     saveTimer: null, painting: false, imgCache: {}, act: null, fitted: '', pointers: new Map(), pinch: null,
     tres: false, tool: 'select', terrain: '1', palette: 'obj', rectMode: 'sala', fogMode: 'revelar', undo: [], redo: [], picked: [], region: null,
     calib: null, gesture: null, trayTab: 'jogadores', trayQuery: '', trayQty: 1, trayVary: true, trayOpen: true,
-    placingKey: '', library: [], popEdit: false
+    placingKey: '', library: [], popEdit: false,
+    semMapa: '' // id do combate que esta pessoa escondeu, só nesta tela; combate novo aparece sozinho
   };
 
   const CI = (d, size = 16) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -6656,16 +6657,20 @@
     const stage = root.querySelector('[data-combat-stage]');
     const toggle = root.querySelector('[data-combat-view]');
     // No computador o mapa e o chat ficam lado a lado; no celular, um de cada vez.
-    const show = !!cb && (mesa.isMapa || combatUi.view === 'grid' || !isCompactChat());
+    const show = !!cb && (mesa.isMapa || (isCompactChat() ? combatUi.view === 'grid' : combatUi.semMapa !== cb.id));
     root.classList.toggle('is-grid', show);
     if (!show || !isCompactChat()) chatState.novas = 0;
     if (toggle) {
       toggle.hidden = !cb;
+      const vez = cb && !show ? currentTurnPiece(cb) : null, minha = !!vez && !isCombatMaster(mesa) && canControl(mesa, vez);
+      const comFoco = document.activeElement?.matches('[data-combat-esconde]');
       toggle.innerHTML = cb ? `
+        ${mesa.isMapa ? '' : `<button type="button" class="cbtn combat-esconde ${minha ? 'cbtn--primary' : ''}" data-combat-esconde>${COMBAT_ICONS.map}<span>${show ? 'Esconder mapa' : (minha ? 'Sua vez: mostrar mapa' : 'Mostrar mapa')}</span></button>`}
         <div class="combat-seg" role="tablist" aria-label="Vista">
           <button type="button" role="tab" aria-selected="${show}" data-combat-view-set="grid" class="${show ? 'is-on' : ''}">${COMBAT_ICONS.map}<span>Mapa</span></button>
           <button type="button" role="tab" aria-selected="${!show}" data-combat-view-set="chat" class="${show ? '' : 'is-on'}">${TOOL_ICON('<path d="M4 5h16v11H8l-4 4z"/>')}<span>Chat</span><i class="combat-seg__novas" data-chat-novas ${chatState.novas ? '' : 'hidden'}>${chatState.novas || ''}</i></button>
         </div>` : '';
+      if (comFoco) toggle.querySelector('[data-combat-esconde]')?.focus();
     }
     if (!stage) return;
     stage.hidden = !show;
@@ -7543,7 +7548,7 @@
     };
     const openCalib = (img, keep) => {
       combatUi.calib = { url: img.url, path: img.path || '', title: img.title || '', cell: keep && keep.cell ? keep.cell : 70, ox: keep ? (keep.gx || 0) : 0, oy: keep ? (keep.gy || 0) : 0, zoom: 1, marking: false, mark: null };
-      combatUi.view = 'grid';
+      combatUi.view = 'grid'; combatUi.semMapa = '';
       renderCombatAll(mesaId);
     };
     const applyCalib = () => {
@@ -7645,6 +7650,12 @@
       const cb = combatOf(mesaId);
       let el;
       if ((el = hit('[data-combat-view-set]'))) { combatUi.view = el.dataset.combatViewSet; renderCombatStage(mesaId); fitChatHeight(); const lg = chatLogEl(mesaId); if (lg && combatUi.view === 'chat') lg.scrollTop = lg.scrollHeight; return; }
+      if (hit('[data-combat-esconde]')) {
+        combatUi.semMapa = cb && combatUi.semMapa !== cb.id ? cb.id : '';
+        renderCombatStage(mesaId); fitChatHeight();
+        const lg = chatLogEl(mesaId); if (lg) lg.scrollTop = lg.scrollHeight;
+        return;
+      }
       if (hit('[data-combat-3d]')) { liga3d(!combatUi.tres, mesaId); return; }
       if (hit('[data-combat-gira]')) { mesa3d?.gira(1); return; }
       if (no3d() && (el = hit('[data-combat-zoom]'))) { mesa3d.aproxima(Number(el.dataset.combatZoom) > 0 ? 1.3 : 1 / 1.3); return; }

@@ -182,8 +182,11 @@ body.is-mesa-chat .mesa-panel { margin: 0; min-width: 0; }
 
 /* ── Mapa ao lado do chat (computador) ── */
 .chat.is-grid .chat__log, .chat.is-grid .chat__typing { display: grid; }
+/* No computador, um botão esconde o mapa só nesta tela; no celular, a troca Mapa/Chat. */
+@media (max-width: 980px) { .combat-esconde { display: none; } }
 @media (min-width: 981px) {
-  .combat-viewtoggle { display: none; }
+  .combat-viewtoggle { margin-left: auto; padding: 0; border: 0; }
+  .combat-viewtoggle .combat-seg { display: none; }
   .chat.is-grid .chat__main { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 290px; }
   .chat.is-grid .mesa-topo { grid-column: 1 / -1; }
   .chat.is-grid .chat__coluna { border-left: 1px solid var(--fio); }

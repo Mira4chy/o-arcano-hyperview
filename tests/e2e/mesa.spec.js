@@ -171,3 +171,40 @@ test.describe('celular', () => {
     });
   }
 });
+
+test('no computador, esconder o mapa abre o chat inteiro só nesta tela', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const m = await abrirMesa(page); await m.novoMapa(); await m.por('c:char1', 'jogadores', 4, 4); await page.keyboard.press('Escape');
+  const antes = await m.combate(), log = page.locator('.chat__log'), larga = async () => (await log.boundingBox()).width, estreito = await larga();
+  await expect(page.locator('.chat__fmt')).toBeHidden();
+  await page.fill('textarea[name="body"]', 'rascunho');
+  await page.getByRole('button', { name: 'Esconder mapa' }).click();
+  await expect(page.locator('[data-combat-stage]')).toBeHidden();
+  await expect(page.locator('.chat__fmt')).toBeVisible(); // Ação, Fala, Pensamento
+  await expect(page.locator('textarea[name="body"]')).toHaveValue('rascunho');
+  expect(await larga()).toBeGreaterThan(estreito * 1.8);
+  if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/sem-mapa.png` });
+  await m.mudar((c) => { c.turn.round = 2; }); // mudança de outra pessoa não reabre
+  await expect(page.locator('[data-combat-stage]')).toBeHidden();
+  const mostra = page.getByRole('button', { name: 'Mostrar mapa' });
+  await expect(mostra).toBeFocused(); await page.keyboard.press('Enter');
+  await expect(page.locator('[data-combat-canvas]')).toBeVisible();
+  if (process.env.FOTOS) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.FOTOS}/com-mapa.png` }); }
+  expect((await m.combate()).pieces).toEqual(antes.pieces);
+});
+test('mapa escondido avisa o jogador na vez dele; o 3D volta inteiro', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const m = await abrirMesa(page, 'jogador');
+  await page.evaluate(() => {
+    const n = 256, p = (id, name, owner, x) => ({ id, kind: owner ? 'char' : 'npc', name, owner, x, y: 5, size: 1, attrs: {}, effects: [] });
+    const c = { id: 'cj', mesa_id: window.__db.mesas[0].id, status: 'ativo', created_at: '2026-01-01T00:00:00Z', map: { w: 16, h: 16, cells: '0'.repeat(n), revealed: '1'.repeat(n), fog: 'ambos', vision: 12, started: true }, pieces: [p('a', 'Lia', '00000000-0000-0000-0000-00000000000b', 5), p('b', 'Guarda', '', 8)], turn: { order: ['b', 'a'], index: 0, round: 1 } };
+    window.__db.mesa_combates.push(c); window.__emit('mesa_combates', 'INSERT', c);
+  });
+  await page.waitForSelector('[data-combat-canvas]'); await page.click('[data-combat-3d]');
+  await page.waitForFunction(() => document.querySelector('.combat-gl')?.mesa?.zoom > 0, null, { timeout: 25_000 });
+  await page.getByRole('button', { name: 'Esconder mapa' }).click(); await expect(page.locator('.combat-gl')).toHaveCount(0);
+  await m.mudar((c) => { c.turn.index = 1; });
+  await page.getByRole('button', { name: 'Sua vez: mostrar mapa' }).click();
+  await expect(page.locator('.combat-gl')).toBeVisible();
+  expect(await page.evaluate(() => document.querySelector('.combat-gl').mesa.minis.size)).toBe(2);
+});
